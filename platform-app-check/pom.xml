@@ -61,6 +61,8 @@
         <dependency><groupId>com.documentplatform.platform</groupId><artifactId>platform-monitoring-testkit</artifactId><scope>test</scope></dependency>
         <dependency><groupId>com.documentplatform.platform</groupId><artifactId>platform-model-governance-testkit</artifactId><scope>test</scope></dependency>
         <dependency><groupId>com.documentplatform.platform</groupId><artifactId>platform-syslog-testkit</artifactId><scope>test</scope></dependency>
+        <dependency><groupId>com.documentplatform.platform</groupId><artifactId>platform-images</artifactId><scope>test</scope></dependency>
+        <dependency><groupId>com.documentplatform.platform</groupId><artifactId>platform-images-testkit</artifactId><scope>test</scope></dependency>
         <dependency><groupId>jakarta.servlet</groupId><artifactId>jakarta.servlet-api</artifactId><scope>test</scope></dependency>
         <dependency><groupId>org.flywaydb</groupId><artifactId>flyway-core</artifactId><scope>test</scope></dependency>
         <dependency><groupId>org.flywaydb</groupId><artifactId>flyway-database-postgresql</artifactId><scope>test</scope></dependency>

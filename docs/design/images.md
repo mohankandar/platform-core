@@ -1,6 +1,7 @@
 # Images to PDF (design note, release 1.6.0)
 
-Status: proposal, 20 Dec 2026. Questions for the design chat in section 9; no code before the yes.
+Status: approved 20 Dec 2026 (questions 1 to 6 answered as recommended). Built: `platform-images` and its testkit.
+Changes while building are marked **(built)**.
 
 Scanned documents reach the apps as TIFF (often multi-page, black and white, CCITT Group 4), JPEG (phone photos,
 colour scans) and PNG (screenshots, exported pages). The apps store, show, sign and export PDF. `platform-images`
@@ -40,7 +41,7 @@ into the root module list and the BOM.
 ImageLimits limits = ImageLimits.defaults().withMaxPages(300);   // section 4
 ImagesToPdf images = new ImagesToPdf(limits);
 
-PdfResult r = images.convert(List.of(ImageInput.of(path1), ImageInput.of(stream2, size2)), out);
+PdfResult r = images.convert(List.of(ImageInput.of(path1), ImageInput.of(stream2)), out);
 // r.pages(), r.inputs(): per input its Format, page count, pixel size of each page; never a name or metadata
 ```
 
@@ -103,9 +104,10 @@ allocating its pixels.
 
 - Bilevel (1-bit, or TIFF photometric 0/1 with 1 bit): CCITT G4, `DeviceGray` with the right decode array for
   white-is-zero.
-- Grey and RGB: as decoded, `DeviceGray` / `DeviceRGB`; an embedded ICC profile is kept only as the image's
-  `ICCBased` colour space when it is valid (else dropped, colours as `DeviceRGB`).
-- CMYK JPEG (Adobe APP14): embedded as is with `DeviceCMYK` and the Adobe inversion handled.
+- Grey and RGB: as decoded, `DeviceGray` / `DeviceRGB`. **(built)** An embedded ICC profile is always dropped, with
+  the other metadata; colours are `DeviceGray` / `DeviceRGB` (keeping valid profiles can follow if a customer needs it).
+- CMYK JPEG (Adobe APP14): embedded as is with `DeviceCMYK`; Adobe stores the inks inverted, so the image gets the
+  decode array `[1 0 1 0 1 0 1 0]` (tested by rendering the page).
 - 16-bit samples: reduced to 8 bits (PDF can hold 16, but viewers differ; question 3).
 - Palette PNG and TIFF: expanded to RGB, or kept indexed when there are 256 colours or fewer.
 
@@ -128,6 +130,7 @@ checked in the tests with veraPDF (dual GPL / MPL licence, test scope only; ques
 | `IMG_TOO_MANY_PAGES` | REFUSED | more pages than allowed, across all inputs |
 | `IMG_PAGE_TOO_LARGE` | REFUSED | a page's width, height, pixels or decoded size is over its limit |
 | `IMG_EMPTY` | REFUSED | no inputs, or an input with no pages |
+| `IMG_INPUT_FAILED` | FAILED | **(built)** the app's file or stream could not be read (nothing about the image itself) |
 | `IMG_INTERRUPTED` | FAILED | the thread was interrupted; nothing written to `out` |
 | `IMG_OUTPUT_FAILED` | FAILED | the temporary file or `out` could not be written (disk full, closed stream) |
 | `IMG_LIMITS_INVALID` | REFUSED | a limit outside its bounds (names it) |
