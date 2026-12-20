@@ -1,6 +1,6 @@
 # SMTP through the outbound settings (platform-notifications, 1.5.0)
 
-Status: PROPOSAL. Built once `ProxyTunnel` (platform-outbound) is merged.
+Status: approved by the design chat (20 Dec 2026, answers in section 6). Built once `ProxyTunnel` (platform-outbound) is merged.
 
 Since 1.3.0, the Microsoft sign-in token request and the Teams and Slack posts go through platform-outbound when
 `via-outbound` is set (`docs/design/notifications.md`, "Added in P059"). The SMTP connection itself still goes
@@ -36,7 +36,7 @@ already connected. It needs no socket factory and no Angus proxy properties. Ang
 |---|---|
 | `STARTTLS` (587) | Protocol `smtp` on the plain socket. Angus sends `STARTTLS` (`starttls.required=true`, as today) and wraps the same socket with `ssl.socketFactory` (the private CA factory, as today), `checkserveridentity=true`, TLS 1.3 / 1.2. The host name check uses the configured name, not the address. |
 | `TLS` (465) | Wrapped by us before Angus sees it: `SSLSocketFactory.createSocket(socket, host, port, true)` from the same trust (system + private CA), endpoint identification `HTTPS`, SNI on the name, TLS 1.3 / 1.2, handshake done. Then protocol `smtp` on the TLS socket, so Angus does not wrap it a second time. |
-| `NONE` (25) | Only when the installation names port 25 (section 4). Plain SMTP on the socket. |
+| `NONE` (25) | Only with `mail.allow-port-25` (section 4). Plain SMTP on the socket. |
 
 - **Sign-in:** `connect(Socket)` signs in with `mail.smtp.user` and the session's `Authenticator`. The password, or
   the Microsoft token for `XOAUTH2`, is given to it in memory for this one send and never put in `Properties`.
@@ -68,9 +68,9 @@ the outbox show. Never an address, a header or a server's reply text.
 
 ## 4. Port 25 and named hosts
 
-- Port 25: the tunnel refuses it unless the installation names it (C, 16:35). Proposal: C's setting in
-  `platform.outbound.*`, read by `ProxyTunnel`. Notifications adds no setting of its own. Refused there means
-  `MAIL_OUTBOUND_REFUSED`.
+- Port 25: `platform.notifications.mail.allow-port-25`, default false, on premises only (refused at start-up on
+  the hosted service). Without it, a mail server on port 25 with `via-outbound` is refused at start-up, and at send
+  time with `MAIL_OUTBOUND_REFUSED`. The setting is passed to the tunnel, which refuses 25 unless told otherwise.
 - An internal relay (Exchange on premises) is reached when the installation allows internal addresses, or names the
   relay with `AddressGuard.forInstallation` (#116). The mail settings get no list of their own.
 
@@ -82,15 +82,15 @@ the outbox show. Never an address, a header or a server's reply text.
   address on a second lookup is not asked again).
 - A metadata or internal name is refused before any byte is sent.
 - A wrong host name on the certificate gives `MAIL_TLS_FAILED`, on 587 and 465.
-- Port 25 refused unless named.
+- Port 25 refused without `mail.allow-port-25`, and the setting refused on the hosted service.
 - Password, relay without a login, and `XOAUTH2` (the mock token endpoint as in 1.3.0) all over the tunnel.
 - A slow server: `MAIL_TIMEOUT` for a read and for a write.
 - No password, token or reply text in any log line or failure.
 - `via-outbound=false`: the 1.4.0 path, with today's tests unchanged.
 
-## 6. Questions for the design chat
+## 6. Answers of the design chat
 
-1. Codes: keep the `MAIL_*` family (`FailureCode`) and widen `MAIL_OUTBOUND_REFUSED`, rather than new `NOTIF_*`
-   codes? IT already sees the mail codes in the catalogue and the install guide. (Something I noticed: the catalogue's user message for `MAIL_OUTBOUND_REFUSED` says "It is tried again", but the code is not retried. I would fix that text in the same change.)
-2. Port 25: C's setting in `platform.outbound.*` (proposal above), or a notifications setting?
-3. `via-outbound` stays opt-in (default false) in 1.5.0, as in 1.3.0?
+1. Keep the existing `MAIL_*` codes (codes are never renamed). Widen the text of `MAIL_OUTBOUND_REFUSED`, and fix
+   its user message ("It is tried again", although it is not retried) in the same change.
+2. The port-25 switch is a mail setting: `platform.notifications.mail.allow-port-25`, default false, on premises only.
+3. `via-outbound` stays off by default in 1.5.0.
