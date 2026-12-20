@@ -64,5 +64,7 @@ Known limit: uploaded client certificates stay under the customer's key in 1.4.0
   `AddressGuard.forInstallation(installation, internalHosts)`: internal addresses for named hosts only, never on the
   hosted service and never the machine itself (`localhost` may not be named; a named host that resolves to loopback is
   refused); every existing constructor and call is unchanged.
+- `platform-errors`: `SafeText.url(value)`, a configured URL as it may be logged: scheme, host, port and path; the user
+  part, query and fragment go, and so does a path segment of 16+ characters mixing letters and digits (a webhook's key).
 - SMTP through `platform.outbound.*` moved to 1.5.0.
 - Build only: GreenMail 2.1.17, maven-surefire-plugin 3.7.0.
