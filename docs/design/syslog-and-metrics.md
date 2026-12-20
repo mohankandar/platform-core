@@ -128,6 +128,8 @@ request.
   UDP gives no delivery signal at all. Both are said plainly in the install guide. The app's own audit record
   stays the record; syslog is a copy for the SIEM (question 3 offers a catch-up feed for installations that
   need every event).
+- **At least once:** a write that times out just as it finished closes the connection, and the message is written
+  again after the reconnect, with the same `sequenceId`; the collector can recognise the repeat.
 - **Shut-down:** on stop the sender drains for up to 5 s (setting), then counts what is left as dropped and logs
   one line `code=SYS_EVENTS_DROPPED count=…`.
 
