@@ -72,8 +72,17 @@ operating system, part of the configuration **with every secret removed** (passw
 and addresses stay), the latest check results, the last failures (code, reference, cause, time) and the database table
 versions, with a checksum of each part. It never holds document content, field values, tokens or secrets.
 
-The configuration part is an allow-list. Only application files, the command line and `spring.application.json` are
-read, never mounted secret files (config trees), a vault or config server, the environment or system properties. Only
+The configuration part is an allow-list. Only the app's own `application*.properties`, `.yml` and `.yaml` files in Spring
+Boot's default places (beside the app or in its `config` folder), the command line and `spring.application.json` are read,
+never mounted secret files (config trees), a vault or config server, the environment or system properties.
+
+**Files you import or keep somewhere else** (`spring.config.import`, `spring.config.additional-location`,
+`spring.config.location`) are left out since 1.4.0, because they may hold secrets under names the app does not recognise. To
+include one, give its file name: `platform.monitoring.support-bundle.include-imports=extra.yml,site-*.yml`. A file whose path
+contains `secret` or `vault` is never included. The bundle's `configuration-left-out.txt` lists the names of everything left
+out, so support can ask for a file; it holds no values.
+
+Of the values that are read, the role and secret IDs of a Vault login are removed like passwords. Only
 names starting with `platform.`, `spring.application.`, `server.` or `management.` are included. The app adds its own
 prefixes with `platform.monitoring.bundle-properties` (for example `myapp.`); never list a prefix that holds secrets.
 
