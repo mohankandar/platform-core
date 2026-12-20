@@ -21,7 +21,8 @@ import java.util.stream.Collectors;
  *   <li><b>Refused unless internal addresses are allowed</b> (on premises only): loopback, private ranges (10/8,
  *       172.16/12, 192.168/16, fc00::/7), shared 100.64/10, benchmark 198.18/15, IETF protocol assignments
  *       192.0.0.0/24 and the reserved 240.0.0.0/4. They are allowed for the whole installation, or
- *       ({@link #forInstallation}) for hosts named one by one: by name only, never by a written address.</li>
+ *       ({@link #forInstallation}) for hosts named one by one: by name only, never by a written address, and never
+ *       the machine itself (a named host that resolves to a loopback address is refused).</li>
  * </ul>
  * Every address the name resolves to must pass, so a name that also points inside is refused. The check runs for each
  * attempt, right before the call, and the connection goes to the addresses checked (never a fresh lookup). Behind
@@ -68,9 +69,12 @@ public final class AddressGuard {
      * The guard for an installation, where the hosts in {@code internalHosts} may also reach internal addresses (on
      * premises: the systems IT names one by one). Each is matched by name, case and a trailing dot ignored; a written
      * address in the list allows nothing. Cloud metadata and the other always-refused addresses stay refused for a
-     * named host too, and every address its name resolves to is still checked.
+     * named host too, and every address its name resolves to is still checked. Naming a host never reaches the machine
+     * itself: {@code localhost} may not be named, and a named host that resolves to a loopback address
+     * ({@code 127.0.0.0/8}, {@code ::1}) is refused.
      *
-     * @throws IllegalArgumentException for named hosts on the hosted service, where nothing internal is reached
+     * @throws IllegalArgumentException for named hosts on the hosted service, where nothing internal is reached, and
+     *                                  for {@code localhost} or a name under it in the list
      */
     public static AddressGuard forInstallation(Installation installation, Collection<String> internalHosts) {
         return forInstallation(installation, internalHosts, InetAddress::getAllByName);
@@ -84,6 +88,10 @@ public final class AddressGuard {
                 .filter(n -> !n.isEmpty() && !addressLiteral(n)).collect(Collectors.toUnmodifiableSet());
         if (installation.hosted() && !names.isEmpty()) {
             throw new IllegalArgumentException("Internal hosts are never allowed on the hosted service");
+        }
+        if (names.stream().anyMatch(AddressGuard::localhostName)) {
+            throw new IllegalArgumentException("localhost may not be named as an internal host: naming a host never"
+                    + " reaches the machine itself");
         }
         return new AddressGuard(installation.allowInternalAddresses(), resolver, names);
     }
@@ -127,8 +135,9 @@ public final class AddressGuard {
         if (host == null || host.isEmpty()) return refuse(OutboundCode.OUT_HOST_UNKNOWN);
         String h = normalise(host);
         if (METADATA_NAMES.contains(h)) return refuse(OutboundCode.OUT_ADDRESS_BLOCKED);
-        boolean internalAllowed = allowInternal || internalHosts.contains(h);
-        if (!internalAllowed && (h.equals("localhost") || h.endsWith(".localhost"))) {
+        boolean named = !allowInternal && internalHosts.contains(h);
+        boolean internalAllowed = allowInternal || named;
+        if (!internalAllowed && localhostName(h)) {
             return refuse(OutboundCode.OUT_ADDRESS_BLOCKED);
         }
         InetAddress[] all;
@@ -141,11 +150,25 @@ public final class AddressGuard {
             return viaProxy ? new Checked(null, List.of()) : refuse(OutboundCode.OUT_HOST_UNKNOWN);
         }
         for (InetAddress a : all) {
-            if (alwaysBlocked(a) || (!internalAllowed && internal(a))) {
+            if (alwaysBlocked(a) || (!internalAllowed && internal(a)) || (named && loopback(a))) {
                 return refuse(OutboundCode.OUT_ADDRESS_BLOCKED);
             }
         }
         return new Checked(null, List.of(all));
+    }
+
+    private static boolean localhostName(String h) {
+        return h.equals("localhost") || h.endsWith(".localhost");
+    }
+
+    /** This machine: 127.0.0.0/8, ::1, and their IPv4-mapped and IPv4-compatible forms. */
+    private static boolean loopback(InetAddress a) {
+        if (a.isLoopbackAddress()) return true;
+        byte[] b = a.getAddress();
+        if (!(a instanceof Inet6Address)) return false;
+        for (int k = 0; k < 10; k++) if (b[k] != 0) return false;
+        boolean v4Form = (b[10] == 0 && b[11] == 0) || (b[10] == (byte) 0xff && b[11] == (byte) 0xff);
+        return v4Form && (b[12] & 0xff) == 127;
     }
 
     /** Lower case, without IPv6 brackets or trailing dots: the form the checked addresses are kept under. */

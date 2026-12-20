@@ -23,7 +23,11 @@ class AddressGuardHostsTest {
             "other.corp.example", "10.20.30.41",
             "sneaky.corp.example", "169.254.169.254",
             "public.example", "93.184.216.34",
-            "localhost", "127.0.0.1");
+            "localhost", "127.0.0.1",
+            "self.corp.example", "127.0.1.1",
+            "self6.corp.example", "::1",
+            "mapped.corp.example", "::ffff:127.0.0.1",
+            "compat.corp.example", "::127.0.0.1");
 
     private static InetAddress[] resolve(String host) throws UnknownHostException {
         String a = DNS.get(host);
@@ -69,10 +73,30 @@ class AddressGuardHostsTest {
         assertEquals(Optional.of(OutboundCode.OUT_ADDRESS_BLOCKED), check(g, "metadata.google.internal"));
     }
 
+    /** Naming a host never reaches the machine itself. */
     @Test
-    void localhostIsAllowedOnlyWhenNamed() {
+    void localhostMayNotBeNamed() {
         assertEquals(Optional.of(OutboundCode.OUT_ADDRESS_BLOCKED), check(guard(List.of()), "localhost"));
-        assertEquals(Optional.empty(), check(guard(List.of("localhost")), "localhost"));
+        for (String name : new String[] {"localhost", "LOCALHOST.", "app.localhost"}) {
+            assertThrows(IllegalArgumentException.class, () -> guard(List.of("erp.corp.example", name)), name);
+        }
+    }
+
+    @Test
+    void aNamedHostThatResolvesToThisMachineIsRefused() {
+        for (String self : new String[] {"self.corp.example", "self6.corp.example", "mapped.corp.example",
+                "compat.corp.example"}) {
+            assertEquals(Optional.of(OutboundCode.OUT_ADDRESS_BLOCKED), check(guard(List.of(self)), self), self);
+        }
+        assertEquals(Optional.empty(), check(guard(List.of("erp.corp.example")), "erp.corp.example"));
+    }
+
+    @Test
+    void anInstallationThatAllowsInternalAddressesStillReachesThisMachine() {
+        AddressGuard all = AddressGuard.forInstallation(Installation.onPremises().withInternalAddresses(true),
+                List.of("self.corp.example"), FIXED);
+        assertEquals(Optional.empty(), check(all, "self.corp.example"));
+        assertEquals(Optional.empty(), check(all, "localhost"));
     }
 
     @Test
