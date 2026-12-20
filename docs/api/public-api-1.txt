@@ -6559,6 +6559,31 @@ com.documentplatform.monitoring.spring.AppVersions type interface extends - impl
 com.documentplatform.monitoring.spring.DiagnosticBundles field static int FAILURES
 com.documentplatform.monitoring.spring.DiagnosticBundles method com.documentplatform.monitoring.DiagnosticBundle$Written write[java.io.OutputStream] throws [java.io.IOException]
 com.documentplatform.monitoring.spring.DiagnosticBundles type class final extends java.lang.Object implements []
+com.documentplatform.monitoring.spring.MetricsCode field static com.documentplatform.monitoring.spring.MetricsCode MON_METRICS_ON_APP_PORT
+com.documentplatform.monitoring.spring.MetricsCode field static com.documentplatform.monitoring.spring.MetricsCode MON_METRICS_PUSH_FAILED
+com.documentplatform.monitoring.spring.MetricsCode field static com.documentplatform.monitoring.spring.MetricsCode MON_METRIC_TAGS_LIMITED
+com.documentplatform.monitoring.spring.MetricsCode field static com.documentplatform.monitoring.spring.MetricsCode MON_METRIC_TAG_DENIED
+com.documentplatform.monitoring.spring.MetricsCode field static com.documentplatform.monitoring.spring.MetricsCode MON_METRIC_TAG_INVALID
+com.documentplatform.monitoring.spring.MetricsCode method static com.documentplatform.monitoring.spring.MetricsCode valueOf[java.lang.String]
+com.documentplatform.monitoring.spring.MetricsCode method static com.documentplatform.monitoring.spring.MetricsCode[] values[]
+com.documentplatform.monitoring.spring.MetricsCode type enum extends java.lang.Enum implements [com.documentplatform.errors.PlatformCode]
+com.documentplatform.monitoring.spring.MetricsExportAutoConfiguration new []
+com.documentplatform.monitoring.spring.MetricsExportAutoConfiguration type class extends java.lang.Object implements []
+com.documentplatform.monitoring.spring.MetricsProperties field static java.lang.String PREFIX
+com.documentplatform.monitoring.spring.MetricsProperties method com.documentplatform.monitoring.spring.MetricsProperties$Otlp getOtlp[]
+com.documentplatform.monitoring.spring.MetricsProperties method int getMaxTagValues[]
+com.documentplatform.monitoring.spring.MetricsProperties method java.util.List<java.lang.String> getDeniedTags[]
+com.documentplatform.monitoring.spring.MetricsProperties method java.util.Map<java.lang.String, java.lang.String> getCommonTags[]
+com.documentplatform.monitoring.spring.MetricsProperties method void setCommonTags[java.util.Map<java.lang.String, java.lang.String>]
+com.documentplatform.monitoring.spring.MetricsProperties method void setDeniedTags[java.util.List<java.lang.String>]
+com.documentplatform.monitoring.spring.MetricsProperties method void setMaxTagValues[int]
+com.documentplatform.monitoring.spring.MetricsProperties method void setOtlp[com.documentplatform.monitoring.spring.MetricsProperties$Otlp]
+com.documentplatform.monitoring.spring.MetricsProperties new []
+com.documentplatform.monitoring.spring.MetricsProperties type class extends java.lang.Object implements []
+com.documentplatform.monitoring.spring.MetricsProperties$Otlp method boolean isViaOutbound[]
+com.documentplatform.monitoring.spring.MetricsProperties$Otlp method void setViaOutbound[boolean]
+com.documentplatform.monitoring.spring.MetricsProperties$Otlp new []
+com.documentplatform.monitoring.spring.MetricsProperties$Otlp type class extends java.lang.Object implements []
 com.documentplatform.monitoring.spring.MonitoringAutoConfiguration new []
 com.documentplatform.monitoring.spring.MonitoringAutoConfiguration type class extends java.lang.Object implements []
 com.documentplatform.monitoring.spring.MonitoringConfigException method com.documentplatform.errors.PlatformCode platformCode[]
