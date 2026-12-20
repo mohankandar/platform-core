@@ -19,6 +19,7 @@ import org.verapdf.pdfa.results.ValidationResult;
 
 import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
+import java.io.IOException;
 import java.nio.file.Path;
 import java.util.Set;
 import java.util.stream.Collectors;
@@ -43,7 +44,7 @@ class MetadataAndPdfATest {
     }
 
     @Test
-    void noMetadataOfAnImageReachesThePdf() {
+    void noMetadataOfAnImageReachesThePdf() throws IOException {
         byte[] pdf = pdf(Pdfs.images(temp), TestImages.jpegWithMetadata(PLANTED),
                 TestImages.png(PngKind.RGB, 200, 100, 72, PLANTED));
         assertFalse(Pdfs.everything(pdf).contains(PLANTED), "EXIF, XMP, comments and PNG text are left out");
@@ -71,7 +72,7 @@ class MetadataAndPdfATest {
     }
 
     @Test
-    void aCmykJpegCannotGoIntoPdfA() {
+    void aCmykJpegCannotGoIntoPdfA() throws IOException {
         ImagesToPdf images = new ImagesToPdf(ImageLimits.defaults().withTempFolder(temp).withPdfA(true));
         ImageException e = Pdfs.refused(images, temp, TestImages.cmykJpeg());
         assertEquals(ImageCode.IMG_FORMAT_UNSUPPORTED, e.platformCode());

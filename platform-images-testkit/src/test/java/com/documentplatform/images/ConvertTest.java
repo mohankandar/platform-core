@@ -77,7 +77,7 @@ class ConvertTest {
 
     @ParameterizedTest
     @EnumSource(TiffCompression.class)
-    void everyTiffCompressionTheJdkReadsIsConverted(TiffCompression c) {
+    void everyTiffCompressionTheJdkReadsIsConverted(TiffCompression c) throws IOException {
         Colour colour = c.bilevelOnly() ? Colour.BILEVEL : Colour.RGB;
         try (PDDocument doc = open(pdf(images(), TestImages.tiff(c, colour, 2)))) {
             assertEquals(2, doc.getNumberOfPages());
@@ -172,7 +172,7 @@ class ConvertTest {
     }
 
     @Test
-    void thePageSizeComesFromTheImagesResolution() {
+    void thePageSizeComesFromTheImagesResolution() throws IOException {
         BufferedImage wide = TestImages.page(Colour.RGB, 400, 200);
         try (PDDocument doc = open(pdf(images(), TestImages.jpeg(wide, 100), TestImages.jpeg(wide, 0),
                 TestImages.png(PngKind.RGB, 400, 200, 0, null),
@@ -187,7 +187,7 @@ class ConvertTest {
     }
 
     @Test
-    void fittedPagesAreTheFixedSizeAndSmallImagesAreNotEnlarged() {
+    void fittedPagesAreTheFixedSizeAndSmallImagesAreNotEnlarged() throws IOException {
         ImagesToPdf a4 = new ImagesToPdf(ImageLimits.defaults().withTempFolder(temp).withPageSize(PageSize.A4));
         BufferedImage small = TestImages.page(Colour.RGB, 100, 50);
         try (PDDocument doc = open(pdf(a4, TestImages.jpeg(small, 100), TestImages.tiff(TiffCompression.LZW,
@@ -212,7 +212,7 @@ class ConvertTest {
 
     @ParameterizedTest
     @ValueSource(ints = {1, 2, 3, 4, 5, 6, 7, 8})
-    void aJpegIsTurnedTheWayItsExifSays(int orientation) {
+    void aJpegIsTurnedTheWayItsExifSays(int orientation) throws IOException {
         try (PDDocument doc = open(pdf(images(), TestImages.jpegOriented(orientation)))) {
             assertSize(doc.getPage(0), 288, 144); // shown 400 x 200 pixels at 100 dpi, landscape
             BufferedImage page = render(doc, 0, 50);
@@ -225,7 +225,7 @@ class ConvertTest {
     }
 
     @Test
-    void aTiffIsTurnedTheWayItsOrientationTagSays() {
+    void aTiffIsTurnedTheWayItsOrientationTagSays() throws IOException {
         // stored upright with the marker top-left and tag 6 (turn 90 degrees clockwise to show)
         try (PDDocument doc = open(pdf(images(), TestImages.tiff(TiffCompression.LZW, Colour.RGB, 1, 400, 200, 100,
                 6)))) {
