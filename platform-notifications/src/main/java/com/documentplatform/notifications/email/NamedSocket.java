@@ -113,7 +113,7 @@ final class NamedSocket extends Socket {
         /**
          * Runs one write with its deadline. The call and its guard race for one state: the guard closes the socket
          * only when the call is still running at the deadline, so a write that finished is never counted as timed out
-         * and never has its socket closed after it.
+         * and never has its socket closed after it; a call the guard won is always a timeout, whatever it returned.
          */
         private void guarded(IoAction action) throws IOException {
             AtomicInteger state = new AtomicInteger(RUNNING);
@@ -123,14 +123,25 @@ final class NamedSocket extends Socket {
             try {
                 action.run();
             } catch (IOException e) {
-                if (!state.compareAndSet(RUNNING, DONE)) {
-                    throw new SocketTimeoutException("the mail server took too long to take the data");
-                }
+                if (finished(state, guard)) throw e;
+                throw timedOutWrite();
+            } catch (RuntimeException | Error e) {
+                finished(state, guard);
                 throw e;
-            } finally {
-                state.compareAndSet(RUNNING, DONE);
-                guard.cancel(false);
             }
+            // a write that returned as the guard closed the socket under it is a timeout too, never a success
+            if (!finished(state, guard)) throw timedOutWrite();
+        }
+
+        /** Claims the call's end; false when the guard had already timed it out (and closed the socket). */
+        private static boolean finished(AtomicInteger state, ScheduledFuture<?> guard) {
+            boolean first = state.compareAndSet(RUNNING, DONE);
+            guard.cancel(false);
+            return first;
+        }
+
+        private static SocketTimeoutException timedOutWrite() {
+            return new SocketTimeoutException("the mail server took too long to take the data");
         }
     }
 
