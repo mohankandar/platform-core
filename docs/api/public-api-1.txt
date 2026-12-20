@@ -932,7 +932,9 @@ com.documentplatform.errors.FailureLog method static java.lang.String record[com
 com.documentplatform.errors.FailureLog method static java.lang.String record[com.documentplatform.errors.PlatformCode]
 com.documentplatform.errors.FailureLog method static java.util.List<com.documentplatform.errors.PlatformError> recent[int]
 com.documentplatform.errors.FailureLog type class final extends java.lang.Object implements []
+com.documentplatform.errors.HasPlatformCode field static int MAX_CAUSE_DEPTH
 com.documentplatform.errors.HasPlatformCode method abstract com.documentplatform.errors.PlatformCode platformCode[]
+com.documentplatform.errors.HasPlatformCode method static java.util.Optional<com.documentplatform.errors.PlatformCode> codeOf[java.lang.Throwable]
 com.documentplatform.errors.HasPlatformCode type interface extends - implements []
 com.documentplatform.errors.PlatformCode method abstract java.lang.String name[]
 com.documentplatform.errors.PlatformCode method com.documentplatform.errors.PlatformCode$Kind kind[]
@@ -2862,6 +2864,166 @@ com.documentplatform.identity.testkit.MockIssuer method static com.documentplatf
 com.documentplatform.identity.testkit.MockIssuer method static com.documentplatform.identity.testkit.MockIssuer start[java.time.Clock]
 com.documentplatform.identity.testkit.MockIssuer method void close[]
 com.documentplatform.identity.testkit.MockIssuer type class final extends java.lang.Object implements [java.lang.AutoCloseable]
+com.documentplatform.images.Format field static com.documentplatform.images.Format JPEG
+com.documentplatform.images.Format field static com.documentplatform.images.Format PNG
+com.documentplatform.images.Format field static com.documentplatform.images.Format TIFF
+com.documentplatform.images.Format method static com.documentplatform.images.Format valueOf[java.lang.String]
+com.documentplatform.images.Format method static com.documentplatform.images.Format[] values[]
+com.documentplatform.images.Format type enum extends java.lang.Enum implements []
+com.documentplatform.images.ImageCode field static com.documentplatform.images.ImageCode IMG_DAMAGED
+com.documentplatform.images.ImageCode field static com.documentplatform.images.ImageCode IMG_EMPTY
+com.documentplatform.images.ImageCode field static com.documentplatform.images.ImageCode IMG_FORMAT_UNSUPPORTED
+com.documentplatform.images.ImageCode field static com.documentplatform.images.ImageCode IMG_INPUT_FAILED
+com.documentplatform.images.ImageCode field static com.documentplatform.images.ImageCode IMG_INTERRUPTED
+com.documentplatform.images.ImageCode field static com.documentplatform.images.ImageCode IMG_LIMITS_INVALID
+com.documentplatform.images.ImageCode field static com.documentplatform.images.ImageCode IMG_OUTPUT_FAILED
+com.documentplatform.images.ImageCode field static com.documentplatform.images.ImageCode IMG_PAGE_TOO_LARGE
+com.documentplatform.images.ImageCode field static com.documentplatform.images.ImageCode IMG_TOO_LARGE
+com.documentplatform.images.ImageCode field static com.documentplatform.images.ImageCode IMG_TOO_MANY_INPUTS
+com.documentplatform.images.ImageCode field static com.documentplatform.images.ImageCode IMG_TOO_MANY_PAGES
+com.documentplatform.images.ImageCode method static com.documentplatform.images.ImageCode valueOf[java.lang.String]
+com.documentplatform.images.ImageCode method static com.documentplatform.images.ImageCode[] values[]
+com.documentplatform.images.ImageCode type enum extends java.lang.Enum implements [com.documentplatform.errors.PlatformCode]
+com.documentplatform.images.ImageException method com.documentplatform.errors.PlatformCode platformCode[]
+com.documentplatform.images.ImageException method int input[]
+com.documentplatform.images.ImageException method int page[]
+com.documentplatform.images.ImageException method java.lang.String what[]
+com.documentplatform.images.ImageException type class final extends java.lang.RuntimeException implements [com.documentplatform.errors.HasPlatformCode]
+com.documentplatform.images.ImageInput method static com.documentplatform.images.ImageInput of[byte[]]
+com.documentplatform.images.ImageInput method static com.documentplatform.images.ImageInput of[java.io.InputStream]
+com.documentplatform.images.ImageInput method static com.documentplatform.images.ImageInput of[java.nio.file.Path]
+com.documentplatform.images.ImageInput type class final extends java.lang.Object implements []
+com.documentplatform.images.ImageLimits method boolean equals[java.lang.Object]
+com.documentplatform.images.ImageLimits method boolean pdfA[]
+com.documentplatform.images.ImageLimits method com.documentplatform.images.ImageLimits withMaxInputBytes[long]
+com.documentplatform.images.ImageLimits method com.documentplatform.images.ImageLimits withMaxInputs[int]
+com.documentplatform.images.ImageLimits method com.documentplatform.images.ImageLimits withMaxPageBytes[long]
+com.documentplatform.images.ImageLimits method com.documentplatform.images.ImageLimits withMaxPagePixels[long]
+com.documentplatform.images.ImageLimits method com.documentplatform.images.ImageLimits withMaxPages[int]
+com.documentplatform.images.ImageLimits method com.documentplatform.images.ImageLimits withMaxSide[int]
+com.documentplatform.images.ImageLimits method com.documentplatform.images.ImageLimits withPageSize[com.documentplatform.images.PageSize]
+com.documentplatform.images.ImageLimits method com.documentplatform.images.ImageLimits withPdfA[boolean]
+com.documentplatform.images.ImageLimits method com.documentplatform.images.ImageLimits withTempFolder[java.nio.file.Path]
+com.documentplatform.images.ImageLimits method com.documentplatform.images.PageSize pageSize[]
+com.documentplatform.images.ImageLimits method int hashCode[]
+com.documentplatform.images.ImageLimits method int maxInputs[]
+com.documentplatform.images.ImageLimits method int maxPages[]
+com.documentplatform.images.ImageLimits method int maxSide[]
+com.documentplatform.images.ImageLimits method java.lang.String toString[]
+com.documentplatform.images.ImageLimits method java.nio.file.Path tempFolder[]
+com.documentplatform.images.ImageLimits method long maxInputBytes[]
+com.documentplatform.images.ImageLimits method long maxPageBytes[]
+com.documentplatform.images.ImageLimits method long maxPagePixels[]
+com.documentplatform.images.ImageLimits method static com.documentplatform.images.ImageLimits defaults[]
+com.documentplatform.images.ImageLimits new [long, int, int, long, int, long, com.documentplatform.images.PageSize, boolean, java.nio.file.Path]
+com.documentplatform.images.ImageLimits type record extends java.lang.Record implements []
+com.documentplatform.images.ImagesToPdf method com.documentplatform.images.PdfResult convert[java.util.List<com.documentplatform.images.ImageInput>, java.io.OutputStream]
+com.documentplatform.images.ImagesToPdf method static com.documentplatform.images.Format detect[java.io.InputStream] throws [java.io.IOException]
+com.documentplatform.images.ImagesToPdf new [com.documentplatform.images.ImageLimits]
+com.documentplatform.images.ImagesToPdf type class final extends java.lang.Object implements []
+com.documentplatform.images.PageSize field static com.documentplatform.images.PageSize A4
+com.documentplatform.images.PageSize field static com.documentplatform.images.PageSize FROM_RESOLUTION
+com.documentplatform.images.PageSize field static com.documentplatform.images.PageSize LETTER
+com.documentplatform.images.PageSize method boolean equals[java.lang.Object]
+com.documentplatform.images.PageSize method boolean fromResolution[]
+com.documentplatform.images.PageSize method float height[]
+com.documentplatform.images.PageSize method float margin[]
+com.documentplatform.images.PageSize method float width[]
+com.documentplatform.images.PageSize method int hashCode[]
+com.documentplatform.images.PageSize method java.lang.String toString[]
+com.documentplatform.images.PageSize method static com.documentplatform.images.PageSize fit[float, float, float]
+com.documentplatform.images.PageSize new [boolean, float, float, float]
+com.documentplatform.images.PageSize type record extends java.lang.Record implements []
+com.documentplatform.images.PdfResult method boolean equals[java.lang.Object]
+com.documentplatform.images.PdfResult method boolean pdfA[]
+com.documentplatform.images.PdfResult method int hashCode[]
+com.documentplatform.images.PdfResult method int pages[]
+com.documentplatform.images.PdfResult method java.lang.String toString[]
+com.documentplatform.images.PdfResult method java.util.List<com.documentplatform.images.PdfResult$Input> inputs[]
+com.documentplatform.images.PdfResult new [int, java.util.List<com.documentplatform.images.PdfResult$Input>, boolean]
+com.documentplatform.images.PdfResult type record extends java.lang.Record implements []
+com.documentplatform.images.PdfResult$Input method boolean equals[java.lang.Object]
+com.documentplatform.images.PdfResult$Input method com.documentplatform.images.Format format[]
+com.documentplatform.images.PdfResult$Input method int hashCode[]
+com.documentplatform.images.PdfResult$Input method java.lang.String toString[]
+com.documentplatform.images.PdfResult$Input method java.util.List<com.documentplatform.images.PdfResult$Pixels> pages[]
+com.documentplatform.images.PdfResult$Input new [com.documentplatform.images.Format, java.util.List<com.documentplatform.images.PdfResult$Pixels>]
+com.documentplatform.images.PdfResult$Input type record extends java.lang.Record implements []
+com.documentplatform.images.PdfResult$Pixels method boolean equals[java.lang.Object]
+com.documentplatform.images.PdfResult$Pixels method int hashCode[]
+com.documentplatform.images.PdfResult$Pixels method int height[]
+com.documentplatform.images.PdfResult$Pixels method int width[]
+com.documentplatform.images.PdfResult$Pixels method java.lang.String toString[]
+com.documentplatform.images.PdfResult$Pixels new [int, int]
+com.documentplatform.images.PdfResult$Pixels type record extends java.lang.Record implements []
+com.documentplatform.images.testkit.Damaged method static byte[] apng[byte[]]
+com.documentplatform.images.testkit.Damaged method static byte[] bigTiff[]
+com.documentplatform.images.testkit.Damaged method static byte[] jpegArithmetic[byte[]]
+com.documentplatform.images.testkit.Damaged method static byte[] jpegClaimingSize[byte[], int, int]
+com.documentplatform.images.testkit.Damaged method static byte[] jpegGarbledScan[byte[]]
+com.documentplatform.images.testkit.Damaged method static byte[] jpegLossless[byte[]]
+com.documentplatform.images.testkit.Damaged method static byte[] jpegWithoutEnd[byte[]]
+com.documentplatform.images.testkit.Damaged method static byte[] notAnImage[]
+com.documentplatform.images.testkit.Damaged method static byte[] pngBadCrc[byte[]]
+com.documentplatform.images.testkit.Damaged method static byte[] pngClaimingSize[byte[], int, int]
+com.documentplatform.images.testkit.Damaged method static byte[] pngTrailing[byte[]]
+com.documentplatform.images.testkit.Damaged method static byte[] tiffBits[byte[], int]
+com.documentplatform.images.testkit.Damaged method static byte[] tiffClaimingSize[byte[], long, long]
+com.documentplatform.images.testkit.Damaged method static byte[] tiffClaimingTile[byte[], long, long]
+com.documentplatform.images.testkit.Damaged method static byte[] tiffCompression[byte[], int]
+com.documentplatform.images.testkit.Damaged method static byte[] tiffFloatSamples[byte[]]
+com.documentplatform.images.testkit.Damaged method static byte[] tiffIfdLoop[byte[]]
+com.documentplatform.images.testkit.Damaged method static byte[] tiffOffsetBeyondEnd[byte[]]
+com.documentplatform.images.testkit.Damaged method static byte[] tiffStripBeyondEnd[byte[]]
+com.documentplatform.images.testkit.Damaged method static byte[] tiffZeroStrip[byte[]]
+com.documentplatform.images.testkit.Damaged method static byte[] truncated[byte[], int]
+com.documentplatform.images.testkit.Damaged type class final extends java.lang.Object implements []
+com.documentplatform.images.testkit.Orientations method static java.awt.image.BufferedImage show[java.awt.image.BufferedImage, int]
+com.documentplatform.images.testkit.Orientations method static java.awt.image.BufferedImage stored[java.awt.image.BufferedImage, int]
+com.documentplatform.images.testkit.Orientations type class final extends java.lang.Object implements []
+com.documentplatform.images.testkit.TestImages field static int DPI
+com.documentplatform.images.testkit.TestImages field static int HEIGHT
+com.documentplatform.images.testkit.TestImages field static int WIDTH
+com.documentplatform.images.testkit.TestImages method static byte[] cmykJpeg[]
+com.documentplatform.images.testkit.TestImages method static byte[] jpegOriented[int]
+com.documentplatform.images.testkit.TestImages method static byte[] jpegWithMetadata[java.lang.String]
+com.documentplatform.images.testkit.TestImages method static byte[] jpeg[]
+com.documentplatform.images.testkit.TestImages method static byte[] jpeg[java.awt.image.BufferedImage, int]
+com.documentplatform.images.testkit.TestImages method static byte[] png[com.documentplatform.images.testkit.TestImages$PngKind, int, int, int, java.lang.String]
+com.documentplatform.images.testkit.TestImages method static byte[] png[com.documentplatform.images.testkit.TestImages$PngKind]
+com.documentplatform.images.testkit.TestImages method static byte[] tiff[com.documentplatform.images.testkit.TestImages$TiffCompression, com.documentplatform.images.testkit.TestImages$Colour, int, int, int, int, int, int]
+com.documentplatform.images.testkit.TestImages method static byte[] tiff[com.documentplatform.images.testkit.TestImages$TiffCompression, com.documentplatform.images.testkit.TestImages$Colour, int, int, int, int, int]
+com.documentplatform.images.testkit.TestImages method static byte[] tiff[com.documentplatform.images.testkit.TestImages$TiffCompression, com.documentplatform.images.testkit.TestImages$Colour, int]
+com.documentplatform.images.testkit.TestImages method static java.awt.image.BufferedImage page[com.documentplatform.images.testkit.TestImages$Colour, int, int]
+com.documentplatform.images.testkit.TestImages type class final extends java.lang.Object implements []
+com.documentplatform.images.testkit.TestImages$Colour field static com.documentplatform.images.testkit.TestImages$Colour BILEVEL
+com.documentplatform.images.testkit.TestImages$Colour field static com.documentplatform.images.testkit.TestImages$Colour GREY
+com.documentplatform.images.testkit.TestImages$Colour field static com.documentplatform.images.testkit.TestImages$Colour RGB
+com.documentplatform.images.testkit.TestImages$Colour method static com.documentplatform.images.testkit.TestImages$Colour valueOf[java.lang.String]
+com.documentplatform.images.testkit.TestImages$Colour method static com.documentplatform.images.testkit.TestImages$Colour[] values[]
+com.documentplatform.images.testkit.TestImages$Colour type enum extends java.lang.Enum implements []
+com.documentplatform.images.testkit.TestImages$PngKind field static com.documentplatform.images.testkit.TestImages$PngKind BILEVEL
+com.documentplatform.images.testkit.TestImages$PngKind field static com.documentplatform.images.testkit.TestImages$PngKind GREY
+com.documentplatform.images.testkit.TestImages$PngKind field static com.documentplatform.images.testkit.TestImages$PngKind GREY_16
+com.documentplatform.images.testkit.TestImages$PngKind field static com.documentplatform.images.testkit.TestImages$PngKind PALETTE
+com.documentplatform.images.testkit.TestImages$PngKind field static com.documentplatform.images.testkit.TestImages$PngKind RGB
+com.documentplatform.images.testkit.TestImages$PngKind field static com.documentplatform.images.testkit.TestImages$PngKind RGB_16
+com.documentplatform.images.testkit.TestImages$PngKind field static com.documentplatform.images.testkit.TestImages$PngKind RGB_ALPHA
+com.documentplatform.images.testkit.TestImages$PngKind method static com.documentplatform.images.testkit.TestImages$PngKind valueOf[java.lang.String]
+com.documentplatform.images.testkit.TestImages$PngKind method static com.documentplatform.images.testkit.TestImages$PngKind[] values[]
+com.documentplatform.images.testkit.TestImages$PngKind type enum extends java.lang.Enum implements []
+com.documentplatform.images.testkit.TestImages$TiffCompression field static com.documentplatform.images.testkit.TestImages$TiffCompression CCITT_RLE
+com.documentplatform.images.testkit.TestImages$TiffCompression field static com.documentplatform.images.testkit.TestImages$TiffCompression CCITT_T4
+com.documentplatform.images.testkit.TestImages$TiffCompression field static com.documentplatform.images.testkit.TestImages$TiffCompression CCITT_T6
+com.documentplatform.images.testkit.TestImages$TiffCompression field static com.documentplatform.images.testkit.TestImages$TiffCompression DEFLATE
+com.documentplatform.images.testkit.TestImages$TiffCompression field static com.documentplatform.images.testkit.TestImages$TiffCompression JPEG
+com.documentplatform.images.testkit.TestImages$TiffCompression field static com.documentplatform.images.testkit.TestImages$TiffCompression LZW
+com.documentplatform.images.testkit.TestImages$TiffCompression field static com.documentplatform.images.testkit.TestImages$TiffCompression NONE
+com.documentplatform.images.testkit.TestImages$TiffCompression field static com.documentplatform.images.testkit.TestImages$TiffCompression PACKBITS
+com.documentplatform.images.testkit.TestImages$TiffCompression method boolean bilevelOnly[]
+com.documentplatform.images.testkit.TestImages$TiffCompression method static com.documentplatform.images.testkit.TestImages$TiffCompression valueOf[java.lang.String]
+com.documentplatform.images.testkit.TestImages$TiffCompression method static com.documentplatform.images.testkit.TestImages$TiffCompression[] values[]
+com.documentplatform.images.testkit.TestImages$TiffCompression type enum extends java.lang.Enum implements []
 com.documentplatform.integration.IntegrationCode field static com.documentplatform.integration.IntegrationCode INT_ACCEPTED
 com.documentplatform.integration.IntegrationCode field static com.documentplatform.integration.IntegrationCode INT_ADDRESS_BLOCKED
 com.documentplatform.integration.IntegrationCode field static com.documentplatform.integration.IntegrationCode INT_ADDRESS_NOT_FOUND
@@ -6616,6 +6778,31 @@ com.documentplatform.monitoring.spring.AppVersions type interface extends - impl
 com.documentplatform.monitoring.spring.DiagnosticBundles field static int FAILURES
 com.documentplatform.monitoring.spring.DiagnosticBundles method com.documentplatform.monitoring.DiagnosticBundle$Written write[java.io.OutputStream] throws [java.io.IOException]
 com.documentplatform.monitoring.spring.DiagnosticBundles type class final extends java.lang.Object implements []
+com.documentplatform.monitoring.spring.MetricsCode field static com.documentplatform.monitoring.spring.MetricsCode MON_METRICS_ON_APP_PORT
+com.documentplatform.monitoring.spring.MetricsCode field static com.documentplatform.monitoring.spring.MetricsCode MON_METRICS_PUSH_FAILED
+com.documentplatform.monitoring.spring.MetricsCode field static com.documentplatform.monitoring.spring.MetricsCode MON_METRIC_TAGS_LIMITED
+com.documentplatform.monitoring.spring.MetricsCode field static com.documentplatform.monitoring.spring.MetricsCode MON_METRIC_TAG_DENIED
+com.documentplatform.monitoring.spring.MetricsCode field static com.documentplatform.monitoring.spring.MetricsCode MON_METRIC_TAG_INVALID
+com.documentplatform.monitoring.spring.MetricsCode method static com.documentplatform.monitoring.spring.MetricsCode valueOf[java.lang.String]
+com.documentplatform.monitoring.spring.MetricsCode method static com.documentplatform.monitoring.spring.MetricsCode[] values[]
+com.documentplatform.monitoring.spring.MetricsCode type enum extends java.lang.Enum implements [com.documentplatform.errors.PlatformCode]
+com.documentplatform.monitoring.spring.MetricsExportAutoConfiguration new []
+com.documentplatform.monitoring.spring.MetricsExportAutoConfiguration type class extends java.lang.Object implements []
+com.documentplatform.monitoring.spring.MetricsProperties field static java.lang.String PREFIX
+com.documentplatform.monitoring.spring.MetricsProperties method com.documentplatform.monitoring.spring.MetricsProperties$Otlp getOtlp[]
+com.documentplatform.monitoring.spring.MetricsProperties method int getMaxTagValues[]
+com.documentplatform.monitoring.spring.MetricsProperties method java.util.List<java.lang.String> getDeniedTags[]
+com.documentplatform.monitoring.spring.MetricsProperties method java.util.Map<java.lang.String, java.lang.String> getCommonTags[]
+com.documentplatform.monitoring.spring.MetricsProperties method void setCommonTags[java.util.Map<java.lang.String, java.lang.String>]
+com.documentplatform.monitoring.spring.MetricsProperties method void setDeniedTags[java.util.List<java.lang.String>]
+com.documentplatform.monitoring.spring.MetricsProperties method void setMaxTagValues[int]
+com.documentplatform.monitoring.spring.MetricsProperties method void setOtlp[com.documentplatform.monitoring.spring.MetricsProperties$Otlp]
+com.documentplatform.monitoring.spring.MetricsProperties new []
+com.documentplatform.monitoring.spring.MetricsProperties type class extends java.lang.Object implements []
+com.documentplatform.monitoring.spring.MetricsProperties$Otlp method boolean isViaOutbound[]
+com.documentplatform.monitoring.spring.MetricsProperties$Otlp method void setViaOutbound[boolean]
+com.documentplatform.monitoring.spring.MetricsProperties$Otlp new []
+com.documentplatform.monitoring.spring.MetricsProperties$Otlp type class extends java.lang.Object implements []
 com.documentplatform.monitoring.spring.MonitoringAutoConfiguration new []
 com.documentplatform.monitoring.spring.MonitoringAutoConfiguration type class extends java.lang.Object implements []
 com.documentplatform.monitoring.spring.MonitoringConfigException method com.documentplatform.errors.PlatformCode platformCode[]
@@ -7879,6 +8066,8 @@ com.documentplatform.outbound.AddressGuard method com.documentplatform.outbound.
 com.documentplatform.outbound.AddressGuard method java.util.Optional<com.documentplatform.outbound.OutboundCode> check[java.lang.String, boolean]
 com.documentplatform.outbound.AddressGuard method static boolean alwaysBlocked[java.net.InetAddress]
 com.documentplatform.outbound.AddressGuard method static boolean internal[java.net.InetAddress]
+com.documentplatform.outbound.AddressGuard method static com.documentplatform.outbound.AddressGuard forInstallation[com.documentplatform.outbound.Installation, java.util.Collection<java.lang.String>, com.documentplatform.outbound.AddressGuard$Resolver]
+com.documentplatform.outbound.AddressGuard method static com.documentplatform.outbound.AddressGuard forInstallation[com.documentplatform.outbound.Installation, java.util.Collection<java.lang.String>]
 com.documentplatform.outbound.AddressGuard method static java.lang.String normalise[java.lang.String]
 com.documentplatform.outbound.AddressGuard new [boolean, com.documentplatform.outbound.AddressGuard$Resolver]
 com.documentplatform.outbound.AddressGuard new [boolean]
@@ -8004,6 +8193,7 @@ com.documentplatform.outbound.ProxySettings new [java.lang.String, int, java.uti
 com.documentplatform.outbound.ProxySettings new [java.lang.String, int, java.util.List<java.lang.String>]
 com.documentplatform.outbound.ProxySettings type record extends java.lang.Record implements []
 com.documentplatform.outbound.RetryAfter method static java.time.Duration parse[java.lang.String, java.time.Instant]
+com.documentplatform.outbound.RetryAfter method static java.util.Optional<java.time.Duration> waitFor[java.lang.String, java.time.Instant, java.time.Duration]
 com.documentplatform.outbound.RetryAfter type class final extends java.lang.Object implements []
 com.documentplatform.outbound.TrustBundle method static javax.net.ssl.SSLContext context[java.util.List<java.security.cert.X509Certificate>]
 com.documentplatform.outbound.TrustBundle method static javax.net.ssl.X509TrustManager trustManager[java.util.List<java.security.cert.X509Certificate>]

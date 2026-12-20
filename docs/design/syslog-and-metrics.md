@@ -175,9 +175,11 @@ platform-core adds no exporter of its own and no second set of settings for what
 ### 6.2 What platform-monitoring-spring adds
 
 1. **Tag rules on every meter (a `MeterFilter` bean, `PlatformMeterRules`):**
-   - Tag keys that name people are dropped from every meter, ours and the app's: `user`, `username`,
-     `user.name`, `email`, `principal`, `name.full`, plus the setting `metrics.denied-tags` (the drop is logged
-     once per meter name, `MON_METRIC_TAG_DENIED`, naming the meter and the key, never the value).
+   - Tag keys that name people are dropped from every meter, ours and the app's: `user`, `user.id`, `username`,
+     `user.email`, `email`, `email.address`, `mail`, `principal`, `full.name`, `name.full`, plus the setting
+     `metrics.denied-tags`, compared in lower case without `. _ -` (so `user_id` and `userId` too); the drop is logged
+     once per meter name, `MON_METRIC_TAG_DENIED`, naming the meter and the key, never the value. A series refused
+     at one tag takes no room in another tag's values; a common tag may not use a denied name.
    - Tag values on `platform.*` meters must look like names (`[A-Za-z0-9._:-]{1,64}`); any other value is
      replaced by `invalid` and logged once (`MON_METRIC_TAG_INVALID`).
    - At most 500 distinct values per tag key on a `platform.*` meter (setting); beyond that new series are not
@@ -188,7 +190,8 @@ platform-core adds no exporter of its own and no second set of settings for what
 3. **The syslog meters** of section 5 live in `platform-syslog-spring` (`SyslogMeters`, a `MeterBinder`), next to
    what they measure.
 4. **OTLP through platform-outbound** (setting `metrics.otlp.via-outbound`, off by default, like the mail and
-   webhook settings of 1.3.0): Micrometer's OTLP sender replaced by one over `Outbound`, so the push gets the
+   webhook settings of 1.3.0): an `OtlpMetricsSender` bean over `Outbound`, which Boot's OTLP registry uses in
+   place of its own, so the push gets the
    address guard, the proxy and the private CA. Without it, the OTLP registry's own JDK client is used (no
    proxy, no guard). Question 5.
 5. **A start-up warning** (`MON_METRICS_ON_APP_PORT`, INFO) when the `prometheus` endpoint is exposed on the
@@ -240,7 +243,8 @@ Every problem is listed at start-up with `SYSLOG_SETTINGS_INVALID`, as the other
 | `SYS_EVENTS_DROPPED` | FAILED | the buffer was full or the app stopped; count and sequence range given |
 | `SYS_STOPPED` | REFUSED | an event sent after syslog out was stopped |
 | `SYSLOG_SETTINGS_INVALID` | REFUSED | the settings, every problem listed |
-| `MON_METRIC_TAG_DENIED`, `MON_METRIC_TAG_INVALID`, `MON_METRIC_TAGS_LIMITED`, `MON_METRICS_ON_APP_PORT` | INFO | section 6.2 |
+| `MON_METRIC_TAG_DENIED`, `MON_METRIC_TAG_INVALID`, `MON_METRIC_TAGS_LIMITED`, `MON_METRICS_ON_APP_PORT` | INFO | section 6.2 (`MetricsCode` in monitoring-spring) |
+| `MON_METRICS_PUSH_FAILED` | FAILED | the OTLP push through platform-outbound failed (the outbound code or the status only) |
 
 ## 9. Libraries
 
@@ -248,7 +252,7 @@ Every problem is listed at start-up with `SYSLOG_SETTINGS_INVALID`, as the other
 |---|---|---|---|
 | none for syslog | — | — | RFC 5424/5425/5426/6587 written on the JDK's sockets and `SSLSocket` (a few hundred lines; the libraries that exist are old, logging-framework appenders, or GPL) |
 | `io.micrometer:micrometer-registry-prometheus` | 1.18.0 (Boot 4.2) | Apache-2.0 | optional / test in monitoring-spring; brings `io.prometheus:prometheus-metrics-*` 1.10.0, Apache-2.0 |
-| `io.micrometer:micrometer-registry-otlp` | 1.18.0 (Boot 4.2) | Apache-2.0 | optional / test in monitoring-spring; brings `io.opentelemetry.proto:opentelemetry-proto` (Apache-2.0, version as the registry declares it, named in the report) and `com.google.protobuf:protobuf-java` 4.36.2 (Boot 4.2; BSD-3-Clause) |
+| `io.micrometer:micrometer-registry-otlp` | 1.18.0 (Boot 4.2) | Apache-2.0 | optional in monitoring-spring (the `OtlpMetricsSender` over platform-outbound); its OpenTelemetry protocol classes are shaded inside the jar, so it brings no other library (only `micrometer-core` and `jspecify` 1.0.1, Apache-2.0) |
 
 Both registries are the app's choice; platform-core never puts them on an app's runtime classpath.
 
@@ -265,7 +269,7 @@ Both registries are the app's choice; platform-core never puts them on an app's 
   dropped, `SYS_EVENTS_DROPPED` first with the right range), slow collector (app's `send` never waits: timed),
   two destinations (one down does not slow the other), drain on stop.
 - Spring: settings (every problem listed), the bridges, the check and meters; the metrics rules on a registry
-  (denied keys, invalid values, the cardinality cap, common tags), a Boot test that scrapes `/actuator/prometheus`,
+  (denied keys, invalid values, the cardinality cap, common tags), Boot's Prometheus registry with these rules applied, scraped,
   a mock OTLP receiver (JDK `HttpServer` in the monitoring testkit) for the push with and without
   `via-outbound`.
 - The no-value guard: a test that sends every declared kind with a planted e-mail address, a sentence and a

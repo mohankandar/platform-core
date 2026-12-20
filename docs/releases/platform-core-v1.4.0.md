@@ -65,5 +65,14 @@ Known limit: uploaded client certificates stay under the customer's key in 1.4.0
   UUID form.
 - `platform-monitoring`: `DiagnosticBundle.Inputs` has a last component `leftOutSources`; its 5-argument constructor stays. (An app that
   deconstructs `Inputs` with a record pattern adds one component.)
+- `platform-errors`: `HasPlatformCode.codeOf(Throwable)`, the first code in a failure's cause chain (never its message; at
+  most 16 levels; a chain that loops ends).
+- `platform-outbound`: `RetryAfter.waitFor(header, now, longest)`, the wait to keep, capped; empty for none, zero or a
+  past date. `parse` is unchanged.
+- `platform-outbound`: `AddressGuard` refuses more for every caller: `metadata.azure.com` always, and `192.0.0.0/24` and
+  `240.0.0.0/4` unless internal addresses are allowed (an app kept these refusals for itself). New
+  `AddressGuard.forInstallation(installation, internalHosts)`: internal addresses for named hosts only, never on the
+  hosted service and never the machine itself (`localhost` may not be named; a named host that resolves to loopback is
+  refused); every existing constructor and call is unchanged.
 - SMTP through `platform.outbound.*` moved to 1.5.0.
 - Build only: GreenMail 2.1.17, maven-surefire-plugin 3.7.0.
