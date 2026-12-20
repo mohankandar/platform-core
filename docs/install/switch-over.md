@@ -69,6 +69,13 @@ Each step works on its own and can be released on its own. Later ones use earlie
   `mail.via-outbound` and `webhook.via-outbound` (`docs/install/notifications.md`, "Through the outbound settings").
 - `platform-app-check`: a Spring `@Transactional` test of the field stores (build check only).
 
+**New in 1.4.0, per module (check both before upgrading; they change behaviour for security):**
+
+- `platform-notifications-spring`: an app with approval types must define an `ApproverCheck` bean, or it does not start
+  (`docs/install/notifications.md` section 8).
+- `platform-monitoring-spring`: the support bundle no longer reads imported config files or extra config locations. Name the
+  ones it may read (`docs/install/monitoring.md` section 4).
+
 ## 4. Schema runs
 
 Each module's files run as their **own Flyway run with their own history table**, as the schema owner, before the app starts.

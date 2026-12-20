@@ -1,8 +1,10 @@
 package com.documentplatform.monitoring.spring;
 
 import com.documentplatform.errors.FailureLog;
+import com.documentplatform.monitoring.CheckResult;
 import com.documentplatform.monitoring.DependencyStatus;
 import com.documentplatform.monitoring.DiagnosticBundle;
+import org.springframework.boot.env.OriginTrackedMapPropertySource;
 import org.springframework.core.env.ConfigurableEnvironment;
 import org.springframework.core.env.EnumerablePropertySource;
 import org.springframework.core.env.Environment;
@@ -15,10 +17,16 @@ import java.sql.Connection;
 import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.sql.SQLException;
+import java.util.Arrays;
 import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
+import java.util.Set;
 import java.util.TreeMap;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
+import java.util.stream.Collectors;
 
 /**
  * Builds the diagnostic bundle for the app's Support screen (a download for an offline customer to send): the
@@ -39,10 +47,13 @@ public final class DiagnosticBundles {
     private final DataSource ds;
     private final AppVersions app;
     private final List<String> appPrefixes;
+    private final List<Pattern> includedImports;
 
     DiagnosticBundles(DependencyStatus status, Environment env, DataSource ds, AppVersions app,
-                      List<String> appPrefixes) {
+                      List<String> appPrefixes, List<String> includeImports) {
         this.appPrefixes = appPrefixes.stream().filter(p -> !p.isBlank()).toList();
+        this.includedImports = includeImports.stream().filter(p -> !p.isBlank()).map(DiagnosticBundles::fileName)
+                .toList();
         this.status = status;
         this.env = env;
         this.ds = ds;
@@ -51,18 +62,22 @@ public final class DiagnosticBundles {
 
     /** Writes the bundle (a zip) to {@code sink}. */
     public DiagnosticBundle.Written write(OutputStream sink) throws IOException {
-        return DiagnosticBundle.build(sink, new DiagnosticBundle.Inputs(app.get(), configuration(), status.results(),
-                FailureLog.recent(FAILURES), schemaVersions()));
+        return DiagnosticBundle.build(sink, inputs(status.results()));
+    }
+
+    DiagnosticBundle.Inputs inputs(List<CheckResult> results) {
+        return new DiagnosticBundle.Inputs(app.get(), configuration(), results, FailureLog.recent(FAILURES),
+                schemaVersions(), leftOutSources());
     }
 
     /** The property names the bundle may hold; the app adds its own with platform.monitoring.bundle-properties. */
     static final List<String> PROPERTY_PREFIXES = List.of("platform.", "spring.application.", "server.", "management.");
 
     /**
-     * The app's configuration, by an allow-list of sources and of names (P045, SEC-11): application files, the command
-     * line and spring.application.json only; never a config tree (mounted secret files), a vault or config server, the
-     * system properties or the environment; and only names under {@link #PROPERTY_PREFIXES} or the app's own prefixes.
-     * What is left is scrubbed as well.
+     * The app's configuration, by an allow-list of sources and of names: the app's own application files, the command
+     * line and spring.application.json, and imported files the app names; never a config tree (mounted secret files), a
+     * vault or config server, the system properties or the environment; and only names under {@link #PROPERTY_PREFIXES}
+     * or the app's own prefixes. What is left is scrubbed as well.
      */
     Map<String, String> configuration() {
         Map<String, String> out = new TreeMap<>();
@@ -79,13 +94,44 @@ public final class DiagnosticBundles {
         return out;
     }
 
-    static boolean allowedSource(PropertySource<?> s) {
-        String n = s.getName().toLowerCase(java.util.Locale.ROOT);
+    /** The names of the sources {@link #configuration} does not read, in their order. */
+    List<String> leftOutSources() {
+        if (!(env instanceof ConfigurableEnvironment c)) return List.of();
+        return c.getPropertySources().stream().filter(s -> !allowedSource(s)).map(PropertySource::getName)
+                .filter(n -> !n.equals(ALL_SOURCES_VIEW)).toList();
+    }
+
+    /** Spring Boot's view over all the other sources; not a source of its own. */
+    private static final String ALL_SOURCES_VIEW = "configurationProperties";
+
+    /**
+     * How Spring Boot names the source of a configuration file: the file in brackets, then the location it was asked
+     * for. The location tells the app's own files from imported ones, which may have the same file name.
+     */
+    private static final Pattern CONFIG_FILE = Pattern.compile(
+            "Config resource '.*?([^/\\\\\\[]+)]' via location '(?:optional:)?(.*)'(?: \\(document #\\d+\\))?");
+    private static final Pattern APPLICATION_FILE = Pattern.compile("application(?:-.+)?\\.(?:properties|ya?ml)");
+    /** Where Spring Boot looks for the app's files when no other location is set. */
+    private static final Set<String> DEFAULT_LOCATIONS = Set.of("classpath:/", "classpath:/config/", "file:./",
+            "file:./config/", "file:./config/*/");
+
+    private boolean allowedSource(PropertySource<?> s) {
+        String n = s.getName().toLowerCase(Locale.ROOT);
         if (n.contains("vault") || n.contains("configtree") || n.contains("config tree") || n.contains("secret")) {
             return false;
         }
-        return s instanceof org.springframework.boot.env.OriginTrackedMapPropertySource
-                || n.equals("commandlineargs") || n.equals("spring.application.json");
+        if (n.equals("commandlineargs") || n.equals("spring.application.json")) return true;
+        Matcher file = CONFIG_FILE.matcher(s.getName());
+        if (!(s instanceof OriginTrackedMapPropertySource) || !file.matches()) return false;
+        String name = file.group(1);
+        return DEFAULT_LOCATIONS.contains(file.group(2)) && APPLICATION_FILE.matcher(name).matches()
+                || includedImports.stream().anyMatch(p -> p.matcher(name).matches());
+    }
+
+    /** A file name with {@code *} for any characters, as a pattern. */
+    private static Pattern fileName(String wildcard) {
+        return Pattern.compile(Arrays.stream(wildcard.trim().split("\\*", -1)).map(Pattern::quote)
+                .collect(Collectors.joining(".*")));
     }
 
     private boolean allowedName(String key) {

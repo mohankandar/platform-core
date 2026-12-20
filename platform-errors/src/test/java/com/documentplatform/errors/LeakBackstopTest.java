@@ -22,6 +22,24 @@ class LeakBackstopTest {
         }
     }
 
+    /** Half of an AppRole login: the role ID on its own already narrows an attacker's work. */
+    @Test
+    void vaultLoginIdsAreRemoved() {
+        String id = "3f1c9c1e-6f0b-4d57-9a53-0b7f2f6f1a11";
+        for (String n : new String[]{"spring.cloud.vault.app-role.role-id", "vault.roleId", "ROLE_ID", "vault.role_id",
+                "vault.secret-id", "vault.secretId", "VAULT_SECRET_ID", "platform.vault-login", "approle.login",
+                "app-role.login"}) {
+            assertEquals(SafeText.REMOVED, SafeText.forName(n, id), n);
+        }
+        assertEquals("the login " + SafeText.REMOVED + " was refused",
+                SafeText.forName("vault.note", "the login " + id + " was refused"));
+        assertFalse(SafeText.scrub("login failed: role_id=" + id + " at the key service").contains(id));
+        assertEquals("https://vault.example:8200", SafeText.forName("platform.crypto.vault.address",
+                "https://vault.example:8200"), "addresses stay");
+        assertEquals("/run/vault/role-id", SafeText.forName("platform.crypto.vault.role-id-file", "/run/vault/role-id"));
+        assertEquals(id, SafeText.forName("entity", id), "an ID that has nothing to do with Vault stays");
+    }
+
     @Test
     void ordinaryTextStays() {
         for (String s : new String[]{"https://host:8080/path?mail=a@b.example", "the folder /var/app is full",

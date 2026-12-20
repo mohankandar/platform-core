@@ -310,8 +310,10 @@ supported. Password login and the internal relay stay as they are.
   (`Notifier.publishToPerson`, address from `RecipientResolver.person`). It carries the event name, the record's
   identifier, the time and the link; never the decider's name or the reason.
 - **Spring:** `platform.notifications.approvals.link-key-secret` switches it on; `approvals.link-path` (default
-  `/approvals/link`) is the app's page. The app supplies `ApprovalType` beans and an `ApprovalAudit`; an
-  `ApproverCheck` is optional (default: the recipient resolver's role holders).
+  `/approvals/link`) is the app's page. The app supplies `ApprovalType` beans, an
+  `ApproverCheck` and an `ApprovalAudit`. Without an `ApproverCheck` it does not start (`NOTIF_APPROVER_CHECK_MISSING`,
+  since 1.4.0): the recipient list may still name a person who lost the role. `approvals.recipients-are-approvers=true`
+  accepts that list.
 
 ### Decisions made in P016
 
@@ -386,14 +388,14 @@ supported. Password login and the internal relay stay as they are.
 ### Added in P059 (1.3.0): calls through platform-outbound, step 1
 
 As `docs/design/1.3.0-transactions-and-outbound.md` section 2, for the Microsoft sign-in token request and the Teams and Slack posts;
-SMTP is step 2 (1.4.0). One port for all three, `transport.HttpTransport` (`post` → `Reply` or `Failed` with kind REFUSED,
+SMTP is step 2 (1.5.0). One port for all three, `transport.HttpTransport` (`post` → `Reply` or `Failed` with kind REFUSED,
 UNREACHABLE or TIMEOUT and an outbound code name as the reason), instead of the note's mail-only `MailTransport`, as its open
-question 4 foresaw; SMTP sockets join in 1.4.0. platform-outbound depends on platform-notifications, so the port is here and
+question 4 foresaw; SMTP sockets join in 1.5.0. platform-outbound depends on platform-notifications, so the port is here and
 platform-notifications-spring implements it (`internal.OutboundHttpTransport`, platform-outbound optional). New constructors
 `MicrosoftTokens(Clock, Duration, Function<MicrosoftOAuth, HttpTransport>)` (null for a sign-in: its own client) and
 `TeamsChannel` / `SlackChannel` with a transport; without one, the 1.2.0 code path runs unchanged. Settings
 `mail.via-outbound`, `mail-servers.<name>.via-outbound`, `webhook.via-outbound`, all false. Codes `MAIL_OUTBOUND_REFUSED`,
-`WEBHOOK_OUTBOUND_REFUSED` (not retried). `mail.allowed-hosts` and `smtp-proxy` are not built (1.4.0, with SMTP).
+`WEBHOOK_OUTBOUND_REFUSED` (not retried). `mail.allowed-hosts` and `smtp-proxy` are not built (1.5.0, with SMTP).
 
 ## 7. Time zone per entity (P020, requirement 20 of `integration-standards.md`)
 
