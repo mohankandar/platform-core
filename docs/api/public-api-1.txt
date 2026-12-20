@@ -8052,3 +8052,295 @@ com.documentplatform.setup.SetupRefusal method java.lang.String action[]
 com.documentplatform.setup.SetupRefusal method static com.documentplatform.setup.SetupRefusal valueOf[java.lang.String]
 com.documentplatform.setup.SetupRefusal method static com.documentplatform.setup.SetupRefusal[] values[]
 com.documentplatform.setup.SetupRefusal type enum extends java.lang.Enum implements [com.documentplatform.errors.PlatformCode]
+com.documentplatform.syslog.Destination method boolean allowPlain[]
+com.documentplatform.syslog.Destination method boolean equals[java.lang.Object]
+com.documentplatform.syslog.Destination method boolean required[]
+com.documentplatform.syslog.Destination method com.documentplatform.outbound.ClientCertificate clientCertificate[]
+com.documentplatform.syslog.Destination method com.documentplatform.syslog.Destination withAllowPlain[boolean]
+com.documentplatform.syslog.Destination method com.documentplatform.syslog.Destination withBufferEvents[int]
+com.documentplatform.syslog.Destination method com.documentplatform.syslog.Destination withClientCertificate[com.documentplatform.outbound.ClientCertificate]
+com.documentplatform.syslog.Destination method com.documentplatform.syslog.Destination withConnectTimeout[java.time.Duration]
+com.documentplatform.syslog.Destination method com.documentplatform.syslog.Destination withDrainOnStop[java.time.Duration]
+com.documentplatform.syslog.Destination method com.documentplatform.syslog.Destination withFraming[com.documentplatform.syslog.Framing]
+com.documentplatform.syslog.Destination method com.documentplatform.syslog.Destination withReconnect[java.time.Duration, java.time.Duration]
+com.documentplatform.syslog.Destination method com.documentplatform.syslog.Destination withRequired[boolean]
+com.documentplatform.syslog.Destination method com.documentplatform.syslog.Destination withWriteTimeout[java.time.Duration]
+com.documentplatform.syslog.Destination method com.documentplatform.syslog.Framing framing[]
+com.documentplatform.syslog.Destination method com.documentplatform.syslog.Transport transport[]
+com.documentplatform.syslog.Destination method int bufferEvents[]
+com.documentplatform.syslog.Destination method int hashCode[]
+com.documentplatform.syslog.Destination method int port[]
+com.documentplatform.syslog.Destination method java.lang.String host[]
+com.documentplatform.syslog.Destination method java.lang.String name[]
+com.documentplatform.syslog.Destination method java.lang.String toString[]
+com.documentplatform.syslog.Destination method java.time.Duration connectTimeout[]
+com.documentplatform.syslog.Destination method java.time.Duration drainOnStop[]
+com.documentplatform.syslog.Destination method java.time.Duration reconnectMax[]
+com.documentplatform.syslog.Destination method java.time.Duration reconnectMin[]
+com.documentplatform.syslog.Destination method java.time.Duration writeTimeout[]
+com.documentplatform.syslog.Destination method static com.documentplatform.syslog.Destination of[java.lang.String, java.lang.String, int, com.documentplatform.syslog.Transport]
+com.documentplatform.syslog.Destination method static com.documentplatform.syslog.Destination tcp[java.lang.String, java.lang.String, int]
+com.documentplatform.syslog.Destination method static com.documentplatform.syslog.Destination tls[java.lang.String, java.lang.String, int]
+com.documentplatform.syslog.Destination method static com.documentplatform.syslog.Destination udp[java.lang.String, java.lang.String, int]
+com.documentplatform.syslog.Destination new [java.lang.String, java.lang.String, int, com.documentplatform.syslog.Transport, com.documentplatform.syslog.Framing, boolean, com.documentplatform.outbound.ClientCertificate, int, java.time.Duration, java.time.Duration, java.time.Duration, java.time.Duration, java.time.Duration, boolean]
+com.documentplatform.syslog.Destination type record extends java.lang.Record implements []
+com.documentplatform.syslog.DestinationStatus method boolean connected[]
+com.documentplatform.syslog.DestinationStatus method boolean equals[java.lang.Object]
+com.documentplatform.syslog.DestinationStatus method com.documentplatform.syslog.SyslogCode lastCode[]
+com.documentplatform.syslog.DestinationStatus method int buffered[]
+com.documentplatform.syslog.DestinationStatus method int capacity[]
+com.documentplatform.syslog.DestinationStatus method int hashCode[]
+com.documentplatform.syslog.DestinationStatus method java.lang.String name[]
+com.documentplatform.syslog.DestinationStatus method java.lang.String toString[]
+com.documentplatform.syslog.DestinationStatus method java.time.Instant lastDroppedAt[]
+com.documentplatform.syslog.DestinationStatus method long dropped[]
+com.documentplatform.syslog.DestinationStatus method long refused[]
+com.documentplatform.syslog.DestinationStatus method long sent[]
+com.documentplatform.syslog.DestinationStatus new [java.lang.String, boolean, int, int, long, long, long, com.documentplatform.syslog.SyslogCode, java.time.Instant]
+com.documentplatform.syslog.DestinationStatus type record extends java.lang.Record implements []
+com.documentplatform.syslog.Facility field static com.documentplatform.syslog.Facility ALERT
+com.documentplatform.syslog.Facility field static com.documentplatform.syslog.Facility AUDIT
+com.documentplatform.syslog.Facility field static com.documentplatform.syslog.Facility AUTH
+com.documentplatform.syslog.Facility field static com.documentplatform.syslog.Facility AUTHPRIV
+com.documentplatform.syslog.Facility field static com.documentplatform.syslog.Facility CLOCK
+com.documentplatform.syslog.Facility field static com.documentplatform.syslog.Facility CRON
+com.documentplatform.syslog.Facility field static com.documentplatform.syslog.Facility DAEMON
+com.documentplatform.syslog.Facility field static com.documentplatform.syslog.Facility FTP
+com.documentplatform.syslog.Facility field static com.documentplatform.syslog.Facility KERN
+com.documentplatform.syslog.Facility field static com.documentplatform.syslog.Facility LOCAL0
+com.documentplatform.syslog.Facility field static com.documentplatform.syslog.Facility LOCAL1
+com.documentplatform.syslog.Facility field static com.documentplatform.syslog.Facility LOCAL2
+com.documentplatform.syslog.Facility field static com.documentplatform.syslog.Facility LOCAL3
+com.documentplatform.syslog.Facility field static com.documentplatform.syslog.Facility LOCAL4
+com.documentplatform.syslog.Facility field static com.documentplatform.syslog.Facility LOCAL5
+com.documentplatform.syslog.Facility field static com.documentplatform.syslog.Facility LOCAL6
+com.documentplatform.syslog.Facility field static com.documentplatform.syslog.Facility LOCAL7
+com.documentplatform.syslog.Facility field static com.documentplatform.syslog.Facility LPR
+com.documentplatform.syslog.Facility field static com.documentplatform.syslog.Facility MAIL
+com.documentplatform.syslog.Facility field static com.documentplatform.syslog.Facility NEWS
+com.documentplatform.syslog.Facility field static com.documentplatform.syslog.Facility NTP
+com.documentplatform.syslog.Facility field static com.documentplatform.syslog.Facility SYSLOG
+com.documentplatform.syslog.Facility field static com.documentplatform.syslog.Facility USER
+com.documentplatform.syslog.Facility field static com.documentplatform.syslog.Facility UUCP
+com.documentplatform.syslog.Facility method int value[]
+com.documentplatform.syslog.Facility method static com.documentplatform.syslog.Facility named[java.lang.String]
+com.documentplatform.syslog.Facility method static com.documentplatform.syslog.Facility valueOf[java.lang.String]
+com.documentplatform.syslog.Facility method static com.documentplatform.syslog.Facility[] values[]
+com.documentplatform.syslog.Facility type enum extends java.lang.Enum implements []
+com.documentplatform.syslog.Framing field static com.documentplatform.syslog.Framing LF
+com.documentplatform.syslog.Framing field static com.documentplatform.syslog.Framing OCTET_COUNTING
+com.documentplatform.syslog.Framing method static com.documentplatform.syslog.Framing valueOf[java.lang.String]
+com.documentplatform.syslog.Framing method static com.documentplatform.syslog.Framing[] values[]
+com.documentplatform.syslog.Framing type enum extends java.lang.Enum implements []
+com.documentplatform.syslog.Param method boolean equals[java.lang.Object]
+com.documentplatform.syslog.Param method boolean required[]
+com.documentplatform.syslog.Param method com.documentplatform.syslog.Param optional[]
+com.documentplatform.syslog.Param method com.documentplatform.syslog.Param$Kind kind[]
+com.documentplatform.syslog.Param method int hashCode[]
+com.documentplatform.syslog.Param method java.lang.String name[]
+com.documentplatform.syslog.Param method java.lang.String toString[]
+com.documentplatform.syslog.Param method java.util.List<java.lang.String> choices[]
+com.documentplatform.syslog.Param method static com.documentplatform.syslog.Param choice[java.lang.String, java.lang.String[]]
+com.documentplatform.syslog.Param method static com.documentplatform.syslog.Param code[java.lang.String]
+com.documentplatform.syslog.Param method static com.documentplatform.syslog.Param count[java.lang.String]
+com.documentplatform.syslog.Param method static com.documentplatform.syslog.Param id[java.lang.String]
+com.documentplatform.syslog.Param method static com.documentplatform.syslog.Param time[java.lang.String]
+com.documentplatform.syslog.Param new [java.lang.String, com.documentplatform.syslog.Param$Kind, java.util.List<java.lang.String>, boolean]
+com.documentplatform.syslog.Param type record extends java.lang.Record implements []
+com.documentplatform.syslog.Param$Kind field static com.documentplatform.syslog.Param$Kind CHOICE
+com.documentplatform.syslog.Param$Kind field static com.documentplatform.syslog.Param$Kind CODE
+com.documentplatform.syslog.Param$Kind field static com.documentplatform.syslog.Param$Kind COUNT
+com.documentplatform.syslog.Param$Kind field static com.documentplatform.syslog.Param$Kind ID
+com.documentplatform.syslog.Param$Kind field static com.documentplatform.syslog.Param$Kind TIME
+com.documentplatform.syslog.Param$Kind method static com.documentplatform.syslog.Param$Kind valueOf[java.lang.String]
+com.documentplatform.syslog.Param$Kind method static com.documentplatform.syslog.Param$Kind[] values[]
+com.documentplatform.syslog.Param$Kind type enum extends java.lang.Enum implements []
+com.documentplatform.syslog.Severity field static com.documentplatform.syslog.Severity ALERT
+com.documentplatform.syslog.Severity field static com.documentplatform.syslog.Severity CRITICAL
+com.documentplatform.syslog.Severity field static com.documentplatform.syslog.Severity DEBUG
+com.documentplatform.syslog.Severity field static com.documentplatform.syslog.Severity EMERGENCY
+com.documentplatform.syslog.Severity field static com.documentplatform.syslog.Severity ERROR
+com.documentplatform.syslog.Severity field static com.documentplatform.syslog.Severity INFORMATIONAL
+com.documentplatform.syslog.Severity field static com.documentplatform.syslog.Severity NOTICE
+com.documentplatform.syslog.Severity field static com.documentplatform.syslog.Severity WARNING
+com.documentplatform.syslog.Severity method int value[]
+com.documentplatform.syslog.Severity method static com.documentplatform.syslog.Severity valueOf[java.lang.String]
+com.documentplatform.syslog.Severity method static com.documentplatform.syslog.Severity[] values[]
+com.documentplatform.syslog.Severity type enum extends java.lang.Enum implements []
+com.documentplatform.syslog.Syslog field static com.documentplatform.syslog.SyslogEventType DROPPED
+com.documentplatform.syslog.Syslog method java.util.List<com.documentplatform.syslog.Destination> settings[]
+com.documentplatform.syslog.Syslog method java.util.List<com.documentplatform.syslog.DestinationStatus> destinations[]
+com.documentplatform.syslog.Syslog method java.util.Optional<com.documentplatform.syslog.SyslogCode> send[com.documentplatform.syslog.SyslogEvent]
+com.documentplatform.syslog.Syslog method static com.documentplatform.syslog.Syslog start[com.documentplatform.syslog.SyslogSettings, java.util.Collection<com.documentplatform.syslog.SyslogEventType>]
+com.documentplatform.syslog.Syslog method void close[]
+com.documentplatform.syslog.Syslog type class final extends java.lang.Object implements [java.lang.AutoCloseable]
+com.documentplatform.syslog.SyslogCode field static com.documentplatform.syslog.SyslogCode SYSLOG_SETTINGS_INVALID
+com.documentplatform.syslog.SyslogCode field static com.documentplatform.syslog.SyslogCode SYS_ADDRESS_REFUSED
+com.documentplatform.syslog.SyslogCode field static com.documentplatform.syslog.SyslogCode SYS_BUFFER_FILLING
+com.documentplatform.syslog.SyslogCode field static com.documentplatform.syslog.SyslogCode SYS_CATALOGUE_INVALID
+com.documentplatform.syslog.SyslogCode field static com.documentplatform.syslog.SyslogCode SYS_COLLECTOR_UNREACHABLE
+com.documentplatform.syslog.SyslogCode field static com.documentplatform.syslog.SyslogCode SYS_EVENTS_DROPPED
+com.documentplatform.syslog.SyslogCode field static com.documentplatform.syslog.SyslogCode SYS_EVENT_INVALID
+com.documentplatform.syslog.SyslogCode field static com.documentplatform.syslog.SyslogCode SYS_EVENT_TOO_LONG
+com.documentplatform.syslog.SyslogCode field static com.documentplatform.syslog.SyslogCode SYS_PLAIN_NOT_ALLOWED
+com.documentplatform.syslog.SyslogCode field static com.documentplatform.syslog.SyslogCode SYS_STOPPED
+com.documentplatform.syslog.SyslogCode field static com.documentplatform.syslog.SyslogCode SYS_TLS_REFUSED
+com.documentplatform.syslog.SyslogCode field static com.documentplatform.syslog.SyslogCode SYS_WRITE_FAILED
+com.documentplatform.syslog.SyslogCode method static com.documentplatform.syslog.SyslogCode valueOf[java.lang.String]
+com.documentplatform.syslog.SyslogCode method static com.documentplatform.syslog.SyslogCode[] values[]
+com.documentplatform.syslog.SyslogCode type enum extends java.lang.Enum implements [com.documentplatform.errors.PlatformCode]
+com.documentplatform.syslog.SyslogEvent method com.documentplatform.syslog.SyslogEvent with[java.lang.String, java.lang.Object]
+com.documentplatform.syslog.SyslogEvent method com.documentplatform.syslog.SyslogEventType type[]
+com.documentplatform.syslog.SyslogEvent method java.lang.String toString[]
+com.documentplatform.syslog.SyslogEvent method java.util.Optional<com.documentplatform.syslog.SyslogEvent$Problem> problem[]
+com.documentplatform.syslog.SyslogEvent type class final extends java.lang.Object implements []
+com.documentplatform.syslog.SyslogEvent$Problem method boolean equals[java.lang.Object]
+com.documentplatform.syslog.SyslogEvent$Problem method int hashCode[]
+com.documentplatform.syslog.SyslogEvent$Problem method java.lang.String param[]
+com.documentplatform.syslog.SyslogEvent$Problem method java.lang.String toString[]
+com.documentplatform.syslog.SyslogEvent$Problem method static com.documentplatform.syslog.SyslogEvent$Problem of[java.lang.String]
+com.documentplatform.syslog.SyslogEvent$Problem new [java.lang.String]
+com.documentplatform.syslog.SyslogEvent$Problem type record extends java.lang.Record implements []
+com.documentplatform.syslog.SyslogEventType method boolean equals[java.lang.Object]
+com.documentplatform.syslog.SyslogEventType method com.documentplatform.syslog.Severity severity[]
+com.documentplatform.syslog.SyslogEventType method com.documentplatform.syslog.SyslogEvent event[]
+com.documentplatform.syslog.SyslogEventType method int hashCode[]
+com.documentplatform.syslog.SyslogEventType method java.lang.String name[]
+com.documentplatform.syslog.SyslogEventType method java.lang.String text[]
+com.documentplatform.syslog.SyslogEventType method java.lang.String toString[]
+com.documentplatform.syslog.SyslogEventType method java.util.List<com.documentplatform.syslog.Param> params[]
+com.documentplatform.syslog.SyslogEventType method static com.documentplatform.syslog.SyslogEventType of[java.lang.String, com.documentplatform.syslog.Severity, java.lang.String, com.documentplatform.syslog.Param[]]
+com.documentplatform.syslog.SyslogEventType new [java.lang.String, com.documentplatform.syslog.Severity, java.lang.String, java.util.List<com.documentplatform.syslog.Param>]
+com.documentplatform.syslog.SyslogEventType type record extends java.lang.Record implements []
+com.documentplatform.syslog.SyslogException method com.documentplatform.errors.PlatformCode platformCode[]
+com.documentplatform.syslog.SyslogException method java.lang.String what[]
+com.documentplatform.syslog.SyslogException new [com.documentplatform.syslog.SyslogCode, java.lang.String]
+com.documentplatform.syslog.SyslogException type class final extends java.lang.RuntimeException implements [com.documentplatform.errors.HasPlatformCode]
+com.documentplatform.syslog.SyslogSettings field static int MAX_DESTINATIONS
+com.documentplatform.syslog.SyslogSettings field static java.lang.String DEFAULT_SD_ID
+com.documentplatform.syslog.SyslogSettings method boolean equals[java.lang.Object]
+com.documentplatform.syslog.SyslogSettings method com.documentplatform.outbound.Installation installation[]
+com.documentplatform.syslog.SyslogSettings method com.documentplatform.syslog.Facility facility[]
+com.documentplatform.syslog.SyslogSettings method com.documentplatform.syslog.SyslogSettings withFacility[com.documentplatform.syslog.Facility]
+com.documentplatform.syslog.SyslogSettings method com.documentplatform.syslog.SyslogSettings withHostname[java.lang.String]
+com.documentplatform.syslog.SyslogSettings method com.documentplatform.syslog.SyslogSettings withSdId[java.lang.String]
+com.documentplatform.syslog.SyslogSettings method int hashCode[]
+com.documentplatform.syslog.SyslogSettings method java.lang.String appName[]
+com.documentplatform.syslog.SyslogSettings method java.lang.String hostname[]
+com.documentplatform.syslog.SyslogSettings method java.lang.String sdId[]
+com.documentplatform.syslog.SyslogSettings method java.lang.String toString[]
+com.documentplatform.syslog.SyslogSettings method java.util.List<com.documentplatform.syslog.Destination> destinations[]
+com.documentplatform.syslog.SyslogSettings method static com.documentplatform.syslog.SyslogSettings of[java.lang.String, com.documentplatform.outbound.Installation, java.util.List<com.documentplatform.syslog.Destination>]
+com.documentplatform.syslog.SyslogSettings new [java.lang.String, java.lang.String, com.documentplatform.syslog.Facility, java.lang.String, com.documentplatform.outbound.Installation, java.util.List<com.documentplatform.syslog.Destination>]
+com.documentplatform.syslog.SyslogSettings type record extends java.lang.Record implements []
+com.documentplatform.syslog.Transport field static com.documentplatform.syslog.Transport TCP
+com.documentplatform.syslog.Transport field static com.documentplatform.syslog.Transport TLS
+com.documentplatform.syslog.Transport field static com.documentplatform.syslog.Transport UDP
+com.documentplatform.syslog.Transport method boolean plain[]
+com.documentplatform.syslog.Transport method int defaultPort[]
+com.documentplatform.syslog.Transport method static com.documentplatform.syslog.Transport valueOf[java.lang.String]
+com.documentplatform.syslog.Transport method static com.documentplatform.syslog.Transport[] values[]
+com.documentplatform.syslog.Transport type enum extends java.lang.Enum implements []
+com.documentplatform.syslog.monitoring.SyslogChecks method static java.util.List<com.documentplatform.monitoring.DependencyCheck> of[com.documentplatform.syslog.Syslog]
+com.documentplatform.syslog.monitoring.SyslogChecks type class final extends java.lang.Object implements []
+com.documentplatform.syslog.spring.PlatformEvents field static com.documentplatform.syslog.SyslogEventType CHECK_DOWN
+com.documentplatform.syslog.spring.PlatformEvents field static com.documentplatform.syslog.SyslogEventType CHECK_HAVING_PROBLEMS
+com.documentplatform.syslog.spring.PlatformEvents field static com.documentplatform.syslog.SyslogEventType CHECK_RECOVERED
+com.documentplatform.syslog.spring.PlatformEvents field static com.documentplatform.syslog.SyslogEventType PLATFORM_FAILURE
+com.documentplatform.syslog.spring.PlatformEvents type class final extends java.lang.Object implements []
+com.documentplatform.syslog.spring.SyslogAutoConfiguration new []
+com.documentplatform.syslog.spring.SyslogAutoConfiguration type class extends java.lang.Object implements []
+com.documentplatform.syslog.spring.SyslogCatalogue method abstract java.util.List<com.documentplatform.syslog.SyslogEventType> types[]
+com.documentplatform.syslog.spring.SyslogCatalogue type interface extends - implements []
+com.documentplatform.syslog.spring.SyslogConfigException method com.documentplatform.errors.PlatformCode platformCode[]
+com.documentplatform.syslog.spring.SyslogConfigException method java.util.List<java.lang.String> problems[]
+com.documentplatform.syslog.spring.SyslogConfigException new [java.util.List<java.lang.String>]
+com.documentplatform.syslog.spring.SyslogConfigException type class final extends java.lang.RuntimeException implements [com.documentplatform.errors.HasPlatformCode]
+com.documentplatform.syslog.spring.SyslogMeters field static java.lang.String BUFFERED
+com.documentplatform.syslog.spring.SyslogMeters field static java.lang.String CONNECTED
+com.documentplatform.syslog.spring.SyslogMeters field static java.lang.String EVENTS
+com.documentplatform.syslog.spring.SyslogMeters method void bindTo[io.micrometer.core.instrument.MeterRegistry]
+com.documentplatform.syslog.spring.SyslogMeters type class final extends java.lang.Object implements [io.micrometer.core.instrument.binder.MeterBinder]
+com.documentplatform.syslog.spring.SyslogProperties field static java.lang.String PREFIX
+com.documentplatform.syslog.spring.SyslogProperties method boolean isEnabled[]
+com.documentplatform.syslog.spring.SyslogProperties method com.documentplatform.syslog.spring.SyslogProperties$Send getSend[]
+com.documentplatform.syslog.spring.SyslogProperties method java.lang.String getAppName[]
+com.documentplatform.syslog.spring.SyslogProperties method java.lang.String getFacility[]
+com.documentplatform.syslog.spring.SyslogProperties method java.lang.String getHostname[]
+com.documentplatform.syslog.spring.SyslogProperties method java.lang.String getSdId[]
+com.documentplatform.syslog.spring.SyslogProperties method java.util.Map<java.lang.String, com.documentplatform.syslog.spring.SyslogProperties$DestinationProperties> getDestinations[]
+com.documentplatform.syslog.spring.SyslogProperties method void setAppName[java.lang.String]
+com.documentplatform.syslog.spring.SyslogProperties method void setDestinations[java.util.Map<java.lang.String, com.documentplatform.syslog.spring.SyslogProperties$DestinationProperties>]
+com.documentplatform.syslog.spring.SyslogProperties method void setEnabled[boolean]
+com.documentplatform.syslog.spring.SyslogProperties method void setFacility[java.lang.String]
+com.documentplatform.syslog.spring.SyslogProperties method void setHostname[java.lang.String]
+com.documentplatform.syslog.spring.SyslogProperties method void setSdId[java.lang.String]
+com.documentplatform.syslog.spring.SyslogProperties method void setSend[com.documentplatform.syslog.spring.SyslogProperties$Send]
+com.documentplatform.syslog.spring.SyslogProperties new []
+com.documentplatform.syslog.spring.SyslogProperties type class extends java.lang.Object implements []
+com.documentplatform.syslog.spring.SyslogProperties$Buffer method int getEvents[]
+com.documentplatform.syslog.spring.SyslogProperties$Buffer method void setEvents[int]
+com.documentplatform.syslog.spring.SyslogProperties$Buffer new []
+com.documentplatform.syslog.spring.SyslogProperties$Buffer type class extends java.lang.Object implements []
+com.documentplatform.syslog.spring.SyslogProperties$ClientCertificate method java.lang.String getAlias[]
+com.documentplatform.syslog.spring.SyslogProperties$ClientCertificate method java.lang.String getKeystore[]
+com.documentplatform.syslog.spring.SyslogProperties$ClientCertificate method java.lang.String getPasswordSecret[]
+com.documentplatform.syslog.spring.SyslogProperties$ClientCertificate method void setAlias[java.lang.String]
+com.documentplatform.syslog.spring.SyslogProperties$ClientCertificate method void setKeystore[java.lang.String]
+com.documentplatform.syslog.spring.SyslogProperties$ClientCertificate method void setPasswordSecret[java.lang.String]
+com.documentplatform.syslog.spring.SyslogProperties$ClientCertificate new []
+com.documentplatform.syslog.spring.SyslogProperties$ClientCertificate type class extends java.lang.Object implements []
+com.documentplatform.syslog.spring.SyslogProperties$DestinationProperties method boolean isAllowPlain[]
+com.documentplatform.syslog.spring.SyslogProperties$DestinationProperties method boolean isRequired[]
+com.documentplatform.syslog.spring.SyslogProperties$DestinationProperties method com.documentplatform.syslog.spring.SyslogProperties$Buffer getBuffer[]
+com.documentplatform.syslog.spring.SyslogProperties$DestinationProperties method com.documentplatform.syslog.spring.SyslogProperties$ClientCertificate getClientCertificate[]
+com.documentplatform.syslog.spring.SyslogProperties$DestinationProperties method java.lang.Integer getPort[]
+com.documentplatform.syslog.spring.SyslogProperties$DestinationProperties method java.lang.String getFraming[]
+com.documentplatform.syslog.spring.SyslogProperties$DestinationProperties method java.lang.String getHost[]
+com.documentplatform.syslog.spring.SyslogProperties$DestinationProperties method java.lang.String getTransport[]
+com.documentplatform.syslog.spring.SyslogProperties$DestinationProperties method java.time.Duration getConnectTimeout[]
+com.documentplatform.syslog.spring.SyslogProperties$DestinationProperties method java.time.Duration getDrainOnStop[]
+com.documentplatform.syslog.spring.SyslogProperties$DestinationProperties method java.time.Duration getReconnectMax[]
+com.documentplatform.syslog.spring.SyslogProperties$DestinationProperties method java.time.Duration getReconnectMin[]
+com.documentplatform.syslog.spring.SyslogProperties$DestinationProperties method java.time.Duration getWriteTimeout[]
+com.documentplatform.syslog.spring.SyslogProperties$DestinationProperties method void setAllowPlain[boolean]
+com.documentplatform.syslog.spring.SyslogProperties$DestinationProperties method void setBuffer[com.documentplatform.syslog.spring.SyslogProperties$Buffer]
+com.documentplatform.syslog.spring.SyslogProperties$DestinationProperties method void setClientCertificate[com.documentplatform.syslog.spring.SyslogProperties$ClientCertificate]
+com.documentplatform.syslog.spring.SyslogProperties$DestinationProperties method void setConnectTimeout[java.time.Duration]
+com.documentplatform.syslog.spring.SyslogProperties$DestinationProperties method void setDrainOnStop[java.time.Duration]
+com.documentplatform.syslog.spring.SyslogProperties$DestinationProperties method void setFraming[java.lang.String]
+com.documentplatform.syslog.spring.SyslogProperties$DestinationProperties method void setHost[java.lang.String]
+com.documentplatform.syslog.spring.SyslogProperties$DestinationProperties method void setPort[java.lang.Integer]
+com.documentplatform.syslog.spring.SyslogProperties$DestinationProperties method void setReconnectMax[java.time.Duration]
+com.documentplatform.syslog.spring.SyslogProperties$DestinationProperties method void setReconnectMin[java.time.Duration]
+com.documentplatform.syslog.spring.SyslogProperties$DestinationProperties method void setRequired[boolean]
+com.documentplatform.syslog.spring.SyslogProperties$DestinationProperties method void setTransport[java.lang.String]
+com.documentplatform.syslog.spring.SyslogProperties$DestinationProperties method void setWriteTimeout[java.time.Duration]
+com.documentplatform.syslog.spring.SyslogProperties$DestinationProperties new []
+com.documentplatform.syslog.spring.SyslogProperties$DestinationProperties type class extends java.lang.Object implements []
+com.documentplatform.syslog.spring.SyslogProperties$Send method boolean isCheckChanges[]
+com.documentplatform.syslog.spring.SyslogProperties$Send method boolean isFailures[]
+com.documentplatform.syslog.spring.SyslogProperties$Send method void setCheckChanges[boolean]
+com.documentplatform.syslog.spring.SyslogProperties$Send method void setFailures[boolean]
+com.documentplatform.syslog.spring.SyslogProperties$Send new []
+com.documentplatform.syslog.spring.SyslogProperties$Send type class extends java.lang.Object implements []
+com.documentplatform.syslog.testkit.MockCollector method com.documentplatform.syslog.testkit.MockCollector start[] throws [java.io.IOException]
+com.documentplatform.syslog.testkit.MockCollector method int connections[]
+com.documentplatform.syslog.testkit.MockCollector method int port[]
+com.documentplatform.syslog.testkit.MockCollector method java.lang.String toString[]
+com.documentplatform.syslog.testkit.MockCollector method java.util.List<java.lang.String> awaitMessages[int, java.time.Duration] throws [java.lang.InterruptedException]
+com.documentplatform.syslog.testkit.MockCollector method java.util.List<java.lang.String> clientCertificates[]
+com.documentplatform.syslog.testkit.MockCollector method java.util.List<java.lang.String> framingErrors[]
+com.documentplatform.syslog.testkit.MockCollector method java.util.List<java.lang.String> messages[]
+com.documentplatform.syslog.testkit.MockCollector method static com.documentplatform.syslog.testkit.MockCollector tcpLineFeed[]
+com.documentplatform.syslog.testkit.MockCollector method static com.documentplatform.syslog.testkit.MockCollector tcp[]
+com.documentplatform.syslog.testkit.MockCollector method static com.documentplatform.syslog.testkit.MockCollector tlsRequiringClient[javax.net.ssl.SSLContext]
+com.documentplatform.syslog.testkit.MockCollector method static com.documentplatform.syslog.testkit.MockCollector tls[javax.net.ssl.SSLContext]
+com.documentplatform.syslog.testkit.MockCollector method static com.documentplatform.syslog.testkit.MockCollector udp[]
+com.documentplatform.syslog.testkit.MockCollector method void closeConnections[]
+com.documentplatform.syslog.testkit.MockCollector method void close[]
+com.documentplatform.syslog.testkit.MockCollector method void pauseReading[]
+com.documentplatform.syslog.testkit.MockCollector method void restart[] throws [java.io.IOException]
+com.documentplatform.syslog.testkit.MockCollector method void resumeReading[]
+com.documentplatform.syslog.testkit.MockCollector method void stop[]
+com.documentplatform.syslog.testkit.MockCollector type class final extends java.lang.Object implements [java.lang.AutoCloseable]
