@@ -43,7 +43,8 @@ public final class Unwrapped implements AutoCloseable {
 
     /** Whether the code is about one item (the rest of a batch still opens) and not about the whole call. */
     public static boolean isItemError(CryptoError code) {
-        return code == CryptoError.CRYPTO_CIPHERTEXT_INVALID || code == CryptoError.CRYPTO_KEY_DISABLED;
+        return code == CryptoError.CRYPTO_CIPHERTEXT_INVALID || code == CryptoError.CRYPTO_KEY_DISABLED
+                || code == CryptoError.CRYPTO_WRONG_ENTITY;
     }
 
     /** Wipes every key of a batch. */

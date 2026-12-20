@@ -3,6 +3,7 @@ package com.documentplatform.crypto.envelope;
 import com.documentplatform.crypto.CryptoError;
 import com.documentplatform.crypto.CryptoException;
 import com.documentplatform.crypto.CustomerId;
+import com.documentplatform.crypto.KeyScope;
 import com.documentplatform.crypto.KeyService;
 
 import javax.crypto.Cipher;
@@ -68,11 +69,17 @@ public final class StreamCipher {
     /** Encrypts all of {@code plaintext} into {@code ciphertext} for the customer. Neither stream is closed. */
     public EnvelopeInfo encrypt(CustomerId customer, InputStream plaintext, OutputStream ciphertext)
             throws IOException {
-        Objects.requireNonNull(customer, "customer");
+        return encrypt(KeyScope.customer(Objects.requireNonNull(customer, "customer")), plaintext, ciphertext);
+    }
+
+    /** Encrypts all of {@code plaintext} under the scope's key. Neither stream is closed. */
+    public EnvelopeInfo encrypt(KeyScope scope, InputStream plaintext, OutputStream ciphertext) throws IOException {
+        Objects.requireNonNull(scope, "scope");
+        CustomerId customer = scope.customer();
         Objects.requireNonNull(plaintext, "plaintext");
         Objects.requireNonNull(ciphertext, "ciphertext");
         byte[] chunk = new byte[CHUNK_BYTES];
-        try (KeyService.DataKey dk = keys.newDataKey(customer)) {
+        try (KeyService.DataKey dk = keys.newDataKey(scope)) {
             byte[] noncePrefix = new byte[NONCE_PREFIX_BYTES];
             random.nextBytes(noncePrefix);
             Digesting digesting = new Digesting(ciphertext);
@@ -122,7 +129,17 @@ public final class StreamCipher {
      */
     public void decrypt(CustomerId customer, EnvelopeInfo info, InputStream ciphertext, OutputStream plaintext)
             throws IOException {
-        Objects.requireNonNull(customer, "customer");
+        decrypt(KeyScope.customer(Objects.requireNonNull(customer, "customer")), info, ciphertext, plaintext);
+    }
+
+    /**
+     * Decrypts a stream read for the scope: a stream of that entity, or one under the customer's key that was not
+     * moved yet. {@link CryptoError#CRYPTO_WRONG_ENTITY} (before any key is used) for another entity's.
+     */
+    public void decrypt(KeyScope scope, EnvelopeInfo info, InputStream ciphertext, OutputStream plaintext)
+            throws IOException {
+        Objects.requireNonNull(scope, "scope");
+        CustomerId customer = scope.customer();
         Objects.requireNonNull(ciphertext, "ciphertext");
         Objects.requireNonNull(plaintext, "plaintext");
         check(customer, info);
@@ -148,7 +165,7 @@ public final class StreamCipher {
         if (chunkSize != CHUNK_BYTES || noncePrefix.length != NONCE_PREFIX_BYTES) {
             throw invalid("its header is not valid");
         }
-        byte[] key = keys.unwrap(customer, info.wrappedKey());
+        byte[] key = keys.unwrap(scope, info.wrappedKey());
         try {
             int expected = 0;
             long total = 0;
@@ -221,9 +238,24 @@ public final class StreamCipher {
      * is unchanged; store the new envelope in place of the old one.
      */
     public EnvelopeInfo rewrap(CustomerId customer, EnvelopeInfo info) {
-        check(customer, info);
-        String again = keys.rewrap(customer, info.wrappedKey());
-        return info.withWrappedKey(again, keys.versionOf(again));
+        return rewrap(KeyScope.customer(Objects.requireNonNull(customer, "customer")), info);
+    }
+
+    /**
+     * The envelope with its data key under the latest version of the {@code target} scope's key; the stream, its size
+     * and its checksum are unchanged. A stream under the customer's key moves to the target entity's key.
+     */
+    public EnvelopeInfo rewrap(KeyScope target, EnvelopeInfo info) {
+        Objects.requireNonNull(target, "target");
+        check(target.customer(), info);
+        String again = keys.rewrap(target, info.wrappedKey());
+        return info.withWrappedKey(again, keys.keyVersion(again));
+    }
+
+    /** The key an envelope's data key is wrapped with: its entity's, or the customer's. Calls nothing. */
+    public static KeyScope keyOf(EnvelopeInfo info) {
+        Objects.requireNonNull(info, "info");
+        return KeyScope.of(info.customer(), info.wrappedKey());
     }
 
     // ---- inside ----

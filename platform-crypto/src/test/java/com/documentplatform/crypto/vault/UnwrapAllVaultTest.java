@@ -169,7 +169,7 @@ class UnwrapAllVaultTest {
         assertThrows(IllegalArgumentException.class, () -> app.unwrapAll(A,
                 Collections.nCopies(101, "vault:v1:AAAA")));
         assertThrows(NullPointerException.class, () -> app.unwrapAll(A, Arrays.asList("vault:v1:AAAA", null)));
-        assertThrows(NullPointerException.class, () -> app.unwrapAll(null, List.of()));
+        assertThrows(NullPointerException.class, () -> app.unwrapAll((CustomerId) null, List.of()));
         assertEquals(0, requests.size());
     }
 

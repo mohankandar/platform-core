@@ -291,6 +291,9 @@ public final class SetupCommand {
                     SetupKeys.State keys = keyService == null ? SetupKeys.State.SKIPPED
                             : SetupKeys.check(keyService.keys(), customer);
                     out.println(keysLine(keys, in.licence().tenantId(), customer, keyService));
+                    SetupKeys.EntityKeys entityKeys = keyService == null ? null
+                            : SetupKeys.checkEntities(keyService.keys(), customer, plan.licensedSlots);
+                    out.println(entityKeysLines(entityKeys, customer, keyService));
                     o.keys = keys == SetupKeys.State.CREATE ? "missing" : keys.name().toLowerCase(Locale.ROOT);
                     if (o.action.equals("plan")) {
                         c.rollback();
@@ -301,6 +304,9 @@ public final class SetupCommand {
                     if (keys == SetupKeys.State.CREATE) {
                         SetupKeys.create(keyService.keys(), customer);
                         o.keys = "created";
+                    }
+                    if (entityKeys != null && !entityKeys.missing().isEmpty()) {
+                        SetupKeys.createEntities(keyService.keys(), customer, entityKeys.missing());
                     }
                     run.apply(plan);
                     c.commit();
@@ -381,6 +387,31 @@ public final class SetupCommand {
             case PRESENT -> String.format("  %-11s %s in key service %s", "unchanged", what, keyService.keys().id());
             case SKIPPED -> String.format("  %-11s %s (--no-customer-keys)", "skipped", what);
         };
+    }
+
+    /** The entity keys step's lines: one per licensed slot with its entity UUID; never a key or a login. */
+    private static String entityKeysLines(SetupKeys.EntityKeys found, CustomerId customer,
+                                          SetupKeys.Connection keyService) {
+        StringBuilder b = new StringBuilder("Entity keys:");
+        String nl = System.lineSeparator();
+        if (found == null) {
+            return b.append(nl).append(String.format("  %-11s entity keys (--no-customer-keys)", "skipped")).toString();
+        }
+        if (found.unsupported() != null) {
+            return b.append(nl).append(String.format("  %-11s entity keys: key service %s has no keys per entity",
+                    "skipped", found.unsupported())).toString();
+        }
+        java.util.TreeMap<String, String> lines = new java.util.TreeMap<>();
+        found.missing().forEach(s -> lines.put(s, "create"));
+        found.present().forEach(s -> lines.put(s, "unchanged"));
+        if (lines.isEmpty()) {
+            return b.append(nl).append(String.format("  %-11s entity keys: the licence lists no entity slot",
+                    "unchanged")).toString();
+        }
+        lines.forEach((slot, action) -> b.append(nl).append(String.format("  %-11s entity key %s (%s)%s", action, slot,
+                SetupKeys.scope(customer, slot).entity().orElseThrow(), action.equals("create")
+                        ? " in key service " + keyService.keys().id() : "")));
+        return b.toString();
     }
 
     private DataSource dataSource() {
