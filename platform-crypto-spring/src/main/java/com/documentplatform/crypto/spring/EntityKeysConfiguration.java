@@ -111,7 +111,7 @@ class EntityKeysConfiguration {
             if (!missing.isEmpty()) {
                 throw new EntityKeysStartupException(CryptoError.CRYPTO_ENTITY_KEY_MISSING_AT_START, "entity keys "
                         + "are switched on, and these active entities have no key: " + String.join(", ", missing)
-                        + ". Run setup apply with the licence, or switch entity keys off until it has run.");
+                        + ". Run setup apply with the licence, then start again.");
             }
             return check;
         }

@@ -36,6 +36,16 @@ any key is used (`CRYPTO_WRONG_ENTITY`). `rewrap` with an entity as the target m
 
 Known limit: uploaded client certificates stay under the customer's key in 1.4.0.
 
+**Switching it on** (`platform-crypto-spring`, `platform-setup`, `platform-fields`, `platform-identity-core`):
+
+- `setup apply` makes a wrapping key for every licensed entity (existing keys left alone), listed under "Entity keys:".
+- `platform.crypto.entity-keys.enabled` (default `false`) gives a `KeyScopes` bean; `FieldValues.withKeyScopes` seals
+  new case field values under the entity's key. Without it, nothing changes.
+- When it is on, the app does not start while an ACTIVE entity has no key (`CRYPTO_ENTITY_KEY_MISSING_AT_START`; only
+  when identity's tables are the app's), and `SlotActivation` with the new `EntityReadiness` hook refuses activate and
+  resume with `ENTITY_NOT_READY` and its reason. `ActivationOutcome` gains a `reason`; its 3-argument constructor stays.
+- Install guide: `docs/install/crypto.md` section 4a.
+
 ## Also changed
 
 - `platform-crypto`: `Unwrapped.isItemError` is also true for `CRYPTO_WRONG_ENTITY`. A call that passes a bare `null` as
