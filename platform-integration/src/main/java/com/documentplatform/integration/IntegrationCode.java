@@ -119,6 +119,26 @@ public enum IntegrationCode implements com.documentplatform.errors.PlatformCode 
     /** Writing failed for another reason; only the package's .partial folder was touched. */
     INT_FOLDER_WRITE_FAILED("Writing to the export folder failed. Only the package's .partial folder was touched."),
 
+    // ---- SFTP server (a folder export's folder or a watched folder's root on an SFTP server) ----
+    /** The server's host key is not one of the pinned fingerprints; the connection stopped before sign-in. */
+    INT_SFTP_HOST_KEY_MISMATCH("The SFTP server's host key is not one of the fingerprints in the integration. Nothing "
+            + "was sent and no password or key was offered. Ask the server's owner for its fingerprint and compare it "
+            + "with the one the integration screen shows the server presenting; add it only when they match."),
+    /** The server offers only key exchange, host key, cipher or MAC algorithms the platform does not allow. */
+    INT_SFTP_NO_SHARED_ALGORITHM("The SFTP server offers only old algorithms the app does not allow (for example SHA-1, "
+            + "DSA or CBC). Ask the server's owner to switch on current ones (Ed25519 or ECDSA or RSA with SHA-2 host "
+            + "keys, AES-GCM or AES-CTR or ChaCha20, SHA-2 MACs)."),
+    /** The private key from the secret store cannot be read: not a key, an unknown format, or a wrong passphrase. */
+    INT_SFTP_KEY_INVALID("The SFTP sign-in key in the secret store cannot be read (not an OpenSSH or PKCS#8 private "
+            + "key, or the passphrase is wrong)."),
+    /** The integration's folder is on an SFTP server, but the app does not have the SFTP module. */
+    INT_SFTP_NOT_INSTALLED("The integration's folder is on an SFTP server, but this app was installed without SFTP "
+            + "support. Ask the app's vendor for a build with platform-integration-sftp, or use a local folder or "
+            + "share."),
+    /** Signed in, but the server does not offer the sftp subsystem to this account. */
+    INT_SFTP_NO_SFTP("The SFTP server accepted the sign-in but does not offer SFTP to this account. Ask the server's "
+            + "owner to allow the sftp subsystem for it."),
+
     // ---- Intake: API polling ----
     /** The list answer has no array of items where the configuration says. */
     INT_POLL_ITEMS_MISSING("The source's list answer has no list of items where the configuration expects it. Check "
@@ -308,8 +328,16 @@ public enum IntegrationCode implements com.documentplatform.errors.PlatformCode 
      * not one path segment of allowed characters and placeholders.
      */
     INT_CONFIG_FOLDER_INVALID,
-    /** Folder export on the hosted service: never allowed (a folder is the customer's own system). */
+    /**
+     * A local folder or share on the hosted service: never allowed (a folder is the customer's own system); a folder
+     * on an SFTP server is.
+     */
     INT_CONFIG_FOLDER_HOSTED,
+    /**
+     * The SFTP server of a folder export or a watched folder: a host, port or user that is not valid, no or not valid
+     * host key fingerprints, timeouts out of range, or an SFTP server on another kind.
+     */
+    INT_CONFIG_SFTP_INVALID,
     /**
      * Mutual TLS: the address is not https, or the sign-in alongside the certificate is not allowed (NONE, or mutual
      * TLS twice), or the certificate is to be used for a token request without OAuth 2.0.

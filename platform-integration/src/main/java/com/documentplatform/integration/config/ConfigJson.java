@@ -104,7 +104,47 @@ public final class ConfigJson {
         }
         if (c.poll() != null) m.put("poll", poll(c.poll()));
         if (c.watch() != null) m.put("watch", watch(c.watch()));
+        if (c.sftp() != null) m.put("sftp", sftp(c.sftp()));
         return m;
+    }
+
+    private static Map<String, Object> sftp(SftpServer s) {
+        Map<String, Object> m = new LinkedHashMap<>();
+        m.put("host", s.host());
+        m.put("port", s.port());
+        m.put("user", s.user());
+        Map<String, Object> in = new LinkedHashMap<>();
+        switch (s.signIn()) {
+            case SftpServer.Password p -> {
+                in.put("type", "PASSWORD");
+                in.put("password", p.password().value());
+            }
+            case SftpServer.Key k -> {
+                in.put("type", "KEY");
+                in.put("privateKey", k.privateKey().value());
+                if (k.passphrase() != null) in.put("passphrase", k.passphrase().value());
+            }
+        }
+        m.put("signIn", in);
+        m.put("hostKeys", new ArrayList<>(s.hostKeys()));
+        m.put("connectTimeoutMs", s.connectTimeout().toMillis());
+        m.put("signInTimeoutMs", s.signInTimeout().toMillis());
+        m.put("operationTimeoutMs", s.operationTimeout().toMillis());
+        return m;
+    }
+
+    private static SftpServer sftp(Map<String, Object> m) {
+        if (m == null) return null;
+        Map<String, Object> in = map(m, "signIn");
+        SftpServer.Login login = switch (str(in, "type")) {
+            case "PASSWORD" -> new SftpServer.Password(SecretRef.of(str(in, "password")));
+            case "KEY" -> new SftpServer.Key(SecretRef.of(str(in, "privateKey")),
+                    in.containsKey("passphrase") ? SecretRef.of(str(in, "passphrase")) : null);
+            default -> throw new Unreadable("sftp.signIn.type");
+        };
+        return new SftpServer(str(m, "host"), (int) num(m, "port"), str(m, "user"), login,
+                stringList(list(m, "hostKeys")), Duration.ofMillis(num(m, "connectTimeoutMs")),
+                Duration.ofMillis(num(m, "signInTimeoutMs")), Duration.ofMillis(num(m, "operationTimeoutMs")));
     }
 
     private static Map<String, Object> stepMap(CallStep s) {
@@ -309,7 +349,7 @@ public final class ConfigJson {
                     m.containsKey("settings") ? strings(map(m, "settings")) : Map.of(), folder(optMap(m, "folder")),
                     m.containsKey("callback")
                             ? new CallbackTarget(SecretRef.of(str(map(m, "callback"), "signingSecret"))) : null,
-                    poll(optMap(m, "poll")), watch(optMap(m, "watch")));
+                    poll(optMap(m, "poll")), watch(optMap(m, "watch")), sftp(optMap(m, "sftp")));
         } catch (Unreadable u) {
             throw u;
         } catch (RuntimeException bad) {

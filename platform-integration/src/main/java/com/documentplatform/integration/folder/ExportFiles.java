@@ -57,4 +57,13 @@ public interface ExportFiles {
 
     /** Bytes this account may still write there (the disk's free space within its quota). */
     long usableSpace(Path p) throws IOException;
+
+    /**
+     * When {@code e} means the folder's place itself failed rather than the folder (a connection to a server dropped
+     * or timed out), the outcome and code to report; otherwise null, and the folder rules classify it. Local files
+     * have no such failure.
+     */
+    default FileLocations.Unavailable placeFailure(IOException e) {
+        return null;
+    }
 }
