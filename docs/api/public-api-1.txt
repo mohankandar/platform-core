@@ -76,6 +76,10 @@ com.documentplatform.crypto.KeyScope method static com.documentplatform.crypto.K
 com.documentplatform.crypto.KeyScope method static com.documentplatform.crypto.KeyScope entity[com.documentplatform.crypto.CustomerId, java.util.UUID]
 com.documentplatform.crypto.KeyScope method static com.documentplatform.crypto.KeyScope of[com.documentplatform.crypto.CustomerId, java.lang.String]
 com.documentplatform.crypto.KeyScope type class final extends java.lang.Object implements []
+com.documentplatform.crypto.KeyScopes method abstract com.documentplatform.crypto.KeyScope forEntity[com.documentplatform.crypto.CustomerId, java.util.UUID]
+com.documentplatform.crypto.KeyScopes method static com.documentplatform.crypto.KeyScopes customerOnly[]
+com.documentplatform.crypto.KeyScopes method static com.documentplatform.crypto.KeyScopes perEntity[]
+com.documentplatform.crypto.KeyScopes type interface extends - implements []
 com.documentplatform.crypto.KeyService field static int MAX_BATCH
 com.documentplatform.crypto.KeyService method abstract byte[] fingerprint[com.documentplatform.crypto.CustomerId, int, byte[]]
 com.documentplatform.crypto.KeyService method abstract byte[] unwrap[com.documentplatform.crypto.CustomerId, java.lang.String]
@@ -1494,6 +1498,7 @@ com.documentplatform.fields.values.FieldValues field static java.lang.String ERA
 com.documentplatform.fields.values.FieldValues method boolean rewrap[com.documentplatform.fields.values.RecordRef]
 com.documentplatform.fields.values.FieldValues method com.documentplatform.fields.FieldValuesCheck valuesCheck[]
 com.documentplatform.fields.values.FieldValues method com.documentplatform.fields.values.FieldValues in[java.sql.Connection]
+com.documentplatform.fields.values.FieldValues method com.documentplatform.fields.values.FieldValues withKeyScopes[com.documentplatform.crypto.KeyScopes]
 com.documentplatform.fields.values.FieldValues method com.documentplatform.fields.values.FieldValues$Claim claim[com.documentplatform.fields.values.RecordRef, java.util.Map<java.lang.String, ? extends java.util.List<? extends com.documentplatform.fields.FieldValue>>]
 com.documentplatform.fields.values.FieldValues method com.documentplatform.fields.values.FieldValues$Erased erase[com.documentplatform.fields.values.RecordRef]
 com.documentplatform.fields.values.FieldValues method com.documentplatform.fields.values.FieldValues$SearchStatus searchStatus[]
