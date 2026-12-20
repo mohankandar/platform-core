@@ -32,6 +32,7 @@ import java.util.concurrent.Executors;
 import java.util.concurrent.ScheduledExecutorService;
 import java.util.concurrent.ScheduledFuture;
 import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicInteger;
 
 /**
  * The folder operations of a folder export and a watched folder on an SFTP server, over one session for one pass.
@@ -58,6 +59,9 @@ public final class SftpFiles implements WatchFiles {
     private final SftpClient sftp;
     private final Duration timeout;
     private volatile boolean timedOut;
+    private static final int RUNNING = 0;
+    private static final int DONE = 1;
+    private static final int TIMED_OUT = 2;
 
     public SftpFiles(ClientSession session, SftpFileSystem fs, SftpClient sftp, Duration operationTimeout) {
         this.session = session;
@@ -73,22 +77,48 @@ public final class SftpFiles implements WatchFiles {
         T run() throws IOException;
     }
 
+    /**
+     * One operation with its deadline. The call and its alarm race for one state: the alarm closes the session only
+     * when the call is still running at the deadline, so a call that finished is never counted as timed out and never
+     * has its session closed after it; a call the alarm won is a timeout, whatever it returned.
+     */
     private <T> T op(Call<T> call) throws IOException {
+        AtomicInteger state = new AtomicInteger(RUNNING);
         ScheduledFuture<?> alarm = WATCHDOG.schedule(() -> {
-            timedOut = true;
-            session.close(true);
+            if (state.compareAndSet(RUNNING, TIMED_OUT)) {
+                timedOut = true;
+                session.close(true);
+            }
         }, timeout.toMillis(), TimeUnit.MILLISECONDS);
+        T result;
         try {
-            return call.run();
+            result = call.run();
         } catch (SftpException e) {
+            if (!finished(state, alarm)) throw timedOutOp();
             throw mapped(e.getStatus());
         } catch (IOException e) {
+            if (!finished(state, alarm)) throw timedOutOp();
             throw new IOException("the SFTP connection failed", null);
         } catch (RuntimeException e) {
+            if (!finished(state, alarm)) throw timedOutOp();
             throw new IOException("the SFTP operation failed", null);
-        } finally {
-            alarm.cancel(false);
+        } catch (Error e) {
+            finished(state, alarm);
+            throw e;
         }
+        if (!finished(state, alarm)) throw timedOutOp();
+        return result;
+    }
+
+    /** Claims the call's end; false when the alarm had already timed it out (and closed the session). */
+    private static boolean finished(AtomicInteger state, ScheduledFuture<?> alarm) {
+        boolean first = state.compareAndSet(RUNNING, DONE);
+        alarm.cancel(false);
+        return first;
+    }
+
+    private static IOException timedOutOp() {
+        return new IOException("the SFTP operation took longer than its timeout", null);
     }
 
     private static IOException mapped(int status) {
@@ -133,7 +163,8 @@ public final class SftpFiles implements WatchFiles {
     @Override
     public boolean isDirectory(Path p) {
         try {
-            return op(() -> sftp.stat(at(p))).isDirectory();
+            // lstat: a link is never a folder here, as everywhere else
+            return op(() -> sftp.lstat(at(p))).isDirectory();
         } catch (IOException e) {
             return false;
         }

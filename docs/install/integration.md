@@ -218,6 +218,13 @@ files and folders, and delete files and folders, as for a share. The app only us
 The free-space check before writing works when the server answers `statvfs` (OpenSSH does); otherwise a full disk
 shows when writing (`INT_FOLDER_FULL`).
 
+**Give the account only its own folders.** The app checks every path for links before it acts, and the configured
+folder itself must be a real folder, not a link to one (a link is `INT_FOLDER_NOT_FOUND`). But SFTP has no way to
+open, create or rename "without following a link": the server acts on what the path is when the request arrives. If
+another account on the server could swap a folder for a link between the app's check and its write, the server would
+follow it. So give the account a folder tree no one else can change, ideally a chroot (OpenSSH `ChrootDirectory`) to
+that tree.
+
 **Network.** The app connects to the server directly (outbound TCP to its SSH port). SFTP through the outbound proxy
 is not there yet; open the firewall from the app's server to the SFTP server's port.
 

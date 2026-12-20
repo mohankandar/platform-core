@@ -23,6 +23,7 @@ import com.documentplatform.integration.watch.WatchResult;
 import com.documentplatform.integration.watch.WatchedFolder;
 import com.documentplatform.notifications.inmemory.InMemorySecretResolver;
 import com.documentplatform.notifications.secret.SecretRef;
+import com.documentplatform.notifications.secret.SecretResolver;
 import com.documentplatform.outbound.Installation;
 import com.documentplatform.sftp.testkit.MockSftpServer;
 import org.junit.jupiter.api.AfterEach;
@@ -45,6 +46,7 @@ import java.util.Arrays;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
+import java.util.concurrent.atomic.AtomicInteger;
 import java.util.stream.Stream;
 
 import static org.junit.jupiter.api.Assertions.*;
@@ -249,11 +251,17 @@ class SftpFolderTest {
         assertEquals(IntegrationCode.INT_CONFIG_INVALID, r.code(), "the save check already refuses 127.0.0.1");
         // The connection itself checks the address too (a name that resolves to an internal address only at run
         // time passes the save check): asked directly, past the save check, it refuses before connecting.
+        AtomicInteger reads = new AtomicInteger();
+        SecretResolver counting = ref -> {
+            reads.incrementAndGet();
+            return secrets.resolve(ref);
+        };
         FileLocations.Unavailable refused = assertThrows(FileLocations.Unavailable.class,
-                () -> new SftpFileLocations(strict, secrets).forExport(export(sftp()).config()));
+                () -> new SftpFileLocations(strict, counting).forExport(export(sftp()).config()));
         assertEquals(IntegrationCode.INT_ADDRESS_BLOCKED, refused.code());
         assertEquals(Outcome.CANT_CONNECT, refused.outcome());
         assertEquals(0, server.signIns());
+        assertEquals(0, reads.get(), "a refused address never touches the secret store");
     }
 
     // ---- Writing ----
@@ -310,6 +318,20 @@ class SftpFolderTest {
         AttemptResult r = send(sftp(), "PKG-14");
         assertEquals(IntegrationCode.INT_FOLDER_LINK_REFUSED, r.code(), r.toString());
         assertEquals(List.of(), names(elsewhere));
+    }
+
+    @Test
+    void aLinkInPlaceOfTheExportFolderIsNotAFolder() throws IOException {
+        try {
+            Files.createSymbolicLink(rootDir.resolve("out-link"), rootDir.resolve("out"));
+        } catch (IOException | UnsupportedOperationException | SecurityException e) {
+            org.junit.jupiter.api.Assumptions.abort("this system does not let a test make a link");
+        }
+        StoredIntegration viaLink = new StoredIntegration(IntegrationConfig.folderExport(ENTITY, "PRODUCT_A",
+                "SFTP export", FolderTarget.of("/out-link")).withSftp(sftp()), 1, "admin", Instant.now());
+        AttemptResult r = send(viaLink, "PKG-15");
+        assertEquals(IntegrationCode.INT_FOLDER_NOT_FOUND, r.code(), r.toString());
+        assertEquals(List.of(), names(rootDir.resolve("out")));
     }
 
     @Test

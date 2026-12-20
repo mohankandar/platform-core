@@ -47,7 +47,8 @@ connection). On the hosted service a local folder or share is refused as before;
 |---|---|
 | create + close | Opened with create-new (refused if the file exists). On close, `fsync@openssh.com` when the server offers it. |
 | rename, move | Plain SFTP rename, which never replaces; the replacing `posix-rename@openssh.com` is never used. A target that exists is refused first. |
-| link | `lstat`: a symbolic link, or anything not a plain file or folder, counts as a link and is never followed, deleted through or walked. A delete walks the whole tree first and refuses at a link before deleting anything. |
+| link | `lstat`: a symbolic link, or anything not a plain file or folder, counts as a link and is never followed, deleted through or walked; it is never a folder either, the configured folder included. A delete walks the whole tree first and refuses at a link before deleting anything. |
+| what cannot be closed | SFTP has no no-follow open, create or rename: the server acts on the path as it is when the request arrives. A link swapped in after the client's `lstat` is followed by the server. Only the server can close that: the install guide asks for an account whose folder tree no one else can change, ideally chrooted to it. |
 | real path | The server's `realpath`, to check that a file stays inside the configured folder. |
 | free space | `statvfs@openssh.com` when offered; otherwise unknown, the space check before writing is skipped and a full disk shows on the write (`INT_FOLDER_FULL`). |
 | reachable | The session is open. |

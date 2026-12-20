@@ -90,12 +90,14 @@ public final class SshConnector {
 
     /** Connects and signs in. */
     public Connection open(SftpServer s) throws Unavailable {
+        // the address first: a refused host never touches the secret store
+        AddressGuard.Checked checked = checked(s);
         Login login = login(s);
         AtomicReference<PublicKey> seen = new AtomicReference<>();
         SshClient client = client(s, pinned(s, seen), login);
         ClientSession session = null;
         try {
-            session = connect(client, s);
+            session = connect(client, s, checked);
             login.addTo(session);
             try {
                 session.auth().verify(s.signInTimeout());
@@ -148,7 +150,7 @@ public final class SshConnector {
         SshClient client = client(s, record, null);
         ClientSession session = null;
         try {
-            session = connect(client, s);
+            session = connect(client, s, checked(s));
             session.waitFor(EnumSet.of(ClientSessionEvent.WAIT_AUTH, ClientSessionEvent.CLOSED), s.connectTimeout());
             PublicKey key = seen.get();
             if (key == null) throw handshakeOrSignIn(new SshException("no host key"), null, s);
@@ -161,11 +163,15 @@ public final class SshConnector {
         }
     }
 
-    private ClientSession connect(SshClient client, SftpServer s) throws Unavailable {
+    private AddressGuard.Checked checked(SftpServer s) throws Unavailable {
         AddressGuard.Checked checked = new AddressGuard(installation.allowInternalAddresses()).checked(s.host(), false);
         if (checked.refused().isPresent()) {
             throw new Unavailable(Outcome.CANT_CONNECT, IntegrationCode.of(checked.refused().get()));
         }
+        return checked;
+    }
+
+    private ClientSession connect(SshClient client, SftpServer s, AddressGuard.Checked checked) throws Unavailable {
         client.start();
         Unavailable last = new Unavailable(Outcome.CANT_CONNECT, IntegrationCode.INT_CANT_CONNECT);
         // Only to the addresses the guard checked: the name is never looked up again (connection pinning).
