@@ -926,7 +926,9 @@ com.documentplatform.errors.FailureLog method static java.lang.String record[com
 com.documentplatform.errors.FailureLog method static java.lang.String record[com.documentplatform.errors.PlatformCode]
 com.documentplatform.errors.FailureLog method static java.util.List<com.documentplatform.errors.PlatformError> recent[int]
 com.documentplatform.errors.FailureLog type class final extends java.lang.Object implements []
+com.documentplatform.errors.HasPlatformCode field static int MAX_CAUSE_DEPTH
 com.documentplatform.errors.HasPlatformCode method abstract com.documentplatform.errors.PlatformCode platformCode[]
+com.documentplatform.errors.HasPlatformCode method static java.util.Optional<com.documentplatform.errors.PlatformCode> codeOf[java.lang.Throwable]
 com.documentplatform.errors.HasPlatformCode type interface extends - implements []
 com.documentplatform.errors.PlatformCode method abstract java.lang.String name[]
 com.documentplatform.errors.PlatformCode method com.documentplatform.errors.PlatformCode$Kind kind[]
@@ -7991,6 +7993,7 @@ com.documentplatform.outbound.ProxySettings new [java.lang.String, int, java.uti
 com.documentplatform.outbound.ProxySettings new [java.lang.String, int, java.util.List<java.lang.String>]
 com.documentplatform.outbound.ProxySettings type record extends java.lang.Record implements []
 com.documentplatform.outbound.RetryAfter method static java.time.Duration parse[java.lang.String, java.time.Instant]
+com.documentplatform.outbound.RetryAfter method static java.util.Optional<java.time.Duration> waitFor[java.lang.String, java.time.Instant, java.time.Duration]
 com.documentplatform.outbound.RetryAfter type class final extends java.lang.Object implements []
 com.documentplatform.outbound.TrustBundle method static javax.net.ssl.SSLContext context[java.util.List<java.security.cert.X509Certificate>]
 com.documentplatform.outbound.TrustBundle method static javax.net.ssl.X509TrustManager trustManager[java.util.List<java.security.cert.X509Certificate>]
