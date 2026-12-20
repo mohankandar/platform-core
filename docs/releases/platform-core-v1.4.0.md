@@ -48,5 +48,9 @@ Known limit: uploaded client certificates stay under the customer's key in 1.4.0
 - `platform-outbound`: `ProxyTunnel.open(installation, [guard,] secrets, host, port, connectTimeout)`, a plain socket for
   protocols other than HTTP (SMTP, SFTP): the address check first, then the installation's proxy (`CONNECT host:port`
   with its Basic sign-in) or, without a proxy or for a bypassed host, directly to the checked addresses. `OUT_*` codes.
-- SMTP through `platform.outbound.*` moved to 1.5.0.
+- `platform-notifications`, `-spring`: the mail server's connection follows `platform.outbound.*` when `via-outbound` is set
+  (off by default): through the proxy's tunnel or straight to the checked address, STARTTLS and TLS on the configured name,
+  the private CA trusted. New port `transport.SocketTransport`, new `EmailChannel` constructor, setting
+  `mail.allow-port-25` (and per server; on premises only). The 1.3.0 warning "its SMTP connection follows in 1.5.0" is gone.
+  `MAIL_OUTBOUND_REFUSED` is kind REFUSED now, and its message no longer says it is tried again.
 - Build only: GreenMail 2.1.17, maven-surefire-plugin 3.7.0.

@@ -1,6 +1,7 @@
 # SMTP through the outbound settings (platform-notifications, 1.5.0)
 
-Status: approved by the design chat (20 Dec 2026, answers in section 6). Built once `ProxyTunnel` (platform-outbound) is merged.
+Status: approved by the design chat (20 Dec 2026, answers in section 6); built. Section 7 lists where the build differs
+from the proposal.
 
 Since 1.3.0, the Microsoft sign-in token request and the Teams and Slack posts go through platform-outbound when
 `via-outbound` is set (`docs/design/notifications.md`, "Added in P059"). The SMTP connection itself still goes
@@ -94,3 +95,28 @@ the outbox show. Never an address, a header or a server's reply text.
    its user message ("It is tried again", although it is not retried) in the same change.
 2. The port-25 switch is a mail setting: `platform.notifications.mail.allow-port-25`, default false, on premises only.
 3. `via-outbound` stays off by default in 1.5.0.
+
+## 7. As built
+
+- **The port.** platform-outbound depends on platform-notifications, so the mail sender cannot call `ProxyTunnel`
+  itself. As for `HttpTransport`, platform-notifications has a port, `transport.SocketTransport` (`open(host, port,
+  connectTimeout) → Socket`, and `tls()` for the trust), and platform-notifications-spring implements it over
+  `ProxyTunnel` (an internal class: system certificates plus the private CA). `EmailChannel` takes
+  `Function<MailServer, SocketTransport>`. Null for a server means it connects directly, as before.
+- **The server's name on the socket.** Given a socket, Angus takes the server's name from
+  `socket.getInetAddress().getHostName()`. Through a proxy that is the proxy's name, and for a checked address it is
+  whatever a reverse lookup gives. The certificate check after STARTTLS would then use the wrong name. So the sender
+  wraps the socket in an internal socket that reports the configured name and port (`InetAddress.getByAddress`, no
+  lookup). The same socket carries the write timeout.
+- **A proxy that refuses the tunnel** (`OUT_PROXY_REFUSED`) counts as no connection: `MAIL_SERVER_UNREACHABLE`,
+  retried. This is the same as the 1.3.0 HTTP calls, because a proxy also answers that way when the server is down.
+  `MAIL_OUTBOUND_REFUSED` is for refusals someone must fix: a blocked address, port 25 not allowed, a refused proxy
+  sign-in.
+- **Port 25.**
+  - Checked in notifications, not in the tunnel. The tunnel has no port rules; SFTP takes any port.
+  - The setting belongs to each server's setting: `mail.allow-port-25` and `mail-servers.<name>.allow-port-25`, as
+    `via-outbound` does.
+  - It is refused at start-up without `via-outbound`, and on the hosted service.
+- **`MAIL_OUTBOUND_REFUSED`:** kind REFUSED, its own message, and the cause and fix cover the mail connection too.
+  Something I noticed: the other mail codes that are not retried (`MAIL_LOGIN_REFUSED`, `MAIL_TLS_FAILED`, ...) still
+  inherit the default message "It is tried again". That is a separate change.
