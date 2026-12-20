@@ -10,7 +10,8 @@ import java.util.regex.Pattern;
  * {@code secret}, {@code token}, {@code key}, {@code credential}, …) loses its value, and so does any value that looks
  * like a JWT, a PEM block, a {@code password=…} pair (plain, JSON, YAML or URL-encoded), an {@code Authorization}
  * value, the user part of a URL ({@code scheme://user:password@host}), a known token form or a long run of key-like
- * characters. Names and addresses of things (a secret path, a key alias, a server address) stay.
+ * characters. The IDs of a Vault AppRole login go too. Names and addresses of things (a secret path, a key alias, a
+ * server address) stay.
  *
  * <p>A backstop (P045, SEC-19), never the first line: what is logged must be safe already. Lower-case hex is kept on
  * purpose, as digests (SHA-256) are part of many messages.
@@ -53,6 +54,10 @@ public final class SafeText {
     private static final Pattern ORACLE_USER = Pattern.compile("(?i)(jdbc:oracle:[a-z]+:)[^\\s@/]+/[^\\s@]+@");
     private static final Pattern KNOWN_TOKEN = Pattern.compile("\\b(?:hv[sbr]\\.|s\\.(?=[A-Za-z0-9]{20})|gh[pousr]_|"
             + "xox[abprs]-|GOCSPX-)[A-Za-z0-9_-]{10,}");
+    private static final String UUID_SHAPE = "[0-9a-fA-F]{8}(?:-[0-9a-fA-F]{4}){3}-[0-9a-fA-F]{12}";
+    private static final Pattern UUID = Pattern.compile(UUID_SHAPE);
+    /** A Vault role ID in running text; a role ID of another kind (a name) stays. */
+    private static final Pattern ROLE_ID_PAIR = Pattern.compile("(?i)(role[_-]?id)([\"']?\\s*[=:]\\s*[\"']?)" + UUID_SHAPE);
     private static final Pattern KEYLIKE = Pattern.compile("[A-Za-z0-9+/_=-]{40,}");
 
     private SafeText() {
@@ -63,12 +68,22 @@ public final class SafeText {
         if (name == null) return false;
         if (REFERENCE_NAME.matcher(name.toLowerCase(Locale.ROOT)).matches()) return false;
         StringBuilder joined = new StringBuilder();
+        String before = "";
         for (String w : CAMEL.split(name)) {
             String word = w.toLowerCase(Locale.ROOT);
             if (SECRET_WORDS.contains(word)) return true;
+            if (word.equals("roleid") || word.equals("id") && before.equals("role")) return true;
             joined.append(word);
+            before = word;
         }
         return SECRET_JOINED.matcher(joined).matches();
+    }
+
+    /** Whether the name belongs to a Vault login, where a UUID is half of the credential. */
+    private static boolean vaultName(String name) {
+        if (name == null) return false;
+        String joined = CAMEL.matcher(name).replaceAll("").toLowerCase(Locale.ROOT);
+        return joined.contains("vault") || joined.contains("approle");
     }
 
     /** The value with every secret-looking part removed. Null stays null. */
@@ -81,6 +96,7 @@ public final class SafeText {
         v = URL_USER_SLASH.matcher(v).replaceAll(Matcher.quoteReplacement("://" + REMOVED + "@"));
         v = AUTH_HEADER.matcher(v).replaceAll(m -> Matcher.quoteReplacement(m.group(1) + ": " + REMOVED));
         v = PAIR.matcher(v).replaceAll(m -> Matcher.quoteReplacement(m.group(1) + "=" + REMOVED));
+        v = ROLE_ID_PAIR.matcher(v).replaceAll(m -> Matcher.quoteReplacement(m.group(1) + m.group(2) + REMOVED));
         v = AUTH.matcher(v).replaceAll(m -> Matcher.quoteReplacement(m.group(1) + " " + REMOVED));
         v = KNOWN_TOKEN.matcher(v).replaceAll(REMOVED);
         v = KEYLIKE.matcher(v).replaceAll(m -> Matcher.quoteReplacement(keyLike(m.group()) ? REMOVED : m.group()));
@@ -90,7 +106,8 @@ public final class SafeText {
     /** The value for a named detail or property: removed when the name says secret, else scrubbed. */
     public static String forName(String name, String value) {
         if (value == null) return null;
-        return secretName(name) ? REMOVED : scrub(value);
+        if (secretName(name)) return REMOVED;
+        return scrub(vaultName(name) ? UUID.matcher(value).replaceAll(REMOVED) : value);
     }
 
     /** The longest detail a log line or check result carries. */

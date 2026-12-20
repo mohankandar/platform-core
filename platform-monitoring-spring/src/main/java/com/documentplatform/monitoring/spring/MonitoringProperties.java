@@ -29,6 +29,7 @@ import java.util.Map;
  * platform.monitoring.services.ocr.expected-status=200
  * platform.monitoring.services.ocr.timeout=5s
  * platform.monitoring.services.ocr.required=false
+ * platform.monitoring.support-bundle.include-imports=extra.yml,site-*.yml   # imported files the bundle may read
  * </pre>
  */
 @ConfigurationProperties(prefix = MonitoringProperties.PREFIX)
@@ -46,6 +47,7 @@ public class MonitoringProperties {
     private List<String> secrets = new ArrayList<>();
     /** More property name prefixes the diagnostic bundle may hold (P045, SEC-11), for example "myapp.". */
     private List<String> bundleProperties = new ArrayList<>();
+    private SupportBundle supportBundle = new SupportBundle();
     private Map<String, Folder> folders = new LinkedHashMap<>();
     private Map<String, Service> services = new LinkedHashMap<>();
 
@@ -55,6 +57,31 @@ public class MonitoringProperties {
 
     public void setBundleProperties(List<String> bundleProperties) {
         this.bundleProperties = bundleProperties;
+    }
+
+    public SupportBundle getSupportBundle() {
+        return supportBundle;
+    }
+
+    public void setSupportBundle(SupportBundle supportBundle) {
+        this.supportBundle = supportBundle;
+    }
+
+    /** What the diagnostic bundle may read besides the app's own configuration files. */
+    public static class SupportBundle {
+        /**
+         * File names ({@code *} stands for any characters) of imported configuration files the bundle may hold. Empty:
+         * none, because an imported file may hold secrets under names nobody recognises.
+         */
+        private List<String> includeImports = new ArrayList<>();
+
+        public List<String> getIncludeImports() {
+            return includeImports;
+        }
+
+        public void setIncludeImports(List<String> includeImports) {
+            this.includeImports = includeImports;
+        }
     }
 
     public static class Folder {
