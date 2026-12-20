@@ -11,12 +11,13 @@ import org.springframework.boot.autoconfigure.condition.ConditionalOnClass;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnMissingBean;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
+import org.springframework.boot.context.properties.bind.Bindable;
+import org.springframework.boot.context.properties.bind.Binder;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.core.env.Environment;
 
 import java.util.ArrayList;
-import java.util.Arrays;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
@@ -61,9 +62,10 @@ public class MetricsExportAutoConfiguration {
 
     /** Whether the prometheus endpoint is exposed over the web on the app's own port. */
     static boolean onAppPort(Environment env) {
-        String include = env.getProperty("management.endpoints.web.exposure.include", "");
-        boolean exposed = Arrays.stream(include.split(",")).map(String::trim)
-                .anyMatch(e -> e.equals("prometheus") || e.equals("*"));
+        // a comma list or a YAML list (include[0]) alike
+        List<String> include = Binder.get(env).bind("management.endpoints.web.exposure.include",
+                Bindable.listOf(String.class)).orElse(List.of());
+        boolean exposed = include.stream().map(String::trim).anyMatch(e -> e.equals("prometheus") || e.equals("*"));
         if (!exposed) return false;
         String management = env.getProperty("management.server.port");
         return management == null || Objects.equals(management.trim(), env.getProperty("server.port", "8080").trim());
@@ -75,8 +77,11 @@ public class MetricsExportAutoConfiguration {
         if (p.getMaxTagValues() < 10 || p.getMaxTagValues() > 100_000) {
             problems.add(pre + "max-tag-values must be 10 to 100000");
         }
+        PlatformMeterRules rules = new PlatformMeterRules(p.getDeniedTags(), 10);
         for (Map.Entry<String, String> t : p.getCommonTags().entrySet()) {
-            if (!PlatformMeterRules.NAME.matcher(t.getKey()).matches()
+            if (rules.denied(t.getKey())) {
+                problems.add(pre + "common-tags." + t.getKey() + " is a name for a person's tag, which is never exported");
+            } else if (!PlatformMeterRules.NAME.matcher(t.getKey()).matches()
                     || t.getValue() == null || !PlatformMeterRules.NAME.matcher(t.getValue()).matches()) {
                 problems.add(pre + "common-tags." + t.getKey() + " must be a plain name of letters, digits and . _ : -");
             }

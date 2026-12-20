@@ -131,7 +131,7 @@ Rules on every exported meter, the app's own included:
 
 | Setting | Default | Meaning |
 |---|---|---|
-| `platform.monitoring.metrics.denied-tags` | none | More tag names to remove from every meter. `user`, `username`, `user.name`, `email`, `principal` and `name.full` are always removed (`MON_METRIC_TAG_DENIED` in the log, once per meter). |
+| `platform.monitoring.metrics.denied-tags` | none | More tag names to remove from every meter. `user`, `user.id`, `username`, `user.email`, `email`, `email.address`, `mail`, `principal`, `full.name` and `name.full` are always removed (`MON_METRIC_TAG_DENIED` in the log, once per meter). Names are compared in lower case without `.`, `_` and `-`, so `user_id`, `userId` and `user-id` are the same name. A common tag may not use one of these names. |
 | `platform.monitoring.metrics.common-tags.<name>` | none | A tag on every meter, for example `common-tags.installation=plant-7`; letters, digits and `. _ : -` only. |
 | `platform.monitoring.metrics.max-tag-values` | 500 | The most distinct values one tag of a platform meter takes; beyond that no new series is made (`MON_METRIC_TAGS_LIMITED`). |
 | `platform.monitoring.metrics.otlp.via-outbound` | `false` | The OTLP push through platform-outbound (needs `platform.outbound.installation`). |

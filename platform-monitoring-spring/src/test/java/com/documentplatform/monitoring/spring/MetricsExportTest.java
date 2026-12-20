@@ -49,6 +49,33 @@ class MetricsExportTest {
     }
 
     @Test
+    void the_usual_spellings_of_people_tags_are_removed_too() {
+        MeterRegistry r = withRules(new PlatformMeterRules(List.of("customer.name"), 500));
+        Counter.builder("app.logins").tag("user_id", "u-17").tag("userId", "u-17").tag("E-Mail", "pat@example.com")
+                .tag("email.address", "pat@example.com").tag("customer_name", "Doe").tag("result", "ok")
+                .register(r).increment();
+        var id = r.get("app.logins").counter().getId();
+        assertEquals(List.of("result"), id.getTags().stream().map(io.micrometer.core.instrument.Tag::getKey).toList());
+    }
+
+    @Test
+    void a_series_refused_at_one_tag_takes_no_room_in_another() {
+        MeterRegistry r = withRules(new PlatformMeterRules(List.of(), 10));
+        for (int i = 0; i < 10; i++) {
+            Counter.builder("platform.integration.attempts").tag("target", "i" + i).tag("outcome", "SENT")
+                    .register(r);
+        }
+        // the target tag (sorted after outcome) is full: these series are refused, and their outcome values must not be counted
+        for (int i = 0; i < 20; i++) {
+            Counter.builder("platform.integration.attempts").tag("target", "new" + i).tag("outcome", "o" + i)
+                    .register(r);
+        }
+        Counter.builder("platform.integration.attempts").tag("target", "i1").tag("outcome", "BUSY").register(r);
+        assertEquals(1, r.find("platform.integration.attempts").tag("outcome", "BUSY").counters().size(),
+                "the outcome tag still has room");
+    }
+
+    @Test
     void a_platform_tag_value_that_is_not_a_name_is_exported_as_invalid() {
         MeterRegistry r = withRules(new PlatformMeterRules(List.of(), 500));
         Counter.builder("platform.integration.attempts").tag("integration", "Pat Doe's export")
@@ -107,6 +134,16 @@ class MetricsExportTest {
     }
 
     @Test
+    void a_common_tag_named_for_a_person_is_refused() {
+        runner("platform.monitoring.metrics.common-tags.user_name=ops").run(ctx -> {
+            Throwable t = ctx.getStartupFailure();
+            while (t != null && !(t instanceof MonitoringConfigException)) t = t.getCause();
+            MonitoringConfigException e = assertInstanceOf(MonitoringConfigException.class, t);
+            assertTrue(e.getMessage().contains("common-tags.user_name is a name for a person's tag"), e.getMessage());
+        });
+    }
+
+    @Test
     void the_otlp_push_goes_through_outbound_when_asked() throws Exception {
         List<String> got = new CopyOnWriteArrayList<>();
         HttpServer collector = HttpServer.create(new InetSocketAddress(InetAddress.getLoopbackAddress(), 0), 0);
@@ -153,6 +190,9 @@ class MetricsExportTest {
                 .withProperty("management.server.port", "9090")));
         assertFalse(MetricsExportAutoConfiguration.onAppPort(new MockEnvironment()
                 .withProperty("management.endpoints.web.exposure.include", "health")));
+        assertTrue(MetricsExportAutoConfiguration.onAppPort(new MockEnvironment()
+                .withProperty("management.endpoints.web.exposure.include[0]", "health")
+                .withProperty("management.endpoints.web.exposure.include[1]", "prometheus")), "a YAML list too");
     }
 
     @Test

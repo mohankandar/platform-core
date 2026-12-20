@@ -175,9 +175,11 @@ platform-core adds no exporter of its own and no second set of settings for what
 ### 6.2 What platform-monitoring-spring adds
 
 1. **Tag rules on every meter (a `MeterFilter` bean, `PlatformMeterRules`):**
-   - Tag keys that name people are dropped from every meter, ours and the app's: `user`, `username`,
-     `user.name`, `email`, `principal`, `name.full`, plus the setting `metrics.denied-tags` (the drop is logged
-     once per meter name, `MON_METRIC_TAG_DENIED`, naming the meter and the key, never the value).
+   - Tag keys that name people are dropped from every meter, ours and the app's: `user`, `user.id`, `username`,
+     `user.email`, `email`, `email.address`, `mail`, `principal`, `full.name`, `name.full`, plus the setting
+     `metrics.denied-tags`, compared in lower case without `. _ -` (so `user_id` and `userId` too); the drop is logged
+     once per meter name, `MON_METRIC_TAG_DENIED`, naming the meter and the key, never the value. A series refused
+     at one tag takes no room in another tag's values; a common tag may not use a denied name.
    - Tag values on `platform.*` meters must look like names (`[A-Za-z0-9._:-]{1,64}`); any other value is
      replaced by `invalid` and logged once (`MON_METRIC_TAG_INVALID`).
    - At most 500 distinct values per tag key on a `platform.*` meter (setting); beyond that new series are not
