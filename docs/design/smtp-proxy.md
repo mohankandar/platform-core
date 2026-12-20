@@ -1,4 +1,4 @@
-# SMTP through the outbound settings (platform-notifications, 1.5.0)
+# SMTP through the outbound settings (platform-notifications)
 
 Status: approved by the design chat (20 Dec 2026, answers in section 6); built. Section 7 lists where the build differs
 from the proposal.
@@ -94,7 +94,7 @@ the outbox show. Never an address, a header or a server's reply text.
 1. Keep the existing `MAIL_*` codes (codes are never renamed). Widen the text of `MAIL_OUTBOUND_REFUSED`, and fix
    its user message ("It is tried again", although it is not retried) in the same change.
 2. The port-25 switch is a mail setting: `platform.notifications.mail.allow-port-25`, default false, on premises only.
-3. `via-outbound` stays off by default in 1.5.0.
+3. `via-outbound` stays off by default. (Merged into `next` for the next release, 20 Dec 2026.)
 
 ## 7. As built
 
