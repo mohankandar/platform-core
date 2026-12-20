@@ -1,5 +1,6 @@
 package com.documentplatform.errors;
 
+import java.net.URI;
 import java.util.Locale;
 import java.util.Set;
 import java.util.regex.Matcher;
@@ -108,6 +109,58 @@ public final class SafeText {
         if (value == null) return null;
         if (secretName(name)) return REMOVED;
         return scrub(vaultName(name) ? UUID.matcher(value).replaceAll(REMOVED) : value);
+    }
+
+    /** What {@link #url} gives for a value that is not an absolute URL: the value is never echoed. */
+    public static final String UNREADABLE_URL = "<not a valid absolute URL>";
+
+    /** A path segment this long that mixes letters and digits is taken for a secret (a webhook's own key). */
+    private static final int SECRET_SEGMENT = 16;
+
+    /**
+     * The form of a configured URL that may be logged or put into a start-up error: scheme, host, port and path. The
+     * user part, the query and the fragment go (any of them can carry a key), and so does each path segment of
+     * {@value #SECRET_SEGMENT}+ characters that mixes letters and digits (a webhook can carry its key in the path);
+     * the rest is then {@link #scrub scrubbed}. A value that is not an absolute URL with a host is never echoed:
+     * {@link #UNREADABLE_URL}.
+     *
+     * <p>A backstop: a shorter key, or one of letters only, stays in the path. A URL's own secret belongs in a secret
+     * reference, never in the URL that is configured or logged.
+     */
+    public static String url(String value) {
+        if (value == null || value.isBlank()) return UNREADABLE_URL;
+        URI uri;
+        try {
+            uri = URI.create(value.trim());
+        } catch (IllegalArgumentException notAUrl) {
+            return UNREADABLE_URL;
+        }
+        if (uri.getScheme() == null || uri.getHost() == null) return UNREADABLE_URL;
+        StringBuilder safe = new StringBuilder(uri.getScheme().toLowerCase(Locale.ROOT)).append("://")
+                .append(uri.getHost());
+        if (uri.getPort() >= 0) safe.append(':').append(uri.getPort());
+        String path = uri.getRawPath();
+        if (path != null && !path.isEmpty()) {
+            for (String segment : path.substring(1).split("/", -1)) {
+                safe.append('/').append(secretSegment(segment) ? REMOVED : segment);
+            }
+        }
+        return scrub(safe.toString());
+    }
+
+    /** {@link #url(String)} of a URI. */
+    public static String url(URI uri) {
+        return uri == null ? UNREADABLE_URL : url(uri.toString());
+    }
+
+    private static boolean secretSegment(String segment) {
+        if (segment.length() < SECRET_SEGMENT) return false;
+        boolean letter = false, digit = false;
+        for (char c : segment.toCharArray()) {
+            if (Character.isLetter(c)) letter = true;
+            else if (Character.isDigit(c)) digit = true;
+        }
+        return letter && digit;
     }
 
     /** The longest detail a log line or check result carries. */

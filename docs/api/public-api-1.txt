@@ -967,10 +967,13 @@ com.documentplatform.errors.ReferenceId method static java.lang.String next[]
 com.documentplatform.errors.ReferenceId method static void setCurrent[java.lang.String]
 com.documentplatform.errors.ReferenceId type class final extends java.lang.Object implements []
 com.documentplatform.errors.SafeText field static java.lang.String REMOVED
+com.documentplatform.errors.SafeText field static java.lang.String UNREADABLE_URL
 com.documentplatform.errors.SafeText method static boolean secretName[java.lang.String]
 com.documentplatform.errors.SafeText method static java.lang.String forName[java.lang.String, java.lang.String]
 com.documentplatform.errors.SafeText method static java.lang.String oneLine[java.lang.String]
 com.documentplatform.errors.SafeText method static java.lang.String scrub[java.lang.String]
+com.documentplatform.errors.SafeText method static java.lang.String url[java.lang.String]
+com.documentplatform.errors.SafeText method static java.lang.String url[java.net.URI]
 com.documentplatform.errors.SafeText type class final extends java.lang.Object implements []
 com.documentplatform.fields.FieldChange method boolean equals[java.lang.Object]
 com.documentplatform.fields.FieldChange method com.documentplatform.fields.FieldSpec next[]
