@@ -131,4 +131,40 @@ class EntityKeysWiringTest {
                 .withPropertyValues("platform.licensing.tenant-id=" + TENANT, "platform.crypto.entity-keys.enabled=true")
                 .run(ctx -> assertEquals(CryptoError.CRYPTO_ENTITY_KEYS_UNSUPPORTED, codeOf(ctx.getStartupFailure())));
     }
+
+    /** Three ACTIVE entities. */
+    private static EntityStore threeActive() {
+        InMemoryIdentityStore store = new InMemoryIdentityStore(Clock.fixed(Instant.parse("2026-12-20T10:00:00Z"),
+                ZoneOffset.UTC));
+        store.saveCustomer(TENANT, "Test Customer");
+        store.syncSlots(TENANT, List.of(S1, S2, "ENT-TEST-0003"));
+        for (String slot : List.of(S1, S2, "ENT-TEST-0003")) {
+            store.activate(slot, "Name " + slot, "admin-1", Instant.parse("2026-12-20T10:00:00Z"));
+        }
+        return store;
+    }
+
+    @Test
+    void anOutageAtStartStopsTheCheckAtTheFirstEntityInsteadOfWaitingOnEach() {
+        keys.down(true);
+        int before = keys.calls();
+        runner.withPropertyValues("platform.crypto.entity-keys.enabled=true")
+                .withBean(EntityStore.class, EntityKeysWiringTest::threeActive)
+                .run(ctx -> {
+                    assertNull(ctx.getStartupFailure());
+                    assertEquals(1, keys.calls() - before, "one call, not one timeout per entity");
+                });
+    }
+
+    @Test
+    void aStartUpRefusalReachesItAsAFailureAnalysisWithItsFix() {
+        runner.withPropertyValues("platform.crypto.entity-keys.enabled=true")
+                .withBean(EntityStore.class, EntityKeysWiringTest::entities).run(ctx -> {
+                    org.springframework.boot.diagnostics.FailureAnalysis a =
+                            new CryptoFailureAnalyzer().analyze(ctx.getStartupFailure());
+                    assertNotNull(a, "analysed, not Boot's generic bean creation error");
+                    assertTrue(a.getDescription().startsWith("CRYPTO_ENTITY_KEY_MISSING_AT_START"), a.getDescription());
+                    assertTrue(a.getAction().contains("setup apply"), a.getAction());
+                });
+    }
 }
