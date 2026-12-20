@@ -88,6 +88,48 @@ class DatabaseAddressTest {
     }
 
     @Test
+    void sslmodeCountsOnlyUnderTheDriversOwnName() {
+        // The driver matches the name exactly: these all leave it at its default, prefer (no check of the server).
+        for (String query : new String[] {"SSLMODE=verify-full", " sslmode=verify-full", "sslMode=verify-full",
+                "sslmode=disable&SSLMODE=verify-full"}) {
+            assertEquals(DatabaseCode.DATABASE_PARAMETER_MISSPELT,
+                    code("jdbc:postgresql://db.elsewhere.example/app?" + query), query);
+            assertEquals(DatabaseCode.DATABASE_PARAMETER_MISSPELT, code("jdbc:postgresql://localhost/app?" + query),
+                    "the address says one thing, wherever the database is: " + query);
+        }
+        assertEquals(DatabaseCode.DATABASE_TLS_REQUIRED, code("jdbc:postgresql://db.elsewhere.example/app?%20sslmode=verify-full"));
+        assertEquals(DatabaseCode.DATABASE_TLS_REQUIRED, code("jdbc:postgresql://db.elsewhere.example/app?sslmode"));
+        assertEquals(DatabaseCode.DATABASE_TLS_REQUIRED,
+                code("jdbc:postgresql://db.elsewhere.example/app?sslmode=%20verify-full"));
+        // The driver decodes the value, and ignores its case.
+        assertTrue(DatabaseAddress.problem("jdbc:postgresql://db.elsewhere.example/app?sslmode=verify%2Dfull").isEmpty());
+    }
+
+    /** Every remote address the rule lets through is one the driver itself reads as verify-full. */
+    @Test
+    void theDriverReadsVerifyFullForEveryRemoteAddressTheRuleAccepts() throws Exception {
+        String remote = "jdbc:postgresql://db.elsewhere.example/app?";
+        for (String query : new String[] {"sslmode=verify-full", "sslmode=VERIFY-FULL", "sslmode=verify%2Dfull",
+                "sslmode=disable&sslmode=verify-full", "SSLMODE=verify-full", " sslmode=verify-full",
+                "sslmode=disable&SSLMODE=verify-full", "sslmode=verify-full&sslmode=require", "sslmode=%20verify-full",
+                "sslmode", "sslmode=verify-full&sslmode", "%73slmode=verify-full", "sslmode=verify+full"}) {
+            String url = remote + query;
+            if (DatabaseAddress.problem(url).isPresent()) continue;
+            Properties read = org.postgresql.Driver.parseURL(url, new Properties());
+            assertEquals(org.postgresql.jdbc.SslMode.VERIFY_FULL, org.postgresql.jdbc.SslMode.of(read), url);
+        }
+    }
+
+    @Test
+    void aSocketFactoryIsRefusedWhereverItIsGiven() {
+        assertEquals(DatabaseCode.DATABASE_SERVER_CHECK_REPLACED,
+                code("jdbc:postgresql://localhost/app?socketFactory=com.example.Anywhere"));
+        DatabaseRefusedException refused = assertThrows(DatabaseRefusedException.class,
+                () -> DatabaseAddress.checkDriverProperties(Set.of("socketFactory")));
+        assertEquals(DatabaseCode.DATABASE_SERVER_CHECK_REPLACED, refused.platformCode());
+    }
+
+    @Test
     void aDatabaseElsewhereIsAcceptedWithVerifiedTls() {
         assertTrue(DatabaseAddress.problem("jdbc:postgresql://dbhost:5432/app?sslmode=verify-full").isEmpty());
         assertTrue(DatabaseAddress.problem(

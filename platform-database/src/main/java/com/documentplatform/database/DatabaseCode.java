@@ -24,5 +24,7 @@ public enum DatabaseCode implements PlatformCode {
     /** A pool was already running before its time limits could be set. */
     DATABASE_POOL_STARTED,
     /** A pool has no JDBC address that can be checked. */
-    DATABASE_POOL_ADDRESS_UNKNOWN
+    DATABASE_POOL_ADDRESS_UNKNOWN,
+    /** A parameter or driver property the rule reads is spelt differently from the driver's own name. */
+    DATABASE_PARAMETER_MISSPELT
 }

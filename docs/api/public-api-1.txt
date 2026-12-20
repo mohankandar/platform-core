@@ -439,6 +439,7 @@ com.documentplatform.database.DatabaseAddress method static void check[java.lang
 com.documentplatform.database.DatabaseAddress type class final extends java.lang.Object implements []
 com.documentplatform.database.DatabaseCode field static com.documentplatform.database.DatabaseCode DATABASE_HOST_IN_PARAMETERS
 com.documentplatform.database.DatabaseCode field static com.documentplatform.database.DatabaseCode DATABASE_NOT_POSTGRESQL
+com.documentplatform.database.DatabaseCode field static com.documentplatform.database.DatabaseCode DATABASE_PARAMETER_MISSPELT
 com.documentplatform.database.DatabaseCode field static com.documentplatform.database.DatabaseCode DATABASE_POOL_ADDRESS_UNKNOWN
 com.documentplatform.database.DatabaseCode field static com.documentplatform.database.DatabaseCode DATABASE_POOL_STARTED
 com.documentplatform.database.DatabaseCode field static com.documentplatform.database.DatabaseCode DATABASE_SERVER_CHECK_REPLACED

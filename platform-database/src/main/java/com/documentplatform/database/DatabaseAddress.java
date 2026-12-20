@@ -1,5 +1,7 @@
 package com.documentplatform.database;
 
+import java.net.URLDecoder;
+import java.nio.charset.StandardCharsets;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
@@ -19,13 +21,18 @@ import java.util.regex.Pattern;
  * the host written before the path (or, with none written, takes them from the properties), so {@code localhost}
  * would mean nothing.
  *
+ * <p>{@code sslmode} is read as the driver reads it: under that exact name (the driver ignores {@code SSLMODE} or
+ * {@code " sslmode"} and falls back to {@code prefer}, which checks nothing), with the value decoded. Any other
+ * spelling of it is refused, so the address says one thing.
+ *
  * <p>A refusal never repeats the address: it can name internal hosts.
  */
 public final class DatabaseAddress {
 
     private static final String PREFIX = "jdbc:postgresql:";
     /** Driver parameters that replace its own check of the server's certificate or name (one trusts any). */
-    private static final Set<String> OWN_SERVER_CHECKS = Set.of("sslfactory", "sslhostnameverifier");
+    private static final Set<String> OWN_SERVER_CHECKS = Set.of("sslfactory", "sslhostnameverifier", "socketfactory");
+    private static final String SSLMODE = "sslmode";
     /** Driver parameters the driver connects to instead of the host and port in the address, in lower case. */
     private static final Set<String> HOST_PARAMETERS = Set.of("host", "pghost", "port", "pgport", "service",
             "servicefile", "pgservicefile");
@@ -51,18 +58,24 @@ public final class DatabaseAddress {
         String mode = null;
         for (String pair : parameters.split("&")) {
             int eq = pair.indexOf('=');
-            String name = (eq < 0 ? pair : pair.substring(0, eq)).trim();
-            String lower = name.toLowerCase(Locale.ROOT);
+            String raw = eq < 0 ? pair : pair.substring(0, eq);
+            String lower = raw.trim().toLowerCase(Locale.ROOT);
             if (OWN_SERVER_CHECKS.contains(lower)) {
                 return refused(DatabaseCode.DATABASE_SERVER_CHECK_REPLACED, Map.of("parameter", lower));
             }
             if (HOST_PARAMETERS.contains(lower)) {
                 return refused(DatabaseCode.DATABASE_HOST_IN_PARAMETERS, Map.of("parameter", lower));
             }
-            // The driver takes the last value given for a parameter, so the last sslmode decides.
-            if (eq > 0 && lower.equals("sslmode")) mode = pair.substring(eq + 1).trim().toLowerCase(Locale.ROOT);
+            if (lower.equals(SSLMODE)) {
+                // The driver reads this name only exactly; any other spelling it ignores, falling back to prefer.
+                if (!raw.equals(SSLMODE)) {
+                    return refused(DatabaseCode.DATABASE_PARAMETER_MISSPELT, Map.of("parameter", SSLMODE));
+                }
+                // The driver takes the last value given for a parameter, so the last sslmode decides.
+                mode = eq < 0 ? "" : decoded(pair.substring(eq + 1));
+            }
         }
-        if ("verify-full".equals(mode) || onThisMachineOnly(target)) return Optional.empty();
+        if ("verify-full".equalsIgnoreCase(mode) || onThisMachineOnly(target)) return Optional.empty();
         return refused(DatabaseCode.DATABASE_TLS_REQUIRED, Map.of());
     }
 
@@ -82,6 +95,15 @@ public final class DatabaseAddress {
             if (HOST_PARAMETERS.contains(lower)) {
                 throw new DatabaseRefusedException(DatabaseCode.DATABASE_HOST_IN_PARAMETERS, Map.of("parameter", lower));
             }
+        }
+    }
+
+    /** The value as the driver reads it: URL-decoded, nothing trimmed; one it cannot decode counts as no mode. */
+    private static String decoded(String value) {
+        try {
+            return URLDecoder.decode(value, StandardCharsets.UTF_8);
+        } catch (IllegalArgumentException undecodable) {
+            return "";
         }
     }
 
