@@ -2,7 +2,7 @@
 
 Generated from the code enums (`PlatformCode`, module `platform-errors`); do not edit by hand. Regenerate with `mvn -pl platform-error-catalogue -am verify -Dplatform.errors.write=true`. The shape and the API error format: `docs/design/error-codes.md`.
 
-Kinds: REFUSED (the request is not allowed), FAILED (we or a dependency failed), NEEDS_PERSON (sent to a person for review), INFO (a result). 713 codes.
+Kinds: REFUSED (the request is not allowed), FAILED (we or a dependency failed), NEEDS_PERSON (sent to a person for review), INFO (a result). 718 codes.
 
 ## platform-crypto
 
@@ -660,6 +660,11 @@ Kinds: REFUSED (the request is not allowed), FAILED (we or a dependency failed),
 
 | Code | Family | Kind | Message (to the person) | Cause (for IT) | Fix (what IT does) | Support note |
 |---|---|---|---|---|---|---|
+| `MON_METRICS_ON_APP_PORT` | MetricsCode | INFO | The measures can be read on the app's own address. | The prometheus endpoint is exposed on the app's own port, not on a separate management port. | Set management.server.port to a port reachable only from the monitoring network. The measures hold no values, but they show how busy each integration is. | Ask the customer's IT for the meter and tag named in the log; the monitoring install guide lists every platform meter. |
+| `MON_METRICS_PUSH_FAILED` | MetricsCode | FAILED | The measures could not be sent to the monitoring system this time. | The OpenTelemetry push through platform-outbound failed: {reason}. | Check management.otlp.metrics.export.url, that the collector runs, and the network (platform.outbound.proxy.*, platform.outbound.private-ca-file). | Ask the customer's IT for the meter and tag named in the log; the monitoring install guide lists every platform meter. |
+| `MON_METRIC_TAGS_LIMITED` | MetricsCode | INFO | Some measures were not exported because a label had too many values. | The platform meter {meter} reached the limit of distinct values of the tag {tag}; new series are not made. | Report it to the platform's supplier. Raise platform.monitoring.metrics.max-tag-values only if the number of things measured really is that large. | Ask the customer's IT for the meter and tag named in the log; the monitoring install guide lists every platform meter. |
+| `MON_METRIC_TAG_DENIED` | MetricsCode | INFO | A measure was exported without one of its labels. | The meter {meter} had the tag {tag}, whose name says it holds a person (user, e-mail, principal, or a name in platform.monitoring.metrics.denied-tags); the tag was removed before export. | Nothing to do for the export. If the meter is the app's own, report it to the app's supplier: meters never name people. | Ask the customer's IT for the meter and tag named in the log; the monitoring install guide lists every platform meter. |
+| `MON_METRIC_TAG_INVALID` | MetricsCode | INFO | A measure was exported with one label replaced. | The platform meter {meter} had a value of the tag {tag} that is not a plain name; it was exported as "invalid". | Report it to the platform's supplier with the meter and tag named. | Ask the customer's IT for the meter and tag named in the log; the monitoring install guide lists every platform meter. |
 | `MON_SETTINGS_INVALID` | MonitoringSettingsCode | REFUSED | The application did not start: its monitoring settings are not complete. IT has the details. | A platform.monitoring.* setting is missing or not valid, or a bean monitoring needs is missing; the start-up message lists every problem. | Correct each platform.monitoring.* setting or add each bean the start-up message names (docs/install/monitoring.md), then start the app again. | The app refuses to start until its monitoring settings are complete; ask the customer's IT for the start-up message. |
 
 ## platform-notifications
