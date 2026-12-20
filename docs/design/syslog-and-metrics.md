@@ -1,6 +1,6 @@
 # Syslog / SIEM out and the metrics export (design note, release 1.5.0)
 
-Status: PROPOSAL. Nothing is built until this note is approved.
+Status: approved 20 Dec 2026 (questions 1 to 5 answered as recommended). Built in steps: `platform-syslog` and its testkit first, then `platform-syslog-spring`, then the metrics rules.
 
 Two things an installation's IT team asks for on day one:
 
@@ -50,7 +50,8 @@ syslog.send(LOGIN_REFUSED.event()
 
 - **User IDs, not names.** A person is an opaque ID (the identity UUID or the subject the login system gave);
   never an e-mail address, display name or user name. The `id` pattern refuses `@` and spaces, so an e-mail
-  address cannot pass by accident; the SIEM maps the ID to a person with the app's own export if it must.
+  address cannot pass by accident; a value that looks like a token or key (`SafeText`) is refused too. A random
+  secret shaped exactly like an opaque ID cannot be told apart from one: the app passes IDs. The SIEM maps the ID to a person with the app's own export if it must.
 - **Message ID** = the event type's name, `[A-Z0-9_]{1,32}` (RFC 5424 limit). Severity is fixed per type.
 - A value that fails its kind, an undeclared param or a missing required one is refused at `send` with
   `SYS_EVENT_INVALID` (param name only, never the value) and counted; nothing is sent for it. Declaring a type
@@ -104,6 +105,7 @@ syslog.send(LOGIN_REFUSED.event()
   (pinning), with the TLS name check and SNI on the configured name.
 - **No proxy.** Syslog is not HTTP; a collector is reached directly, whatever `platform.outbound.proxy` says.
 - Timeouts: connect 5 s, write 10 s (settings). A write that times out closes the connection.
+- Reconnect waits: `reconnect-min` (1 s) doubling to `reconnect-max` (60 s), with jitter.
 - Up to 4 destinations (for example the SIEM and a local rsyslog); each has its own buffer, connection and
   sequence numbers, so a slow one never holds up the other.
 
@@ -209,6 +211,7 @@ meter names (append only), so a dashboard built on 1.5.0 keeps working.
 | `destinations.<name>.client-certificate.*` | none | as integrations' keystore settings; password by secret reference |
 | `destinations.<name>.buffer.events` | 10 000 | 100 to 1 000 000 |
 | `destinations.<name>.connect-timeout`, `.write-timeout`, `.drain-on-stop` | 5 s, 10 s, 5 s | |
+| `destinations.<name>.reconnect-min`, `.reconnect-max` | 1 s, 60 s | min ≤ max |
 | `destinations.<name>.required` | `false` | |
 | `send.check-changes`, `send.failures`, `send.licence-changes` | `false` | |
 
@@ -228,6 +231,7 @@ Every problem is listed at start-up with `SYSLOG_SETTINGS_INVALID`, as the other
 | `SYS_WRITE_FAILED` | FAILED | the connection broke while writing; reconnecting |
 | `SYS_BUFFER_FILLING` | INFO | the buffer passed 80 % |
 | `SYS_EVENTS_DROPPED` | FAILED | the buffer was full or the app stopped; count and sequence range given |
+| `SYS_STOPPED` | REFUSED | an event sent after syslog out was stopped |
 | `SYSLOG_SETTINGS_INVALID` | REFUSED | the settings, every problem listed |
 | `MON_METRIC_TAG_DENIED`, `MON_METRIC_TAG_INVALID`, `MON_METRIC_TAGS_LIMITED`, `MON_METRICS_ON_APP_PORT` | INFO | section 6.2 |
 
@@ -245,6 +249,8 @@ Both registries are the app's choice; platform-core never puts them on an app's 
 
 - Writer: exact RFC 5424 bytes for each kind, escaping, PRI, sequence wrap, 2048 limit; every refusal of
   section 2 with the param name and never the value in the code's details.
+- TLS tests that need a handshake to succeed are skipped where something on the machine re-signs TLS to
+  127.0.0.1 (the owner's laptop); they run on CI.
 - Senders against `MockCollector`: TLS (private CA, wrong name refused, client certificate required and given),
   TCP octet counting and LF, UDP; address guard refusals (metadata address, internal when not allowed, plain on
   the hosted service); pinning (the guard's address is the one connected to).
