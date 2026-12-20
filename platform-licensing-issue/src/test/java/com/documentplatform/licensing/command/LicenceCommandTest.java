@@ -85,6 +85,19 @@ class LicenceCommandTest {
         return err.toString(StandardCharsets.UTF_8);
     }
 
+    /** The same address rule as the app: refused before any connection, and the address is never repeated. */
+    @Test
+    void aRemoteDatabaseWithoutVerifiedTlsIsRefusedBeforeConnecting() {
+        err.reset();
+        int exit = new LicenceCommand(o -> LicenceCommand.jdbc(o, Map.of(LicenceCommand.PASSWORD_VARIABLE, "pw"), clock,
+                LicenceBuild.of(Fixtures.trustKey1(), false, Instant.EPOCH)))
+                .run(List.of("status", "--jdbc-url", "jdbc:postgresql://db.elsewhere.example/x", "--db-user", "app"),
+                        new PrintStream(out, true, StandardCharsets.UTF_8), new PrintStream(err, true, StandardCharsets.UTF_8));
+        assertEquals(2, exit, err());
+        assertTrue(err().contains("--jdbc-url: DATABASE_TLS_REQUIRED"), err());
+        assertFalse(err().contains("elsewhere"), err());
+    }
+
     @Test
     void statusWithoutALicenceSaysWhatToDo() {
         assertEquals(1, run("status"));
@@ -255,9 +268,11 @@ class LicenceCommandTest {
             assertTrue(err().startsWith("Licensing tables could not be checked"), err());
             outputs.add(out() + err());
 
-            assertEquals(1, runWith("jdbc:postgresql://planted_user:" + inUserInfo + "@127.0.0.1:1/nodb", wrong,
+            // The driver reads everything before the port as the host name, so this is not this machine: refused
+            // by the address rule before any connection.
+            assertEquals(2, runWith("jdbc:postgresql://planted_user:" + inUserInfo + "@127.0.0.1:1/nodb", wrong,
                     "status"));
-            assertTrue(err().startsWith("Licensing tables could not be checked"), err());
+            assertTrue(err().startsWith("Options: --jdbc-url: DATABASE_TLS_REQUIRED"), err());
             outputs.add(out() + err());
         } finally {
             root.removeHandler(capture);

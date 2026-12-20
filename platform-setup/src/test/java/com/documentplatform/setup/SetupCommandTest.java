@@ -767,6 +767,20 @@ class SetupCommandTest {
                 + "PLATFORM_SETUP_DB_PASSWORD."), r.err());
     }
 
+    /** The same address rule as the app, before any connection; the address is never repeated. */
+    @Test
+    void aRemoteDatabaseWithoutVerifiedTlsIsRefusedBeforeConnecting() throws Exception {
+        demo();
+        for (String url : List.of("jdbc:postgresql://db.elsewhere.example/x",
+                "jdbc:postgresql://localhost/x?PGHOST=db.elsewhere.example")) {
+            Result r = run(Map.of(SetupCommand.DB_URL, url, SetupCommand.DB_USER, "app", SetupCommand.DB_PASSWORD,
+                    PASSWORD), "plan", A);
+            assertEquals(SetupCommand.EXIT_REFUSED, r.exit(), url);
+            assertTrue(r.err().startsWith("SETUP_DB_ADDRESS_REFUSED: PLATFORM_SETUP_DB_URL: DATABASE_"), r.err());
+            assertFalse(r.err().contains("elsewhere"), r.err());
+        }
+    }
+
     @Test
     void theAppActivatesASlotAfterSetupAndARerunLeavesItAlone() throws Exception {
         demo();
