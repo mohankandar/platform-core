@@ -34,11 +34,8 @@ import jakarta.mail.internet.MimeMessage;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
-import org.junit.jupiter.api.extension.ExtendWith;
 import org.springframework.boot.autoconfigure.AutoConfigurations;
 import org.springframework.boot.test.context.runner.ApplicationContextRunner;
-import org.springframework.boot.test.system.CapturedOutput;
-import org.springframework.boot.test.system.OutputCaptureExtension;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 
@@ -70,7 +67,6 @@ import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-@ExtendWith(OutputCaptureExtension.class)
 class ApprovalWiringTest {
 
     static final String RECIPIENTS_ARE_APPROVERS = "platform.notifications.approvals.recipients-are-approvers=true";
@@ -89,10 +85,42 @@ class ApprovalWiringTest {
     private final GreenMail mail = TestApp.startMail();
     private final Db db = Db.migrated();
 
+    /**
+     * The wiring's log records, taken from its logger: the console handler keeps the stream it found first, so what
+     * reaches a captured console depends on which test ran before.
+     */
+    private final List<String> logged = Collections.synchronizedList(new ArrayList<>());
+    private final java.util.logging.Logger wiringLog =
+            java.util.logging.Logger.getLogger(NotificationsAutoConfiguration.class.getName());
+    private final java.util.logging.Handler capture = new java.util.logging.Handler() {
+        @Override
+        public void publish(java.util.logging.LogRecord r) {
+            logged.add(r.getMessage());
+        }
+
+        @Override
+        public void flush() {
+        }
+
+        @Override
+        public void close() {
+        }
+    };
+
     @BeforeEach
     void cyHoldsTheRole() {
         HOLDERS.clear();
         HOLDERS.add(CY.userId());
+        wiringLog.addHandler(capture);
+    }
+
+    @AfterEach
+    void stopCapturing() {
+        wiringLog.removeHandler(capture);
+    }
+
+    private long warnings() {
+        return logged.stream().filter(m -> m != null && m.contains(TREATED_AS_APPROVERS)).count();
     }
 
     @AfterEach
@@ -340,7 +368,7 @@ class ApprovalWiringTest {
     }
 
     @Test
-    void theRecipientListIsTheApproverListOnlyWhenTheSettingSaysSo(CapturedOutput output) {
+    void theRecipientListIsTheApproverListOnlyWhenTheSettingSaysSo() {
         app(AppWithoutApproverCheck.class, "platform.notifications.approvals.link-key-secret=" + KEY_REF,
                 RECIPIENTS_ARE_APPROVERS).run(ctx -> {
             assertNull(ctx.getStartupFailure());
@@ -348,12 +376,12 @@ class ApprovalWiringTest {
             assertInstanceOf(ApprovalResult.Ready.class, openedByCy(ctx.getBean(NotificationSettings.class),
                     ctx.getBean(Approvals.class)));
         });
-        assertEquals(1, output.getAll().split(TREATED_AS_APPROVERS, -1).length - 1, "one warning, at start-up");
+        assertEquals(1, warnings(), "one warning, at start-up");
     }
 
     /** A person still on the recipient list whose role was taken away cannot decide; the app's own check is asked. */
     @Test
-    void aRecipientWhoLostTheRoleIsRefused(CapturedOutput output) {
+    void aRecipientWhoLostTheRoleIsRefused() {
         app(App.class, "platform.notifications.approvals.link-key-secret=" + KEY_REF, RECIPIENTS_ARE_APPROVERS)
                 .run(ctx -> {
             assertNull(ctx.getStartupFailure());
@@ -362,14 +390,14 @@ class ApprovalWiringTest {
                     ctx.getBean(NotificationSettings.class), ctx.getBean(Approvals.class)));
             assertEquals(ApprovalRefusal.NOT_AN_APPROVER, refused.refusal());
         });
-        assertFalse(output.getAll().contains(TREATED_AS_APPROVERS), "the app's own check is used, so no warning");
+        assertEquals(0, warnings(), "the app's own check is used, so no warning");
     }
 
     @Test
-    void withoutApprovalLinksNothingIsAskedOrWarned(CapturedOutput output) {
+    void withoutApprovalLinksNothingIsAskedOrWarned() {
         app(AppWithoutApprovalTypes.class).run(ctx -> assertNull(ctx.getStartupFailure()));
         app(AppWithoutApproverCheck.class).run(ctx -> assertNull(ctx.getStartupFailure()));
-        assertFalse(output.getAll().contains(TREATED_AS_APPROVERS));
+        assertEquals(0, warnings());
     }
 
     /** A new request, its e-mail to Cy, and what Cy sees when they open the Approve link. */
