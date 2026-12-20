@@ -45,5 +45,8 @@ Known limit: uploaded client certificates stay under the customer's key in 1.4.0
   UUID form.
 - `platform-monitoring`: `DiagnosticBundle.Inputs` has a last component `leftOutSources`; its 5-argument constructor stays. (An app that
   deconstructs `Inputs` with a record pattern adds one component.)
+- `platform-outbound`: `ProxyTunnel.open(installation, [guard,] secrets, host, port, connectTimeout)`, a plain socket for
+  protocols other than HTTP (SMTP, SFTP): the address check first, then the installation's proxy (`CONNECT host:port`
+  with its Basic sign-in) or, without a proxy or for a bypassed host, directly to the checked addresses. `OUT_*` codes.
 - SMTP through `platform.outbound.*` moved to 1.5.0.
 - Build only: GreenMail 2.1.17, maven-surefire-plugin 3.7.0.
