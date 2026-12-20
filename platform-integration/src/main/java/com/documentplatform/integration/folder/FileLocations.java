@@ -35,7 +35,7 @@ public interface FileLocations {
     }
 
     /** Why the folder's place could not be opened: the outcome and code the pass stops with. */
-    final class Unavailable extends Exception {
+    final class Unavailable extends Exception implements com.documentplatform.errors.HasPlatformCode {
         private final transient Outcome outcome;
         private final transient IntegrationCode code;
 
@@ -50,6 +50,11 @@ public interface FileLocations {
         }
 
         public IntegrationCode code() {
+            return code;
+        }
+
+        @Override
+        public com.documentplatform.errors.PlatformCode platformCode() {
             return code;
         }
     }

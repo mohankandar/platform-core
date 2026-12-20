@@ -2842,6 +2842,7 @@ com.documentplatform.integration.IntegrationCode field static com.documentplatfo
 com.documentplatform.integration.IntegrationCode field static com.documentplatform.integration.IntegrationCode INT_CONFIG_SECRET_SCOPE
 com.documentplatform.integration.IntegrationCode field static com.documentplatform.integration.IntegrationCode INT_CONFIG_SENSITIVE_FIELD_NOT_ALLOWED
 com.documentplatform.integration.IntegrationCode field static com.documentplatform.integration.IntegrationCode INT_CONFIG_SETTING_INVALID
+com.documentplatform.integration.IntegrationCode field static com.documentplatform.integration.IntegrationCode INT_CONFIG_SFTP_INVALID
 com.documentplatform.integration.IntegrationCode field static com.documentplatform.integration.IntegrationCode INT_CONFIG_SIGN_IN_NONE_HOSTED
 com.documentplatform.integration.IntegrationCode field static com.documentplatform.integration.IntegrationCode INT_CONFIG_SIGN_IN_NONE_OFF
 com.documentplatform.integration.IntegrationCode field static com.documentplatform.integration.IntegrationCode INT_CONFIG_SIGN_IN_NONE_WARNING
@@ -2915,6 +2916,11 @@ com.documentplatform.integration.IntegrationCode field static com.documentplatfo
 com.documentplatform.integration.IntegrationCode field static com.documentplatform.integration.IntegrationCode INT_SECRET_UNAVAILABLE
 com.documentplatform.integration.IntegrationCode field static com.documentplatform.integration.IntegrationCode INT_SENSITIVE_FIELD_NOT_ALLOWED
 com.documentplatform.integration.IntegrationCode field static com.documentplatform.integration.IntegrationCode INT_SENT
+com.documentplatform.integration.IntegrationCode field static com.documentplatform.integration.IntegrationCode INT_SFTP_HOST_KEY_MISMATCH
+com.documentplatform.integration.IntegrationCode field static com.documentplatform.integration.IntegrationCode INT_SFTP_KEY_INVALID
+com.documentplatform.integration.IntegrationCode field static com.documentplatform.integration.IntegrationCode INT_SFTP_NOT_INSTALLED
+com.documentplatform.integration.IntegrationCode field static com.documentplatform.integration.IntegrationCode INT_SFTP_NO_SFTP
+com.documentplatform.integration.IntegrationCode field static com.documentplatform.integration.IntegrationCode INT_SFTP_NO_SHARED_ALGORITHM
 com.documentplatform.integration.IntegrationCode field static com.documentplatform.integration.IntegrationCode INT_SIGN_IN_NONE_NOT_ALLOWED
 com.documentplatform.integration.IntegrationCode field static com.documentplatform.integration.IntegrationCode INT_SIGN_IN_REFUSED
 com.documentplatform.integration.IntegrationCode field static com.documentplatform.integration.IntegrationCode INT_STATUS_FAILED
@@ -3240,6 +3246,7 @@ com.documentplatform.integration.config.IntegrationConfig method com.documentpla
 com.documentplatform.integration.config.IntegrationConfig method com.documentplatform.integration.config.IntegrationConfig withSendCorrelationId[boolean]
 com.documentplatform.integration.config.IntegrationConfig method com.documentplatform.integration.config.IntegrationConfig withSetting[java.lang.String, java.lang.String]
 com.documentplatform.integration.config.IntegrationConfig method com.documentplatform.integration.config.IntegrationConfig withSettings[java.util.Map<java.lang.String, java.lang.String>]
+com.documentplatform.integration.config.IntegrationConfig method com.documentplatform.integration.config.IntegrationConfig withSftp[com.documentplatform.integration.config.SftpServer]
 com.documentplatform.integration.config.IntegrationConfig method com.documentplatform.integration.config.IntegrationConfig withSignIn[com.documentplatform.integration.config.SignIn]
 com.documentplatform.integration.config.IntegrationConfig method com.documentplatform.integration.config.IntegrationConfig withSteps[java.util.List<com.documentplatform.integration.config.CallStep>]
 com.documentplatform.integration.config.IntegrationConfig method com.documentplatform.integration.config.IntegrationConfig withTestMode[com.documentplatform.integration.config.IntegrationConfig$TestMode]
@@ -3248,6 +3255,7 @@ com.documentplatform.integration.config.IntegrationConfig method com.documentpla
 com.documentplatform.integration.config.IntegrationConfig method com.documentplatform.integration.config.Kind kind[]
 com.documentplatform.integration.config.IntegrationConfig method com.documentplatform.integration.config.Limits limits[]
 com.documentplatform.integration.config.IntegrationConfig method com.documentplatform.integration.config.PollSource poll[]
+com.documentplatform.integration.config.IntegrationConfig method com.documentplatform.integration.config.SftpServer sftp[]
 com.documentplatform.integration.config.IntegrationConfig method com.documentplatform.integration.config.SignIn signIn[]
 com.documentplatform.integration.config.IntegrationConfig method com.documentplatform.integration.config.WatchSource watch[]
 com.documentplatform.integration.config.IntegrationConfig method int hashCode[]
@@ -3268,6 +3276,7 @@ com.documentplatform.integration.config.IntegrationConfig method static com.docu
 com.documentplatform.integration.config.IntegrationConfig method static com.documentplatform.integration.config.IntegrationConfig callback[java.util.UUID, java.lang.String, java.lang.String, com.documentplatform.integration.config.Endpoint, com.documentplatform.integration.config.SignIn, com.documentplatform.notifications.secret.SecretRef]
 com.documentplatform.integration.config.IntegrationConfig method static com.documentplatform.integration.config.IntegrationConfig folderExport[java.util.UUID, java.lang.String, java.lang.String, com.documentplatform.integration.config.FolderTarget]
 com.documentplatform.integration.config.IntegrationConfig method static com.documentplatform.integration.config.IntegrationConfig watchedFolder[java.util.UUID, java.lang.String, java.lang.String, com.documentplatform.integration.config.WatchSource]
+com.documentplatform.integration.config.IntegrationConfig new [java.util.UUID, java.util.UUID, java.lang.String, com.documentplatform.integration.config.Kind, java.lang.String, boolean, com.documentplatform.integration.config.Endpoint, com.documentplatform.integration.config.SignIn, com.documentplatform.integration.config.Limits, java.util.List<com.documentplatform.integration.config.CallStep>, java.lang.String, java.util.List<com.documentplatform.integration.config.Rule>, com.documentplatform.integration.config.HealthCheck, com.documentplatform.integration.config.IntegrationConfig$TestMode, boolean, java.lang.String, java.util.Set<java.lang.String>, java.util.Map<java.lang.String, java.lang.String>, com.documentplatform.integration.config.FolderTarget, com.documentplatform.integration.config.CallbackTarget, com.documentplatform.integration.config.PollSource, com.documentplatform.integration.config.WatchSource, com.documentplatform.integration.config.SftpServer]
 com.documentplatform.integration.config.IntegrationConfig new [java.util.UUID, java.util.UUID, java.lang.String, com.documentplatform.integration.config.Kind, java.lang.String, boolean, com.documentplatform.integration.config.Endpoint, com.documentplatform.integration.config.SignIn, com.documentplatform.integration.config.Limits, java.util.List<com.documentplatform.integration.config.CallStep>, java.lang.String, java.util.List<com.documentplatform.integration.config.Rule>, com.documentplatform.integration.config.HealthCheck, com.documentplatform.integration.config.IntegrationConfig$TestMode, boolean, java.lang.String, java.util.Set<java.lang.String>, java.util.Map<java.lang.String, java.lang.String>, com.documentplatform.integration.config.FolderTarget, com.documentplatform.integration.config.CallbackTarget, com.documentplatform.integration.config.PollSource, com.documentplatform.integration.config.WatchSource]
 com.documentplatform.integration.config.IntegrationConfig new [java.util.UUID, java.util.UUID, java.lang.String, com.documentplatform.integration.config.Kind, java.lang.String, boolean, com.documentplatform.integration.config.Endpoint, com.documentplatform.integration.config.SignIn, com.documentplatform.integration.config.Limits, java.util.List<com.documentplatform.integration.config.CallStep>, java.lang.String, java.util.List<com.documentplatform.integration.config.Rule>, com.documentplatform.integration.config.HealthCheck, com.documentplatform.integration.config.IntegrationConfig$TestMode, boolean, java.lang.String, java.util.Set<java.lang.String>, java.util.Map<java.lang.String, java.lang.String>, com.documentplatform.integration.config.FolderTarget, com.documentplatform.integration.config.CallbackTarget]
 com.documentplatform.integration.config.IntegrationConfig new [java.util.UUID, java.util.UUID, java.lang.String, com.documentplatform.integration.config.Kind, java.lang.String, boolean, com.documentplatform.integration.config.Endpoint, com.documentplatform.integration.config.SignIn, com.documentplatform.integration.config.Limits, java.util.List<com.documentplatform.integration.config.CallStep>, java.lang.String, java.util.List<com.documentplatform.integration.config.Rule>, com.documentplatform.integration.config.HealthCheck, com.documentplatform.integration.config.IntegrationConfig$TestMode, boolean, java.lang.String, java.util.Set<java.lang.String>, java.util.Map<java.lang.String, java.lang.String>, com.documentplatform.integration.config.FolderTarget]
@@ -3404,6 +3413,47 @@ com.documentplatform.integration.config.SecretScope method static com.documentpl
 com.documentplatform.integration.config.SecretScope method static java.util.List<java.lang.String> outOfScope[com.documentplatform.integration.config.IntegrationConfig]
 com.documentplatform.integration.config.SecretScope method static java.util.Map<java.lang.String, com.documentplatform.notifications.secret.SecretRef> references[com.documentplatform.integration.config.IntegrationConfig]
 com.documentplatform.integration.config.SecretScope type class final extends java.lang.Object implements []
+com.documentplatform.integration.config.SftpServer field static int DEFAULT_PORT
+com.documentplatform.integration.config.SftpServer field static int MAX_HOST_KEYS
+com.documentplatform.integration.config.SftpServer field static java.time.Duration DEFAULT_CONNECT_TIMEOUT
+com.documentplatform.integration.config.SftpServer field static java.time.Duration DEFAULT_OPERATION_TIMEOUT
+com.documentplatform.integration.config.SftpServer field static java.time.Duration DEFAULT_SIGN_IN_TIMEOUT
+com.documentplatform.integration.config.SftpServer field static java.time.Duration MAX_TIMEOUT
+com.documentplatform.integration.config.SftpServer method boolean equals[java.lang.Object]
+com.documentplatform.integration.config.SftpServer method com.documentplatform.integration.config.SftpServer withHostKeys[java.util.List<java.lang.String>]
+com.documentplatform.integration.config.SftpServer method com.documentplatform.integration.config.SftpServer withPort[int]
+com.documentplatform.integration.config.SftpServer method com.documentplatform.integration.config.SftpServer withTimeouts[java.time.Duration, java.time.Duration, java.time.Duration]
+com.documentplatform.integration.config.SftpServer method com.documentplatform.integration.config.SftpServer$Login signIn[]
+com.documentplatform.integration.config.SftpServer method int hashCode[]
+com.documentplatform.integration.config.SftpServer method int port[]
+com.documentplatform.integration.config.SftpServer method java.lang.String host[]
+com.documentplatform.integration.config.SftpServer method java.lang.String toString[]
+com.documentplatform.integration.config.SftpServer method java.lang.String user[]
+com.documentplatform.integration.config.SftpServer method java.time.Duration connectTimeout[]
+com.documentplatform.integration.config.SftpServer method java.time.Duration operationTimeout[]
+com.documentplatform.integration.config.SftpServer method java.time.Duration signInTimeout[]
+com.documentplatform.integration.config.SftpServer method java.util.List<java.lang.String> hostKeys[]
+com.documentplatform.integration.config.SftpServer method static boolean validFingerprint[java.lang.String]
+com.documentplatform.integration.config.SftpServer method static boolean validHost[java.lang.String]
+com.documentplatform.integration.config.SftpServer method static boolean validPath[java.lang.String]
+com.documentplatform.integration.config.SftpServer method static boolean validUser[java.lang.String]
+com.documentplatform.integration.config.SftpServer method static com.documentplatform.integration.config.SftpServer of[java.lang.String, java.lang.String, com.documentplatform.integration.config.SftpServer$Login, java.util.List<java.lang.String>]
+com.documentplatform.integration.config.SftpServer new [java.lang.String, int, java.lang.String, com.documentplatform.integration.config.SftpServer$Login, java.util.List<java.lang.String>, java.time.Duration, java.time.Duration, java.time.Duration]
+com.documentplatform.integration.config.SftpServer type record extends java.lang.Record implements []
+com.documentplatform.integration.config.SftpServer$Key method boolean equals[java.lang.Object]
+com.documentplatform.integration.config.SftpServer$Key method com.documentplatform.notifications.secret.SecretRef passphrase[]
+com.documentplatform.integration.config.SftpServer$Key method com.documentplatform.notifications.secret.SecretRef privateKey[]
+com.documentplatform.integration.config.SftpServer$Key method int hashCode[]
+com.documentplatform.integration.config.SftpServer$Key method java.lang.String toString[]
+com.documentplatform.integration.config.SftpServer$Key new [com.documentplatform.notifications.secret.SecretRef, com.documentplatform.notifications.secret.SecretRef]
+com.documentplatform.integration.config.SftpServer$Key type record extends java.lang.Record implements [com.documentplatform.integration.config.SftpServer$Login]
+com.documentplatform.integration.config.SftpServer$Login type interface extends - implements []
+com.documentplatform.integration.config.SftpServer$Password method boolean equals[java.lang.Object]
+com.documentplatform.integration.config.SftpServer$Password method com.documentplatform.notifications.secret.SecretRef password[]
+com.documentplatform.integration.config.SftpServer$Password method int hashCode[]
+com.documentplatform.integration.config.SftpServer$Password method java.lang.String toString[]
+com.documentplatform.integration.config.SftpServer$Password new [com.documentplatform.notifications.secret.SecretRef]
+com.documentplatform.integration.config.SftpServer$Password type record extends java.lang.Record implements [com.documentplatform.integration.config.SftpServer$Login]
 com.documentplatform.integration.config.SignIn field static java.util.regex.Pattern HEADER_NAME
 com.documentplatform.integration.config.SignIn method abstract java.lang.String type[]
 com.documentplatform.integration.config.SignIn method static com.documentplatform.integration.config.SignIn headerSignIn[com.documentplatform.integration.config.SignIn]
@@ -3797,6 +3847,7 @@ com.documentplatform.integration.folder.ExportFiles method abstract void createD
 com.documentplatform.integration.folder.ExportFiles method abstract void delete[java.nio.file.Path] throws [java.io.IOException]
 com.documentplatform.integration.folder.ExportFiles method abstract void rename[java.nio.file.Path, java.nio.file.Path] throws [java.io.IOException]
 com.documentplatform.integration.folder.ExportFiles method boolean link[java.nio.file.Path]
+com.documentplatform.integration.folder.ExportFiles method com.documentplatform.integration.folder.FileLocations$Unavailable placeFailure[java.io.IOException]
 com.documentplatform.integration.folder.ExportFiles type interface extends - implements []
 com.documentplatform.integration.folder.ExportInfo field static int MAX_APP_SECTION
 com.documentplatform.integration.folder.ExportInfo method boolean equals[java.lang.Object]
@@ -3807,12 +3858,26 @@ com.documentplatform.integration.folder.ExportInfo method java.lang.String toStr
 com.documentplatform.integration.folder.ExportInfo method static com.documentplatform.integration.folder.ExportInfo of[java.lang.String]
 com.documentplatform.integration.folder.ExportInfo new [java.lang.String, java.lang.String]
 com.documentplatform.integration.folder.ExportInfo type record extends java.lang.Record implements []
+com.documentplatform.integration.folder.FileLocations method abstract com.documentplatform.integration.folder.FileLocations$Opened<com.documentplatform.integration.folder.ExportFiles> forExport[com.documentplatform.integration.config.IntegrationConfig] throws [com.documentplatform.integration.folder.FileLocations$Unavailable]
+com.documentplatform.integration.folder.FileLocations method abstract com.documentplatform.integration.folder.FileLocations$Opened<com.documentplatform.integration.watch.WatchFiles> forWatch[com.documentplatform.integration.config.IntegrationConfig] throws [com.documentplatform.integration.folder.FileLocations$Unavailable]
+com.documentplatform.integration.folder.FileLocations method static com.documentplatform.integration.folder.FileLocations local[]
+com.documentplatform.integration.folder.FileLocations method static com.documentplatform.integration.folder.FileLocations only[com.documentplatform.integration.folder.ExportFiles]
+com.documentplatform.integration.folder.FileLocations type interface extends - implements []
+com.documentplatform.integration.folder.FileLocations$Opened method abstract F files[]
+com.documentplatform.integration.folder.FileLocations$Opened method abstract void close[]
+com.documentplatform.integration.folder.FileLocations$Opened type interface extends - implements [java.lang.AutoCloseable]
+com.documentplatform.integration.folder.FileLocations$Unavailable method com.documentplatform.errors.PlatformCode platformCode[]
+com.documentplatform.integration.folder.FileLocations$Unavailable method com.documentplatform.integration.IntegrationCode code[]
+com.documentplatform.integration.folder.FileLocations$Unavailable method com.documentplatform.integration.result.Outcome outcome[]
+com.documentplatform.integration.folder.FileLocations$Unavailable new [com.documentplatform.integration.result.Outcome, com.documentplatform.integration.IntegrationCode]
+com.documentplatform.integration.folder.FileLocations$Unavailable type class final extends java.lang.Exception implements [com.documentplatform.errors.HasPlatformCode]
 com.documentplatform.integration.folder.FolderExport field static java.lang.String FOLDER_NAME_VALUE
 com.documentplatform.integration.folder.FolderExport field static java.lang.String TEST_SLOT_ID
 com.documentplatform.integration.folder.FolderExport method com.documentplatform.integration.result.AttemptResult attempt[com.documentplatform.integration.store.StoredIntegration, com.documentplatform.integration.engine.Delivery, com.documentplatform.integration.folder.ExportInfo]
 com.documentplatform.integration.folder.FolderExport method com.documentplatform.integration.result.AttemptResult test[com.documentplatform.integration.store.StoredIntegration, com.documentplatform.integration.engine.Delivery]
 com.documentplatform.integration.folder.FolderExport method com.documentplatform.integration.result.HealthResult health[com.documentplatform.integration.store.StoredIntegration]
 com.documentplatform.integration.folder.FolderExport new [com.documentplatform.outbound.Installation, com.documentplatform.integration.folder.ExportFiles, java.time.Clock]
+com.documentplatform.integration.folder.FolderExport new [com.documentplatform.outbound.Installation, com.documentplatform.integration.folder.FileLocations, java.time.Clock]
 com.documentplatform.integration.folder.FolderExport new [com.documentplatform.outbound.Installation]
 com.documentplatform.integration.folder.FolderExport type class final extends java.lang.Object implements []
 com.documentplatform.integration.folder.LinkRefusedException new [java.lang.String]
@@ -4977,6 +5042,7 @@ com.documentplatform.integration.watch.WatchedFolder field static java.lang.Stri
 com.documentplatform.integration.watch.WatchedFolder field static java.lang.String PROBLEM_FORMAT
 com.documentplatform.integration.watch.WatchedFolder method com.documentplatform.integration.result.HealthResult health[com.documentplatform.integration.store.StoredIntegration]
 com.documentplatform.integration.watch.WatchedFolder method com.documentplatform.integration.watch.WatchResult pass[com.documentplatform.integration.store.StoredIntegration, com.documentplatform.integration.intake.IntakeHandler<com.documentplatform.integration.watch.Drop>]
+com.documentplatform.integration.watch.WatchedFolder new [com.documentplatform.integration.folder.FileLocations, com.documentplatform.outbound.Installation, com.documentplatform.integration.scan.Scanning, java.time.Clock]
 com.documentplatform.integration.watch.WatchedFolder new [com.documentplatform.integration.watch.WatchFiles, com.documentplatform.outbound.Installation, com.documentplatform.integration.scan.Scanning, java.time.Clock]
 com.documentplatform.integration.watch.WatchedFolder type class final extends java.lang.Object implements []
 com.documentplatform.licensing.Allowance method boolean equals[java.lang.Object]
@@ -8039,3 +8105,38 @@ com.documentplatform.setup.SetupRefusal method java.lang.String action[]
 com.documentplatform.setup.SetupRefusal method static com.documentplatform.setup.SetupRefusal valueOf[java.lang.String]
 com.documentplatform.setup.SetupRefusal method static com.documentplatform.setup.SetupRefusal[] values[]
 com.documentplatform.setup.SetupRefusal type enum extends java.lang.Enum implements [com.documentplatform.errors.PlatformCode]
+com.documentplatform.sftp.SftpFileLocations method com.documentplatform.integration.folder.FileLocations$Opened<com.documentplatform.integration.folder.ExportFiles> forExport[com.documentplatform.integration.config.IntegrationConfig] throws [com.documentplatform.integration.folder.FileLocations$Unavailable]
+com.documentplatform.sftp.SftpFileLocations method com.documentplatform.integration.folder.FileLocations$Opened<com.documentplatform.integration.watch.WatchFiles> forWatch[com.documentplatform.integration.config.IntegrationConfig] throws [com.documentplatform.integration.folder.FileLocations$Unavailable]
+com.documentplatform.sftp.SftpFileLocations method com.documentplatform.sftp.SftpFileLocations$PresentedKey presentedHostKey[com.documentplatform.integration.config.IntegrationConfig] throws [com.documentplatform.integration.folder.FileLocations$Unavailable]
+com.documentplatform.sftp.SftpFileLocations new [com.documentplatform.outbound.Installation, com.documentplatform.notifications.secret.SecretResolver, com.documentplatform.integration.folder.FileLocations]
+com.documentplatform.sftp.SftpFileLocations new [com.documentplatform.outbound.Installation, com.documentplatform.notifications.secret.SecretResolver]
+com.documentplatform.sftp.SftpFileLocations type class final extends java.lang.Object implements [com.documentplatform.integration.folder.FileLocations]
+com.documentplatform.sftp.SftpFileLocations$PresentedKey method boolean equals[java.lang.Object]
+com.documentplatform.sftp.SftpFileLocations$PresentedKey method boolean pinned[]
+com.documentplatform.sftp.SftpFileLocations$PresentedKey method int hashCode[]
+com.documentplatform.sftp.SftpFileLocations$PresentedKey method java.lang.String algorithm[]
+com.documentplatform.sftp.SftpFileLocations$PresentedKey method java.lang.String fingerprint[]
+com.documentplatform.sftp.SftpFileLocations$PresentedKey method java.lang.String toString[]
+com.documentplatform.sftp.SftpFileLocations$PresentedKey new [java.lang.String, java.lang.String, boolean]
+com.documentplatform.sftp.SftpFileLocations$PresentedKey type record extends java.lang.Record implements []
+com.documentplatform.sftp.testkit.MockSftpServer method com.documentplatform.sftp.testkit.MockSftpServer changeHostKey[]
+com.documentplatform.sftp.testkit.MockSftpServer method com.documentplatform.sftp.testkit.MockSftpServer corruptReads[boolean]
+com.documentplatform.sftp.testkit.MockSftpServer method com.documentplatform.sftp.testkit.MockSftpServer down[]
+com.documentplatform.sftp.testkit.MockSftpServer method com.documentplatform.sftp.testkit.MockSftpServer dropAfter[long]
+com.documentplatform.sftp.testkit.MockSftpServer method com.documentplatform.sftp.testkit.MockSftpServer fullAfter[long]
+com.documentplatform.sftp.testkit.MockSftpServer method com.documentplatform.sftp.testkit.MockSftpServer oldAlgorithmsOnly[]
+com.documentplatform.sftp.testkit.MockSftpServer method com.documentplatform.sftp.testkit.MockSftpServer refuseSignIn[boolean]
+com.documentplatform.sftp.testkit.MockSftpServer method com.documentplatform.sftp.testkit.MockSftpServer slow[java.time.Duration]
+com.documentplatform.sftp.testkit.MockSftpServer method com.documentplatform.sftp.testkit.MockSftpServer up[]
+com.documentplatform.sftp.testkit.MockSftpServer method com.documentplatform.sftp.testkit.MockSftpServer withPassword[java.lang.String, java.lang.String]
+com.documentplatform.sftp.testkit.MockSftpServer method com.documentplatform.sftp.testkit.MockSftpServer withoutSftp[]
+com.documentplatform.sftp.testkit.MockSftpServer method int port[]
+com.documentplatform.sftp.testkit.MockSftpServer method int signIns[]
+com.documentplatform.sftp.testkit.MockSftpServer method java.lang.String hostKeyFingerprint[]
+com.documentplatform.sftp.testkit.MockSftpServer method java.lang.String host[]
+com.documentplatform.sftp.testkit.MockSftpServer method java.lang.String withKey[java.lang.String, java.lang.String]
+com.documentplatform.sftp.testkit.MockSftpServer method java.nio.file.Path folder[java.lang.String]
+com.documentplatform.sftp.testkit.MockSftpServer method java.nio.file.Path root[]
+com.documentplatform.sftp.testkit.MockSftpServer method static com.documentplatform.sftp.testkit.MockSftpServer start[java.nio.file.Path]
+com.documentplatform.sftp.testkit.MockSftpServer method void close[]
+com.documentplatform.sftp.testkit.MockSftpServer type class final extends java.lang.Object implements [java.lang.AutoCloseable]
