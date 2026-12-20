@@ -137,14 +137,18 @@ request.
 
 - `send.check-changes`: a monitoring check changed state (`MonitoringEvent`: check name, group, state, code).
 - `send.failures`: a `FailureLog` line (code and reference only; never the cause text, which can name an
-  address).
-- `send.licence-changes`: licence state changes (state and code).
+  address). The failure log has no listener, so it is read every 5 s; a burst of more than its 200 between two
+  reads is sent as the newest 200.
+- Licence state changes need no setting of their own: the licence check's state changes come through
+  `send.check-changes`.
 
 The app's own events (sign-ins, grants, exports, erasures, settings changes) are the app's to declare and send;
 platform-core does not guess which of the app's records are security events.
 
 ## 5. Health, metrics and logs of the sender
 
+- The app's event types come from its `SyslogCatalogue` beans (several are joined; two types with one name stop
+  the app), plus platform-core's own (`PlatformEvents`).
 - `DependencyCheck` `syslog:<destination>` (when platform-monitoring is there): WORKING while writing;
   HAVING_PROBLEMS when reconnecting, the buffer is over 80 % or events were dropped in the last hour
   (`SYS_COLLECTOR_UNREACHABLE`, `SYS_BUFFER_FILLING`, `SYS_EVENTS_DROPPED`); DOWN when the collector refused TLS
@@ -181,7 +185,8 @@ platform-core adds no exporter of its own and no second set of settings for what
      installation's Prometheus.
 2. **Common tags** (setting `metrics.common-tags`, for example `installation: plant-7`), checked by the same
    value rule; Boot's own `management.metrics.tags.*` keeps working.
-3. **The new syslog meters** of section 5.
+3. **The syslog meters** of section 5 live in `platform-syslog-spring` (`SyslogMeters`, a `MeterBinder`), next to
+   what they measure.
 4. **OTLP through platform-outbound** (setting `metrics.otlp.via-outbound`, off by default, like the mail and
    webhook settings of 1.3.0): Micrometer's OTLP sender replaced by one over `Outbound`, so the push gets the
    address guard, the proxy and the private CA. Without it, the OTLP registry's own JDK client is used (no
@@ -215,7 +220,7 @@ meter names (append only), so a dashboard built on 1.5.0 keeps working.
 | `destinations.<name>.connect-timeout`, `.write-timeout`, `.drain-on-stop` | 5 s, 10 s, 5 s | |
 | `destinations.<name>.reconnect-min`, `.reconnect-max` | 1 s, 60 s | min ≤ max |
 | `destinations.<name>.required` | `false` | |
-| `send.check-changes`, `send.failures`, `send.licence-changes` | `false` | |
+| `send.check-changes`, `send.failures` | `false` | |
 
 Every problem is listed at start-up with `SYSLOG_SETTINGS_INVALID`, as the other modules do.
 
