@@ -185,8 +185,8 @@ class EntityKeysTest {
         ByteArrayOutputStream sealed = new ByteArrayOutputStream();
         EnvelopeInfo info = streams.encrypt(C, new ByteArrayInputStream(doc), sealed);
         EnvelopeInfo moved = streams.rewrap(EA, info);
-        assertEquals(info.sha256(), moved.sha256());
-        assertEquals(info.size(), moved.size());
+        assertEquals(info.ciphertextSha256(), moved.ciphertextSha256());
+        assertEquals(info.encryptedBytes(), moved.encryptedBytes());
         assertEquals(EA, StreamCipher.keyOf(moved));
         ByteArrayOutputStream clear = new ByteArrayOutputStream();
         streams.decrypt(EA, moved, new ByteArrayInputStream(sealed.toByteArray()), clear);

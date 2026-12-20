@@ -126,7 +126,7 @@ class EntityKeysVaultTest {
         EnvelopeInfo info = streams.encrypt(c, new ByteArrayInputStream(PLAIN.getBytes(StandardCharsets.UTF_8)),
                 sealed);
         EnvelopeInfo infoMoved = streams.rewrap(ea, info);
-        assertEquals(info.sha256(), infoMoved.sha256());
+        assertEquals(info.ciphertextSha256(), infoMoved.ciphertextSha256());
         ByteArrayOutputStream clear = new ByteArrayOutputStream();
         streams.decrypt(ea, infoMoved, new ByteArrayInputStream(sealed.toByteArray()), clear);
         assertEquals(PLAIN, clear.toString(StandardCharsets.UTF_8));
