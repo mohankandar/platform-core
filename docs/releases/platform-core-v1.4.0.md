@@ -37,6 +37,16 @@ any key is used (`CRYPTO_WRONG_ENTITY`). `rewrap` with an entity as the target m
 
 Known limit: uploaded client certificates stay under the customer's key in 1.4.0.
 
+**Switching it on** (`platform-crypto-spring`, `platform-setup`, `platform-fields`, `platform-identity-core`):
+
+- `setup apply` makes a wrapping key for every licensed entity (existing keys left alone), listed under "Entity keys:".
+- `platform.crypto.entity-keys.enabled` (default `false`) gives a `KeyScopes` bean; `FieldValues.withKeyScopes` seals
+  new case field values under the entity's key. Without it, nothing changes.
+- When it is on, the app does not start while an ACTIVE entity has no key (`CRYPTO_ENTITY_KEY_MISSING_AT_START`; only
+  when identity's tables are the app's), and `SlotActivation` with the new `EntityReadiness` hook refuses activate and
+  resume with `ENTITY_NOT_READY` and its reason. `ActivationOutcome` gains a `reason`; its 3-argument constructor stays, but a record pattern on it needs one more component.
+- Install guide: `docs/install/crypto.md` section 4a.
+
 ## New
 
 - `platform-database` and `platform-database-spring`: every Hikari pool of the app has its address checked (a database on another
@@ -64,6 +74,8 @@ Known limit: uploaded client certificates stay under the customer's key in 1.4.0
   `AddressGuard.forInstallation(installation, internalHosts)`: internal addresses for named hosts only, never on the
   hosted service and never the machine itself (`localhost` may not be named; a named host that resolves to loopback is
   refused); every existing constructor and call is unchanged.
+- `platform-errors`: `SafeText.url(value)`, a configured URL as it may be logged: scheme, host, port and path; the user
+  part, query and fragment go, and so does a path segment of 16+ characters mixing letters and digits (a webhook's key).
 - `platform-outbound`: `ProxyTunnel.open(installation, [guard,] secrets, host, port, connectTimeout)`, a plain socket for
   protocols other than HTTP (SMTP, SFTP): the address check first, then the installation's proxy (`CONNECT host:port`
   with its Basic sign-in) or, without a proxy or for a bypassed host, directly to the checked addresses. `OUT_*` codes.

@@ -1,5 +1,6 @@
 com.documentplatform.crypto.CryptoError field static com.documentplatform.crypto.CryptoError CRYPTO_CIPHERTEXT_INVALID
 com.documentplatform.crypto.CryptoError field static com.documentplatform.crypto.CryptoError CRYPTO_ENTITY_KEYS_UNSUPPORTED
+com.documentplatform.crypto.CryptoError field static com.documentplatform.crypto.CryptoError CRYPTO_ENTITY_KEY_MISSING_AT_START
 com.documentplatform.crypto.CryptoError field static com.documentplatform.crypto.CryptoError CRYPTO_FORMAT_UNKNOWN
 com.documentplatform.crypto.CryptoError field static com.documentplatform.crypto.CryptoError CRYPTO_KEY_DISABLED
 com.documentplatform.crypto.CryptoError field static com.documentplatform.crypto.CryptoError CRYPTO_KEY_MISSING
@@ -294,12 +295,17 @@ com.documentplatform.crypto.spring.CryptoAutoConfiguration new []
 com.documentplatform.crypto.spring.CryptoAutoConfiguration type class extends java.lang.Object implements []
 com.documentplatform.crypto.spring.CryptoProperties field static java.lang.String PREFIX
 com.documentplatform.crypto.spring.CryptoProperties method boolean isEnabled[]
+com.documentplatform.crypto.spring.CryptoProperties method com.documentplatform.crypto.spring.CryptoProperties$EntityKeys getEntityKeys[]
 com.documentplatform.crypto.spring.CryptoProperties method com.documentplatform.crypto.spring.CryptoProperties$Vault getVault[]
 com.documentplatform.crypto.spring.CryptoProperties method java.lang.String getTenantId[]
 com.documentplatform.crypto.spring.CryptoProperties method void setEnabled[boolean]
 com.documentplatform.crypto.spring.CryptoProperties method void setTenantId[java.lang.String]
 com.documentplatform.crypto.spring.CryptoProperties new []
 com.documentplatform.crypto.spring.CryptoProperties type class extends java.lang.Object implements []
+com.documentplatform.crypto.spring.CryptoProperties$EntityKeys method boolean isEnabled[]
+com.documentplatform.crypto.spring.CryptoProperties$EntityKeys method void setEnabled[boolean]
+com.documentplatform.crypto.spring.CryptoProperties$EntityKeys new []
+com.documentplatform.crypto.spring.CryptoProperties$EntityKeys type class extends java.lang.Object implements []
 com.documentplatform.crypto.spring.CryptoProperties$Login field static com.documentplatform.crypto.spring.CryptoProperties$Login APPROLE
 com.documentplatform.crypto.spring.CryptoProperties$Login field static com.documentplatform.crypto.spring.CryptoProperties$Login TOKEN
 com.documentplatform.crypto.spring.CryptoProperties$Login field static com.documentplatform.crypto.spring.CryptoProperties$Login TOKEN_FILE
@@ -967,10 +973,13 @@ com.documentplatform.errors.ReferenceId method static java.lang.String next[]
 com.documentplatform.errors.ReferenceId method static void setCurrent[java.lang.String]
 com.documentplatform.errors.ReferenceId type class final extends java.lang.Object implements []
 com.documentplatform.errors.SafeText field static java.lang.String REMOVED
+com.documentplatform.errors.SafeText field static java.lang.String UNREADABLE_URL
 com.documentplatform.errors.SafeText method static boolean secretName[java.lang.String]
 com.documentplatform.errors.SafeText method static java.lang.String forName[java.lang.String, java.lang.String]
 com.documentplatform.errors.SafeText method static java.lang.String oneLine[java.lang.String]
 com.documentplatform.errors.SafeText method static java.lang.String scrub[java.lang.String]
+com.documentplatform.errors.SafeText method static java.lang.String url[java.lang.String]
+com.documentplatform.errors.SafeText method static java.lang.String url[java.net.URI]
 com.documentplatform.errors.SafeText type class final extends java.lang.Object implements []
 com.documentplatform.fields.FieldChange method boolean equals[java.lang.Object]
 com.documentplatform.fields.FieldChange method com.documentplatform.fields.FieldSpec next[]
@@ -2450,13 +2459,16 @@ com.documentplatform.identity.store.ActivationOutcome method com.documentplatfor
 com.documentplatform.identity.store.ActivationOutcome method com.documentplatform.identity.store.EntityRecord entity[]
 com.documentplatform.identity.store.ActivationOutcome method int hashCode[]
 com.documentplatform.identity.store.ActivationOutcome method java.lang.String message[]
+com.documentplatform.identity.store.ActivationOutcome method java.lang.String reason[]
 com.documentplatform.identity.store.ActivationOutcome method java.lang.String slotId[]
 com.documentplatform.identity.store.ActivationOutcome method java.lang.String toString[]
+com.documentplatform.identity.store.ActivationOutcome new [com.documentplatform.identity.store.ActivationOutcome$Result, java.lang.String, com.documentplatform.identity.store.EntityRecord, java.lang.String]
 com.documentplatform.identity.store.ActivationOutcome new [com.documentplatform.identity.store.ActivationOutcome$Result, java.lang.String, com.documentplatform.identity.store.EntityRecord]
 com.documentplatform.identity.store.ActivationOutcome type record extends java.lang.Record implements []
 com.documentplatform.identity.store.ActivationOutcome$Result field static com.documentplatform.identity.store.ActivationOutcome$Result ACTIVATED
 com.documentplatform.identity.store.ActivationOutcome$Result field static com.documentplatform.identity.store.ActivationOutcome$Result ALREADY_ACTIVATED
 com.documentplatform.identity.store.ActivationOutcome$Result field static com.documentplatform.identity.store.ActivationOutcome$Result ALREADY_SUSPENDED
+com.documentplatform.identity.store.ActivationOutcome$Result field static com.documentplatform.identity.store.ActivationOutcome$Result ENTITY_NOT_READY
 com.documentplatform.identity.store.ActivationOutcome$Result field static com.documentplatform.identity.store.ActivationOutcome$Result LICENCE_EXPIRED
 com.documentplatform.identity.store.ActivationOutcome$Result field static com.documentplatform.identity.store.ActivationOutcome$Result LICENCE_NOT_STARTED
 com.documentplatform.identity.store.ActivationOutcome$Result field static com.documentplatform.identity.store.ActivationOutcome$Result NAME_INVALID
@@ -2538,6 +2550,9 @@ com.documentplatform.identity.store.ConnectionValues method static boolean same[
 com.documentplatform.identity.store.ConnectionValues method static com.documentplatform.identity.store.ConnectionValues of[com.documentplatform.identity.store.LoginConnection]
 com.documentplatform.identity.store.ConnectionValues new [java.lang.String, com.documentplatform.identity.IdentityProviderType, java.net.URI, java.lang.String, java.lang.String, java.lang.String]
 com.documentplatform.identity.store.ConnectionValues type record extends java.lang.Record implements []
+com.documentplatform.identity.store.EntityReadiness field static com.documentplatform.identity.store.EntityReadiness ALWAYS
+com.documentplatform.identity.store.EntityReadiness method abstract java.util.Optional<java.lang.String> notReady[java.util.UUID]
+com.documentplatform.identity.store.EntityReadiness type interface extends - implements []
 com.documentplatform.identity.store.EntityRecord method boolean equals[java.lang.Object]
 com.documentplatform.identity.store.EntityRecord method com.documentplatform.identity.admission.EntityId entity[]
 com.documentplatform.identity.store.EntityRecord method com.documentplatform.identity.store.EntityStatus status[]
@@ -2797,6 +2812,7 @@ com.documentplatform.identity.store.SlotActivation method com.documentplatform.i
 com.documentplatform.identity.store.SlotActivation method com.documentplatform.identity.store.ActivationOutcome resume[java.lang.String, java.lang.String]
 com.documentplatform.identity.store.SlotActivation method com.documentplatform.identity.store.ActivationOutcome suspend[java.lang.String, java.lang.String]
 com.documentplatform.identity.store.SlotActivation method static java.util.Optional<java.lang.String> cleanName[java.lang.String]
+com.documentplatform.identity.store.SlotActivation new [com.documentplatform.identity.store.EntityStore, com.documentplatform.identity.store.LicensedSlots, java.time.Clock, com.documentplatform.identity.store.EntityReadiness]
 com.documentplatform.identity.store.SlotActivation new [com.documentplatform.identity.store.EntityStore, com.documentplatform.identity.store.LicensedSlots, java.time.Clock]
 com.documentplatform.identity.store.SlotActivation type class final extends java.lang.Object implements []
 com.documentplatform.identity.store.SlotSync method boolean changed[]

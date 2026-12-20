@@ -14,6 +14,9 @@ final class CryptoFailureAnalyzer implements FailureAnalyzer {
                         + "install config and start the app again. The app's Vault login needs the "
                         + "platform-crypto-app policy; the customer's keys are created by the setup command.", e);
             }
+            if (t instanceof EntityKeysStartupException e && e.platformCode() instanceof com.documentplatform.crypto.CryptoError code) {
+                return new FailureAnalysis(e.getMessage(), code.fix(), e);
+            }
         }
         return null;
     }
