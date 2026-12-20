@@ -270,6 +270,8 @@ The plan lists every item as `create`, `unchanged`, `update`, `conflict`, `remov
   create      config platform-tenant.properties (platform.licensing.tenant-id=TEN-…)
 Customer keys:
   create      customer keys TEN-… (<customer UUID>) in key service vault-transit
+Entity keys:
+  create      entity key ENT-… (<entity UUID>) in key service vault-transit
 ```
 
 **Customer keys.** `plan` only reads whether your customer's keys exist. `apply` creates the missing ones just before
@@ -277,6 +279,11 @@ the database part is written; keys that exist are never changed or replaced (a r
 product, shows `unchanged`). The key names are `customer-<32 hex>` and `customer-<32 hex>-fp`, where the hex is the
 customer UUID shown, derived from your tenant ID. A key service problem refuses the run before anything is written
 (`SETUP_KEY_SERVICE_FAILED`, with the `CRYPTO_…` code naming the cause).
+
+**Entity keys** (since 1.4.0). In the same way, `apply` creates one wrapping key per entity slot of the licence
+(`customer-<32 hex>-e-<32 hex entity UUID>`) and leaves existing ones alone. They are used only once the app switches
+entity keys on (`docs/design/entity-keys.md`). A licence that adds a slot needs `apply` again before that entity can
+store anything under its own key. A key service without keys per entity shows `skipped` and the run goes on.
 
 `apply` then writes, in one database transaction: the licence, your customer, your entities (an entity that a newer
 licence drops is kept as `NOT_IN_LICENCE`, never deleted), the login connection, the grants and the client
