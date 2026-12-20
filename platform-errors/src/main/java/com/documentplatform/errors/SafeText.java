@@ -123,6 +123,9 @@ public final class SafeText {
      * {@value #SECRET_SEGMENT}+ characters that mixes letters and digits (a webhook can carry its key in the path);
      * the rest is then {@link #scrub scrubbed}. A value that is not an absolute URL with a host is never echoed:
      * {@link #UNREADABLE_URL}.
+     *
+     * <p>A backstop: a shorter key, or one of letters only, stays in the path. A URL's own secret belongs in a secret
+     * reference, never in the URL that is configured or logged.
      */
     public static String url(String value) {
         if (value == null || value.isBlank()) return UNREADABLE_URL;
