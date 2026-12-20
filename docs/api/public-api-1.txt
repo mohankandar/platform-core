@@ -8053,6 +8053,8 @@ com.documentplatform.outbound.AddressGuard method com.documentplatform.outbound.
 com.documentplatform.outbound.AddressGuard method java.util.Optional<com.documentplatform.outbound.OutboundCode> check[java.lang.String, boolean]
 com.documentplatform.outbound.AddressGuard method static boolean alwaysBlocked[java.net.InetAddress]
 com.documentplatform.outbound.AddressGuard method static boolean internal[java.net.InetAddress]
+com.documentplatform.outbound.AddressGuard method static com.documentplatform.outbound.AddressGuard forInstallation[com.documentplatform.outbound.Installation, java.util.Collection<java.lang.String>, com.documentplatform.outbound.AddressGuard$Resolver]
+com.documentplatform.outbound.AddressGuard method static com.documentplatform.outbound.AddressGuard forInstallation[com.documentplatform.outbound.Installation, java.util.Collection<java.lang.String>]
 com.documentplatform.outbound.AddressGuard method static java.lang.String normalise[java.lang.String]
 com.documentplatform.outbound.AddressGuard new [boolean, com.documentplatform.outbound.AddressGuard$Resolver]
 com.documentplatform.outbound.AddressGuard new [boolean]
