@@ -58,6 +58,24 @@ class DatabaseTlsCheckTest {
     }
 
     @Test
+    void verifiedTlsCannotBeUndoneByAnotherWayToCheckTheServer() {
+        for (String parameter : new String[] {
+                "sslfactory=org.postgresql.ssl.NonValidatingFactory", "sslhostnameverifier=com.example.AnyName",
+                "SSLFACTORY=x"}) {
+            assertFalse(DatabaseTlsCheck.problem("jdbc:postgresql://dbhost/lexavault?sslmode=verify-full&" + parameter)
+                    .isEmpty(), parameter);
+            assertFalse(DatabaseTlsCheck.problem("jdbc:postgresql://localhost/lexavault?" + parameter).isEmpty(),
+                    parameter);
+        }
+        for (String property : new String[] {"sslfactory", "sslhostnameverifier"}) {
+            MockEnvironment environment = new MockEnvironment()
+                    .withProperty("spring.datasource.url", "jdbc:postgresql://dbhost/lexavault?sslmode=verify-full")
+                    .withProperty("spring.datasource.hikari.data-source-properties." + property, "x");
+            assertThrows(IllegalStateException.class, () -> DatabaseTlsCheck.check(environment), property);
+        }
+    }
+
+    @Test
     void anAddressThatCannotBeReadIsRefused() {
         assertFalse(DatabaseTlsCheck.problem("jdbc:postgresql://").isEmpty());
         assertFalse(DatabaseTlsCheck.problem("jdbc:p6spy:postgresql://dbhost/lexavault").isEmpty());
