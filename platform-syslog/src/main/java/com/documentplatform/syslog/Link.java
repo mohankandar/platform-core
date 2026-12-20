@@ -24,9 +24,11 @@ import java.net.SocketTimeoutException;
 import java.nio.charset.StandardCharsets;
 import java.security.GeneralSecurityException;
 import java.util.List;
+import java.util.Optional;
 import java.util.concurrent.ScheduledExecutorService;
 import java.util.concurrent.ScheduledFuture;
 import java.util.concurrent.TimeUnit;
+import java.util.regex.Pattern;
 
 /** One open connection to a collector: framed writes, closed on the first failure. */
 abstract sealed class Link implements AutoCloseable {
@@ -43,6 +45,7 @@ abstract sealed class Link implements AutoCloseable {
 
     /** How long a fresh TLS connection is read once: under TLS 1.3 a refused client certificate shows only then. */
     private static final int TLS_SETTLE_MILLIS = 300;
+    private static final Pattern IPV4 = Pattern.compile("[0-9]{1,3}(\\.[0-9]{1,3}){3}");
 
     abstract void write(String message) throws IOException;
 
@@ -96,9 +99,7 @@ abstract sealed class Link implements AutoCloseable {
             SSLParameters p = s.getSSLParameters();
             p.setProtocols(new String[]{"TLSv1.3", "TLSv1.2"});
             p.setEndpointIdentificationAlgorithm("HTTPS");
-            if (!name.contains(":") && !Character.isDigit(name.charAt(name.length() - 1))) {
-                p.setServerNames(List.of(new SNIHostName(name)));
-            }
+            sniName(name).ifPresent(n -> p.setServerNames(List.of(new SNIHostName(n))));
             s.setSSLParameters(p);
             s.setSoTimeout((int) d.connectTimeout().toMillis());
             s.startHandshake();
@@ -111,6 +112,12 @@ abstract sealed class Link implements AutoCloseable {
             closeQuietly(s != null ? s : plain);
             throw new Refused(SyslogCode.SYS_COLLECTOR_UNREACHABLE);
         }
+    }
+
+    /** The name to send as SNI: a host name, never an address literal (RFC 6066 §3). */
+    static Optional<String> sniName(String host) {
+        String h = AddressGuard.normalise(host);
+        return h.contains(":") || IPV4.matcher(h).matches() ? Optional.empty() : Optional.of(h);
     }
 
     /** A collector never sends data: a short read either times out (fine) or shows the server's refusal. */

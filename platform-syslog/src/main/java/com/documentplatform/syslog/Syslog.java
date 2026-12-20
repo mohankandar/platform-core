@@ -25,13 +25,17 @@ public final class Syslog implements AutoCloseable {
             Param.count("lastSequence"));
 
     private final Map<String, SyslogEventType> catalogue;
+    private final Rfc5424.Header header;
+    private final Clock clock;
     private final List<DestinationSender> senders;
     private final ScheduledExecutorService timer;
     private volatile boolean stopped;
 
-    private Syslog(Map<String, SyslogEventType> catalogue, List<DestinationSender> senders,
-                   ScheduledExecutorService timer) {
+    private Syslog(Map<String, SyslogEventType> catalogue, Rfc5424.Header header, Clock clock,
+                   List<DestinationSender> senders, ScheduledExecutorService timer) {
         this.catalogue = catalogue;
+        this.header = header;
+        this.clock = clock;
         this.senders = senders;
         this.timer = timer;
     }
@@ -48,9 +52,8 @@ public final class Syslog implements AutoCloseable {
 
     static Syslog start(SyslogSettings settings, Collection<SyslogEventType> catalogue, Clock clock) {
         Map<String, SyslogEventType> types = new HashMap<>();
-        types.put(DROPPED.name(), DROPPED);
         for (SyslogEventType t : catalogue) {
-            if (types.putIfAbsent(t.name(), t) != null) {
+            if (t.name().equals(DROPPED.name()) || types.putIfAbsent(t.name(), t) != null) {
                 throw new SyslogException(SyslogCode.SYS_CATALOGUE_INVALID, t.name());
             }
         }
@@ -70,7 +73,7 @@ public final class Syslog implements AutoCloseable {
         for (Destination d : settings.destinations()) {
             senders.add(new DestinationSender(d, settings.installation(), header, clock, timer));
         }
-        Syslog s = new Syslog(Map.copyOf(types), List.copyOf(senders), timer);
+        Syslog s = new Syslog(Map.copyOf(types), header, clock, List.copyOf(senders), timer);
         senders.forEach(DestinationSender::start);
         return s;
     }
@@ -79,7 +82,8 @@ public final class Syslog implements AutoCloseable {
      * Sends one event to every destination, with the request's reference when there is one.
      *
      * @return empty when the event was taken (sent, or dropped and counted when a buffer is full); else why it was
-     * refused: {@code SYS_EVENT_INVALID} (a type outside the catalogue, a wrong, undeclared or missing value),
+     * refused: {@code SYS_EVENT_INVALID} (a type outside the catalogue, a wrong, undeclared or missing value, or a
+     * drop notice, which only the sender writes),
      * {@code SYS_EVENT_TOO_LONG}, or {@code SYS_STOPPED}
      */
     public Optional<SyslogCode> send(SyslogEvent event) {
@@ -89,10 +93,12 @@ public final class Syslog implements AutoCloseable {
         }
         String reference = ReferenceId.current();
         try {
-            for (DestinationSender s : senders) s.offer(event, reference);
+            // once for every destination, with the longest sequence number any of them can write
+            Rfc5424.format(header, event, reference, Rfc5424.MAX_SEQUENCE, clock.instant());
         } catch (SyslogException e) {
             return refuse(SyslogCode.SYS_EVENT_TOO_LONG);
         }
+        for (DestinationSender s : senders) s.offer(event, reference);
         return Optional.empty();
     }
 

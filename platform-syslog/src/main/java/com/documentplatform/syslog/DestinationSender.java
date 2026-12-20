@@ -17,6 +17,8 @@ import java.util.concurrent.atomic.AtomicLong;
  */
 final class DestinationSender {
 
+    /** While idle the sender waits for an offer; it looks again after this long to notice a closed connection. */
+    private static final long IDLE_CHECK_MILLIS = 1000;
     private static final System.Logger LOG = System.getLogger(DestinationSender.class.getName());
 
     private final Destination d;
@@ -26,6 +28,7 @@ final class DestinationSender {
     private final ScheduledExecutorService timer;
     private final ArrayBlockingQueue<String> buffer;
     private final Thread thread;
+    private final Object waiting = new Object();
 
     private long sequence;
     private long dropFirst;
@@ -69,6 +72,9 @@ final class DestinationSender {
         String message = Rfc5424.format(header, e, reference, sequence + 1, clock.instant());
         sequence++;
         if (stopping || !buffer.offer(message)) drop(sequence);
+        else synchronized (waiting) {
+            waiting.notifyAll();
+        }
     }
 
     void refuse() {
@@ -155,10 +161,12 @@ final class DestinationSender {
     private String nextMessage() {
         String m = buffer.peek();
         if (m == null && !stopping) {
-            try {
-                Thread.sleep(20);
-            } catch (InterruptedException e) {
-                // stopping: the loop checks
+            synchronized (waiting) {
+                try {
+                    if (buffer.isEmpty() && !stopping) waiting.wait(IDLE_CHECK_MILLIS);
+                } catch (InterruptedException e) {
+                    // stopping: the loop checks
+                }
             }
         }
         return m;

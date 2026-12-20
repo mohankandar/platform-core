@@ -11,7 +11,7 @@ final class Rfc5424 {
     /** The largest message every collector must take (RFC 5425 §4.3.1); a longer one is refused, never cut. */
     static final int MAX_OCTETS = 2048;
     static final String REF = "ref";
-    private static final long MAX_SEQUENCE = 2147483647L;
+    static final long MAX_SEQUENCE = 2147483647L;
     private static final DateTimeFormatter TIME = DateTimeFormatter.ofPattern("uuuu-MM-dd'T'HH:mm:ss.SSS'Z'")
             .withZone(ZoneOffset.UTC);
 

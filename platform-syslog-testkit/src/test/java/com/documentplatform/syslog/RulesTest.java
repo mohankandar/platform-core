@@ -98,6 +98,44 @@ class RulesTest {
     }
 
     @Test
+    void an_app_cannot_send_a_drop_notice_of_its_own() {
+        try (Syslog s = Syslog.start(SendingTest.settings(SendingTest.ON_PREMISES,
+                Destination.tls("a", "localhost", 6514)), CATALOGUE)) {
+            SyslogEvent fake = Syslog.DROPPED.event().with("count", 1).with("firstSequence", 1)
+                    .with("lastSequence", 1);
+            assertEquals(Optional.of(SyslogCode.SYS_EVENT_INVALID), s.send(fake));
+            assertEquals(0, Await.status(s, "a").buffered());
+        }
+    }
+
+    @Test
+    void an_event_too_long_is_refused_for_every_destination_alike() {
+        Param[] many = new Param[30];
+        for (int i = 0; i < many.length; i++) many[i] = Param.id("p" + i);
+        SyslogEventType big = SyslogEventType.of("BIG", Severity.NOTICE, "t", many);
+        SyslogEvent e = big.event();
+        for (int i = 0; i < many.length; i++) e = e.with("p" + i, "x".repeat(60));
+        try (Syslog s = Syslog.start(SendingTest.settings(SendingTest.ON_PREMISES,
+                Destination.tls("a", "localhost", 6514), Destination.tls("b", "localhost", 6515)), List.of(big))) {
+            assertEquals(Optional.of(SyslogCode.SYS_EVENT_TOO_LONG), s.send(e));
+            for (String d : List.of("a", "b")) {
+                assertEquals(0, Await.status(s, d).buffered(), d);
+                assertEquals(1, Await.status(s, d).refused(), d);
+            }
+        }
+    }
+
+    @Test
+    void host_names_get_sni_and_address_literals_do_not() {
+        assertEquals(Optional.of("siem01"), Link.sniName("siem01"));
+        assertEquals(Optional.of("collector2.corp.example"), Link.sniName("collector2.corp.example"));
+        assertEquals(Optional.of("localhost"), Link.sniName("localhost"));
+        assertEquals(Optional.empty(), Link.sniName("10.0.0.5"));
+        assertEquals(Optional.empty(), Link.sniName("::1"));
+        assertEquals(Optional.empty(), Link.sniName("fd00:ec2::254"));
+    }
+
+    @Test
     void the_platform_dropped_notice_type_is_always_known() {
         assertTrue(Syslog.DROPPED.name().equals("SYS_EVENTS_DROPPED"));
         assertFalse(CATALOGUE.contains(Syslog.DROPPED));
