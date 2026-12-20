@@ -2,6 +2,7 @@ package com.documentplatform.crypto;
 
 import java.util.Arrays;
 import java.util.Objects;
+import java.util.UUID;
 
 /**
  * The plug-in point for the service that holds the customers' keys. Each customer has two keys of its own in it:
@@ -113,7 +114,8 @@ public interface KeyService {
     }
 
     /**
-     * Destroys the customer's wrapping key and fingerprint key, with every version: <b>irreversible</b>. Afterwards
+     * Destroys every key of the customer (its wrapping key, its fingerprint key and the wrapping key of each of its
+     * entities), with every version: <b>irreversible</b>. Afterwards
      * nothing of that customer opens any more, anywhere, backups of the app's database included, and no fingerprint can
      * be computed ({@link CryptoError#CRYPTO_KEY_MISSING}). This is the customer-exit step behind the offboarding
      * certificate; only the {@code crypto destroy-customer-keys} command calls it, with the set-up and offboard login
@@ -125,6 +127,238 @@ public interface KeyService {
     default KeyDestruction destroyCustomerKeys(CustomerId customer) {
         throw new CryptoException(CryptoError.CRYPTO_KEY_SERVICE_ERROR, "key service " + id()
                 + " cannot destroy keys");
+    }
+
+    // ---- a wrapping key per entity ----
+
+    /**
+     * The key service's keys per entity, or empty when it has none. A key service that has them overrides this; the
+     * calls below with a {@link KeyScope} use it for an entity's scope and, without it, refuse with
+     * {@link CryptoError#CRYPTO_ENTITY_KEYS_UNSUPPORTED}: they never fall back to the customer's key.
+     */
+    default java.util.Optional<EntityKeys> entityKeys() {
+        return java.util.Optional.empty();
+    }
+
+    /**
+     * Creates the scope's wrapping key if it does not exist yet (for the customer's scope: {@link #createKeys}). The
+     * set-up step's job.
+     */
+    default void createKeys(KeyScope scope) {
+        if (scope.isEntity()) {
+            requireEntityKeys(this).create(scope.customer(), scope.entity().orElseThrow());
+        } else {
+            createKeys(scope.customer());
+        }
+    }
+
+    /** The versions of the scope's wrapping key. */
+    default KeyVersions wrappingKey(KeyScope scope) {
+        return scope.isEntity() ? requireEntityKeys(this).versions(scope.customer(), scope.entity().orElseThrow())
+                : wrappingKey(scope.customer());
+    }
+
+    /**
+     * A new data key wrapped by the scope's key. For an entity, the wrapped text names the entity in front
+     * ({@link KeyScope}); store it as it is.
+     */
+    default DataKey newDataKey(KeyScope scope) {
+        if (!scope.isEntity()) {
+            return newDataKey(scope.customer());
+        }
+        DataKey dk = requireEntityKeys(this).newDataKey(scope.customer(), scope.entity().orElseThrow());
+        return new DataKey(dk.key(), scope.tag(dk.wrapped()), dk.version());
+    }
+
+    /**
+     * The data key inside {@code wrapped}, read for {@code scope}. Data of an entity opens only for that entity's
+     * scope; data under the customer's key (not moved yet) opens for the customer's scope and for every entity's
+     * scope of that customer. {@link CryptoError#CRYPTO_WRONG_ENTITY} before any call when it names another entity,
+     * or an entity while the customer's scope was asked for.
+     */
+    default byte[] unwrap(KeyScope scope, String wrapped) {
+        UUID entity = checkEntity(scope, wrapped);
+        if (entity != null) {
+            return requireEntityKeys(this).unwrap(scope.customer(), entity, KeyScope.untagged(wrapped));
+        }
+        if (scope.isEntity()) {
+            requireEntityKeys(this);
+        }
+        return unwrap(scope.customer(), wrapped);
+    }
+
+    /**
+     * {@link #unwrap(KeyScope, String)} for many items: one call per key among them (the scope's entity key and the
+     * customer's key: at most two). An item of another entity fails as that item
+     * ({@link CryptoError#CRYPTO_WRONG_ENTITY}); the rest is as {@link #unwrapAll(CustomerId, java.util.List)}.
+     */
+    default java.util.List<Unwrapped> unwrapAll(KeyScope scope, java.util.List<String> wrapped) {
+        Objects.requireNonNull(scope, "scope");
+        java.util.List<String> items = java.util.List.copyOf(wrapped);
+        if (items.size() > MAX_BATCH) {
+            throw new IllegalArgumentException("A batch has at most " + MAX_BATCH + " items");
+        }
+        EntityKeys entityKeys = scope.isEntity() ? requireEntityKeys(this) : null;
+        Unwrapped[] out = new Unwrapped[items.size()];
+        java.util.List<Integer> ownAt = new java.util.ArrayList<>();
+        java.util.List<String> own = new java.util.ArrayList<>();
+        java.util.List<Integer> customerAt = new java.util.ArrayList<>();
+        java.util.List<String> customer = new java.util.ArrayList<>();
+        for (int i = 0; i < out.length; i++) {
+            try {
+                if (checkEntity(scope, items.get(i)) != null) {
+                    ownAt.add(i);
+                    own.add(KeyScope.untagged(items.get(i)));
+                } else {
+                    customerAt.add(i);
+                    customer.add(items.get(i));
+                }
+            } catch (CryptoException e) {
+                out[i] = Unwrapped.failed(e);
+            }
+        }
+        boolean done = false;
+        try {
+            if (!own.isEmpty()) {
+                fill(out, ownAt, entityKeys.unwrapAll(scope.customer(), scope.entity().orElseThrow(), own), id());
+            }
+            if (!customer.isEmpty()) {
+                fill(out, customerAt, unwrapAll(scope.customer(), customer), id());
+            }
+            done = true;
+            return java.util.List.of(out);
+        } finally {
+            if (!done) {
+                for (Unwrapped u : out) {
+                    if (u != null) {
+                        u.close();
+                    }
+                }
+            }
+        }
+    }
+
+    /**
+     * {@code wrapped} under the latest version of the {@code target} scope's key. Under the same key it is rewrapped
+     * in the key service, without the data key leaving it. Under the customer's key with an entity as the target (the
+     * move to entity keys), the data key is opened with the customer's key and wrapped with the entity's, then wiped:
+     * the app sees it for that moment, as on every read. From an entity back to the customer, or to another entity:
+     * {@link CryptoError#CRYPTO_WRONG_ENTITY}, nothing called.
+     */
+    default String rewrap(KeyScope target, String wrapped) {
+        UUID entity = checkEntity(target, wrapped);
+        if (entity != null) {
+            return target.tag(requireEntityKeys(this).rewrap(target.customer(), entity, KeyScope.untagged(wrapped)));
+        }
+        if (!target.isEntity()) {
+            return rewrap(target.customer(), wrapped);
+        }
+        EntityKeys entityKeys = requireEntityKeys(this);
+        byte[] dataKey = unwrap(target.customer(), wrapped);
+        try {
+            return target.tag(entityKeys.wrap(target.customer(), target.entity().orElseThrow(), dataKey));
+        } finally {
+            Arrays.fill(dataKey, (byte) 0);
+        }
+    }
+
+    /** The key version {@code wrapped} was made with, of whichever key {@link KeyScope#of} names. Calls nothing. */
+    default int keyVersion(String wrapped) {
+        return KeyScope.entityOf(wrapped) != null
+                ? requireEntityKeys(this).versionOf(KeyScope.untagged(wrapped)) : versionOf(wrapped);
+    }
+
+    /** Adds a version to the scope's wrapping key. The set-up step's job. */
+    default int rotate(KeyScope scope) {
+        return scope.isEntity() ? requireEntityKeys(this).rotate(scope.customer(), scope.entity().orElseThrow())
+                : rotate(scope.customer());
+    }
+
+    /**
+     * The entity named in front of {@code wrapped} when it is the scope's own; null for data under the customer's key.
+     * {@link CryptoError#CRYPTO_WRONG_ENTITY} for another entity, or any entity under the customer's scope.
+     */
+    private static UUID checkEntity(KeyScope scope, String wrapped) {
+        Objects.requireNonNull(scope, "scope");
+        UUID entity = KeyScope.entityOf(wrapped);
+        if (entity == null) {
+            return null;
+        }
+        if (scope.entity().filter(entity::equals).isEmpty()) {
+            throw new CryptoException(CryptoError.CRYPTO_WRONG_ENTITY, "the data belongs to entity " + entity + ", "
+                    + scope.entity().map(e -> "not to entity " + e).orElse("and the customer's own key was asked for"));
+        }
+        return entity;
+    }
+
+    private static EntityKeys requireEntityKeys(KeyService keys) {
+        return keys.entityKeys().orElseThrow(() -> new CryptoException(CryptoError.CRYPTO_ENTITY_KEYS_UNSUPPORTED,
+                "key service " + keys.id() + " has no keys per entity"));
+    }
+
+    private static void fill(Unwrapped[] out, java.util.List<Integer> at, java.util.List<Unwrapped> got, String id) {
+        if (got.size() != at.size()) {
+            Unwrapped.closeAll(got);
+            throw new CryptoException(CryptoError.CRYPTO_KEY_SERVICE_ERROR, "key service " + id
+                    + " did not give one result per item");
+        }
+        for (int n = 0; n < got.size(); n++) {
+            out[at.get(n)] = got.get(n);
+        }
+    }
+
+    /**
+     * The wrapping keys per entity of a key service: one per entity of a customer, beside the customer's own key. The
+     * texts these calls take and give are the key service's own, without the entity in front: apps use the
+     * {@link KeyScope} calls of {@link KeyService}, which add and check it.
+     */
+    interface EntityKeys {
+
+        /** Creates the entity's wrapping key if it does not exist; does nothing if it does. */
+        void create(CustomerId customer, UUID entity);
+
+        /** {@link CryptoError#CRYPTO_KEY_MISSING} if the entity has no key. */
+        KeyVersions versions(CustomerId customer, UUID entity);
+
+        DataKey newDataKey(CustomerId customer, UUID entity);
+
+        byte[] unwrap(CustomerId customer, UUID entity, String wrapped);
+
+        /** As {@link KeyService#unwrapAll(CustomerId, java.util.List)}; the default makes one call per item. */
+        default java.util.List<Unwrapped> unwrapAll(CustomerId customer, UUID entity, java.util.List<String> wrapped) {
+            java.util.List<Unwrapped> out = new java.util.ArrayList<>(wrapped.size());
+            boolean done = false;
+            try {
+                for (String item : wrapped) {
+                    try {
+                        out.add(Unwrapped.opened(unwrap(customer, entity, item)));
+                    } catch (CryptoException e) {
+                        if (!Unwrapped.isItemError(e.code())) {
+                            throw e;
+                        }
+                        out.add(Unwrapped.failed(e));
+                    }
+                }
+                done = true;
+                return java.util.List.copyOf(out);
+            } finally {
+                if (!done) {
+                    Unwrapped.closeAll(out);
+                }
+            }
+        }
+
+        String rewrap(CustomerId customer, UUID entity, String wrapped);
+
+        /**
+         * {@code dataKey} wrapped by the latest version of the entity's key: the move of data from the customer's key.
+         * Never creates the key ({@link CryptoError#CRYPTO_KEY_MISSING}).
+         */
+        String wrap(CustomerId customer, UUID entity, byte[] dataKey);
+
+        int rotate(CustomerId customer, UUID entity);
+
+        int versionOf(String wrapped);
     }
 
     /** Whether the key service answers and can serve calls. Never throws. */

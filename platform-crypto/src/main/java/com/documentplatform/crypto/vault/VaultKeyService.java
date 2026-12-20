@@ -4,6 +4,7 @@ import com.documentplatform.crypto.CryptoError;
 import com.documentplatform.crypto.CryptoException;
 import com.documentplatform.crypto.CustomerId;
 import com.documentplatform.crypto.KeyDestruction;
+import com.documentplatform.crypto.KeyScope;
 import com.documentplatform.crypto.KeyService;
 import com.documentplatform.crypto.Unwrapped;
 
@@ -15,6 +16,8 @@ import java.util.LinkedHashMap;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Optional;
+import java.util.UUID;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
@@ -24,7 +27,9 @@ import java.util.regex.Pattern;
  * <ul>
  *   <li>{@code <prefix><customer hex>}: the wrapping key ({@code datakey/plaintext}, {@code decrypt},
  *       {@code rewrap}, {@code keys/.../rotate});</li>
- *   <li>{@code <prefix><customer hex>-fp}: the fingerprint key ({@code hmac}, SHA-256, with an explicit version).</li>
+ *   <li>{@code <prefix><customer hex>-fp}: the fingerprint key ({@code hmac}, SHA-256, with an explicit version);</li>
+ *   <li>{@code <prefix><customer hex>-e-<entity hex>}: one wrapping key per entity, when entity keys are used
+ *       (as the customer's wrapping key, and {@code encrypt} to move data from the customer's key).</li>
  * </ul>
  * The default prefix is {@value #DEFAULT_PREFIX}, so a policy can name the customers' keys as
  * {@code transit/.../customer-*}. Key creation and rotation are for the set-up step's credentials; the app's runtime
@@ -40,6 +45,8 @@ public final class VaultKeyService implements KeyService {
     public static final String DEFAULT_MOUNT = "transit";
     public static final String DEFAULT_PREFIX = "customer-";
     public static final String FINGERPRINT_SUFFIX = "-fp";
+    /** Between the customer and the entity in the name of an entity's wrapping key. */
+    public static final String ENTITY_INFIX = "-e-";
 
     private static final Pattern PREFIX = Pattern.compile("[a-z0-9][a-z0-9_-]{0,47}");
     private static final Pattern WRAPPED = Pattern.compile("vault:v([1-9][0-9]{0,8}):[A-Za-z0-9+/=]{1,4096}");
@@ -78,6 +85,13 @@ public final class VaultKeyService implements KeyService {
         return prefix + Objects.requireNonNull(customer, "customer").hex();
     }
 
+    /** The name of the scope's wrapping key in Transit: the customer's, or one entity's. */
+    public String wrappingKeyName(KeyScope scope) {
+        Objects.requireNonNull(scope, "scope");
+        return scope.isEntity() ? wrappingKeyName(scope.customer()) + ENTITY_INFIX + scope.entityHex()
+                : wrappingKeyName(scope.customer());
+    }
+
     /** The name of the customer's fingerprint key in Transit. */
     public String fingerprintKeyName(CustomerId customer) {
         return wrappingKeyName(customer) + FINGERPRINT_SUFFIX;
@@ -86,13 +100,17 @@ public final class VaultKeyService implements KeyService {
     @Override
     public void createKeys(CustomerId customer) {
         for (String name : new String[]{wrappingKeyName(customer), fingerprintKeyName(customer)}) {
-            Map<String, Object> body = new LinkedHashMap<>();
-            body.put("type", "aes256-gcm96");
-            body.put("exportable", false);
-            body.put("allow_plaintext_backup", false);
-            VaultClient.Reply r = vault.call("POST", "/v1/" + mount + "/keys/" + name, VaultJson.write(body));
-            vault.expectOk(r, "creating key " + name);
+            createKey(name);
         }
+    }
+
+    private void createKey(String name) {
+        Map<String, Object> body = new LinkedHashMap<>();
+        body.put("type", "aes256-gcm96");
+        body.put("exportable", false);
+        body.put("allow_plaintext_backup", false);
+        VaultClient.Reply r = vault.call("POST", "/v1/" + mount + "/keys/" + name, VaultJson.write(body));
+        vault.expectOk(r, "creating key " + name);
     }
 
     @Override
@@ -107,7 +125,10 @@ public final class VaultKeyService implements KeyService {
 
     @Override
     public DataKey newDataKey(CustomerId customer) {
-        String name = wrappingKeyName(customer);
+        return newDataKey(wrappingKeyName(customer));
+    }
+
+    private DataKey newDataKey(String name) {
         VaultClient.Reply r = vault.call("POST", "/v1/" + mount + "/datakey/plaintext/" + name,
                 VaultJson.write(Map.of("bits", 256)));
         check(r, name, "making a data key with key " + name);
@@ -124,7 +145,10 @@ public final class VaultKeyService implements KeyService {
 
     @Override
     public byte[] unwrap(CustomerId customer, String wrapped) {
-        String name = wrappingKeyName(customer);
+        return unwrap(wrappingKeyName(customer), wrapped);
+    }
+
+    private byte[] unwrap(String name, String wrapped) {
         int version = versionOf(wrapped);
         VaultClient.Reply r = vault.call("POST", "/v1/" + mount + "/decrypt/" + name,
                 VaultJson.write(Map.of("ciphertext", wrapped)));
@@ -139,7 +163,10 @@ public final class VaultKeyService implements KeyService {
      */
     @Override
     public List<Unwrapped> unwrapAll(CustomerId customer, List<String> wrapped) {
-        String name = wrappingKeyName(customer);
+        return unwrapAll(wrappingKeyName(customer), wrapped);
+    }
+
+    private List<Unwrapped> unwrapAll(String name, List<String> wrapped) {
         List<String> items = List.copyOf(wrapped);
         if (items.size() > MAX_BATCH) {
             throw new IllegalArgumentException("A batch has at most " + MAX_BATCH + " items");
@@ -236,7 +263,10 @@ public final class VaultKeyService implements KeyService {
 
     @Override
     public String rewrap(CustomerId customer, String wrapped) {
-        String name = wrappingKeyName(customer);
+        return rewrap(wrappingKeyName(customer), wrapped);
+    }
+
+    private String rewrap(String name, String wrapped) {
         int version = versionOf(wrapped);
         VaultClient.Reply r = vault.call("POST", "/v1/" + mount + "/rewrap/" + name,
                 VaultJson.write(Map.of("ciphertext", wrapped)));
@@ -261,11 +291,88 @@ public final class VaultKeyService implements KeyService {
 
     @Override
     public int rotate(CustomerId customer) {
-        String name = wrappingKeyName(customer);
+        return rotate(wrappingKeyName(customer));
+    }
+
+    private int rotate(String name) {
         VaultClient.Reply r = vault.call("POST", "/v1/" + mount + "/keys/" + name + "/rotate", null);
         check(r, name, "rotating key " + name);
         return versions(name).latest();
     }
+
+    @Override
+    public Optional<EntityKeys> entityKeys() {
+        return Optional.of(entities);
+    }
+
+    private final EntityKeys entities = new EntityKeys() {
+        private String name(CustomerId customer, UUID entity) {
+            return wrappingKeyName(KeyScope.entity(customer, entity));
+        }
+
+        @Override
+        public void create(CustomerId customer, UUID entity) {
+            createKey(name(customer, entity));
+        }
+
+        @Override
+        public KeyVersions versions(CustomerId customer, UUID entity) {
+            return VaultKeyService.this.versions(name(customer, entity));
+        }
+
+        @Override
+        public DataKey newDataKey(CustomerId customer, UUID entity) {
+            return VaultKeyService.this.newDataKey(name(customer, entity));
+        }
+
+        @Override
+        public byte[] unwrap(CustomerId customer, UUID entity, String wrapped) {
+            return VaultKeyService.this.unwrap(name(customer, entity), wrapped);
+        }
+
+        @Override
+        public List<Unwrapped> unwrapAll(CustomerId customer, UUID entity, List<String> wrapped) {
+            return VaultKeyService.this.unwrapAll(name(customer, entity), wrapped);
+        }
+
+        @Override
+        public String rewrap(CustomerId customer, UUID entity, String wrapped) {
+            return VaultKeyService.this.rewrap(name(customer, entity), wrapped);
+        }
+
+        /**
+         * Transit {@code encrypt} of the data key. The app's policy has {@code update} on {@code encrypt}, not
+         * {@code create}, so Vault never creates a missing key here. Vault refuses that as a create the login may not
+         * do (HTTP 403), so after a 403 the key is read: when it is not there the answer is {@code CRYPTO_KEY_MISSING},
+         * which tells IT to run the set-up step, not to change the policy.
+         */
+        @Override
+        public String wrap(CustomerId customer, UUID entity, byte[] dataKey) {
+            String name = name(customer, entity);
+            VaultClient.Reply r = vault.call("POST", "/v1/" + mount + "/encrypt/" + name,
+                    VaultJson.write(Map.of("plaintext", Base64.getEncoder().encodeToString(dataKey))));
+            if (r.status() == 403) {
+                VaultKeyService.this.versions(name);
+            }
+            check(r, name, "wrapping a data key with key " + name);
+            String wrapped = VaultJson.string(data(r, name), "ciphertext").orElse("");
+            if (!WRAPPED.matcher(wrapped).matches()) {
+                throw new CryptoException(CryptoError.CRYPTO_KEY_SERVICE_ERROR, "the encrypt reply for key " + name
+                        + " has no wrapped key");
+            }
+            return wrapped;
+        }
+
+        @Override
+        public int rotate(CustomerId customer, UUID entity) {
+            return VaultKeyService.this.rotate(name(customer, entity));
+        }
+
+        @Override
+        public int versionOf(String wrapped) {
+            return VaultKeyService.this.versionOf(wrapped);
+        }
+    };
 
     @Override
     public byte[] fingerprint(CustomerId customer, int version, byte[] input) {
@@ -331,10 +438,13 @@ public final class VaultKeyService implements KeyService {
     }
 
     /**
-     * For each of the customer's two keys: reads its versions, allows its deletion
+     * Lists the Transit keys ({@code LIST keys}) to find the customer's entity keys, before anything changes: a login
+     * that may not list them is refused with {@code CRYPTO_PERMISSION_DENIED} and nothing is destroyed, so no entity's
+     * key can be left behind by a certificate that says all keys are gone. Then for each of the customer's keys (its
+     * wrapping key, its fingerprint key, each entity's wrapping key): reads its versions, allows its deletion
      * ({@code keys/<name>/config deletion_allowed=true}), deletes it ({@code DELETE keys/<name>}), then checks it is
      * gone. Needs {@code read} and {@code delete} on {@code transit/keys/customer-*} and {@code update} on
-     * {@code transit/keys/customer-*}{@code /config}: the offboard policy, given alone to the offboarding run. Before
+     * {@code transit/keys/customer-*}{@code /config}, and {@code list} on {@code transit/keys}: the offboard policy, given alone to the offboarding run. Before
      * changing a key, the login's own rights on it are asked ({@code sys/capabilities-self}, allowed by Vault's default
      * policy): a login without {@code delete} (the set-up policy, the runtime policy), and a login whose rights Vault
      * cannot report, are refused with {@code CRYPTO_PERMISSION_DENIED} and nothing is changed (P044, SEC-48: the key is
@@ -342,10 +452,39 @@ public final class VaultKeyService implements KeyService {
      */
     @Override
     public KeyDestruction destroyCustomerKeys(CustomerId customer) {
+        List<String> entityKeys = entityKeyNames(customer);
         List<KeyDestruction.Key> keys = new ArrayList<>();
         keys.add(destroy(KeyDestruction.Role.WRAPPING, wrappingKeyName(customer)));
         keys.add(destroy(KeyDestruction.Role.FINGERPRINT, fingerprintKeyName(customer)));
+        for (String name : entityKeys) {
+            keys.add(destroy(KeyDestruction.Role.ENTITY_WRAPPING, name));
+        }
         return new KeyDestruction(customer, ID, keys, Instant.now());
+    }
+
+    /** The names of the customer's entity keys in Transit, sorted. Throws if Vault does not list them. */
+    private List<String> entityKeyNames(CustomerId customer) {
+        VaultClient.Reply r = vault.call("GET", "/v1/" + mount + "/keys?list=true", null);
+        if (r.status() == 404) {
+            return List.of();
+        }
+        if (!r.ok()) {
+            CryptoException e = vault.failure(r, "listing the Transit keys to find the customer's entity keys");
+            if (e.code() == CryptoError.CRYPTO_PERMISSION_DENIED) {
+                throw new CryptoException(CryptoError.CRYPTO_PERMISSION_DENIED, vault.where() + ": this login may not "
+                        + "list the Transit keys, so the customer's entity keys cannot be found; give the offboarding "
+                        + "login the current platform-crypto-offboard policy (list on transit/keys). Nothing was "
+                        + "changed.");
+            }
+            throw e;
+        }
+        Object names = data(r, "list").get("keys");
+        if (!(names instanceof List<?> list)) {
+            throw new CryptoException(CryptoError.CRYPTO_KEY_SERVICE_ERROR, "the list of Transit keys has no names");
+        }
+        Pattern ofCustomer = Pattern.compile(Pattern.quote(wrappingKeyName(customer) + ENTITY_INFIX) + "[0-9a-f]{32}");
+        return list.stream().filter(String.class::isInstance).map(String.class::cast)
+                .filter(n -> ofCustomer.matcher(n).matches()).sorted().toList();
     }
 
     private KeyDestruction.Key destroy(KeyDestruction.Role role, String name) {

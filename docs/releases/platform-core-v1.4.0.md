@@ -18,7 +18,28 @@ Two security fixes change what an app does after the upgrade, as exceptions to "
 An app whose settings file sits in an extra location (`spring.config.additional-location`, `spring.config.location`) must name that
 file in `include-imports`, or support no longer sees its settings.
 
+## New: a wrapping key per entity (`platform-crypto`, `-testkit`)
+
+Off unless the app uses it. A `KeyScope` names a customer's own key or one entity's key; `ValueCipher`, `RecordCipher`,
+`StreamCipher` and `KeyService` take it beside every 1.x call, which keeps using the customer's key. Data under an
+entity's key names the entity in front of its wrapped key (`en1.<entity>.`), so another entity's data is refused before
+any key is used (`CRYPTO_WRONG_ENTITY`). `rewrap` with an entity as the target moves data from the customer's key. Design:
+`docs/design/entity-keys.md`.
+
+**No return to 1.3.0 after switching on:** 1.3.0 cannot read data under an entity's key.
+
+**Vault policies, before upgrading:**
+
+- `platform-crypto-offboard` gets `list` on `transit/keys`. Without it, customer exit (`crypto destroy-customer-keys`)
+  refuses with `CRYPTO_PERMISSION_DENIED` and destroys nothing, because it can no longer prove that no entity key is left.
+- `platform-crypto-app` gets `update` on `transit/encrypt/customer-*`, for the move. It never creates a key.
+
+Known limit: uploaded client certificates stay under the customer's key in 1.4.0.
+
 ## Also changed
+
+- `platform-crypto`: `Unwrapped.isItemError` is also true for `CRYPTO_WRONG_ENTITY`. A call that passes a bare `null` as
+  the customer to a method that now also takes a `KeyScope` no longer compiles (two overloads); cast it to `CustomerId`.
 
 - `platform-errors`: `SafeText` removes the role ID and secret ID of a Vault login, by name and, under a Vault name, by their
   UUID form.
