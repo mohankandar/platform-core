@@ -20,8 +20,11 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
 import java.io.IOException;
+import java.io.OutputStream;
 import java.net.InetAddress;
+import java.net.ServerSocket;
 import java.net.Socket;
+import java.net.SocketTimeoutException;
 import java.net.URI;
 import java.time.Duration;
 import java.util.List;
@@ -185,6 +188,42 @@ class EmailViaTransportTest {
             assertEquals(587, named.getPort());
             assertTrue(named.isConnected());
             assertThrows(IOException.class, () -> named.connect(null));
+        }
+    }
+
+    @Test
+    void aWriteTheServerNeverTakesTimesOutAndClosesTheSocket() throws Exception {
+        try (ServerSocket listening = new ServerSocket(0, 1, InetAddress.getLoopbackAddress());
+             Socket plain = new Socket(InetAddress.getLoopbackAddress(), listening.getLocalPort());
+             Socket peer = listening.accept();
+             NamedSocket named = new NamedSocket(plain, NAME, 587, Duration.ofMillis(300))) {
+            OutputStream o = named.getOutputStream();
+            byte[] chunk = new byte[64 * 1024];
+            long start = System.nanoTime();
+            assertThrows(SocketTimeoutException.class, () -> {
+                for (int k = 0; k < 100_000; k++) o.write(chunk); // the peer never reads: the buffers fill up
+            });
+            assertTrue(Duration.ofNanos(System.nanoTime() - start).compareTo(Duration.ofSeconds(10)) < 0);
+            assertTrue(named.isClosed());
+        }
+    }
+
+    @Test
+    void finishedWritesNeverHaveTheirSocketClosedLater() throws Exception {
+        try (ServerSocket listening = new ServerSocket(0, 1, InetAddress.getLoopbackAddress());
+             Socket plain = new Socket(InetAddress.getLoopbackAddress(), listening.getLocalPort());
+             Socket peer = listening.accept();
+             NamedSocket named = new NamedSocket(plain, NAME, 587, Duration.ofMillis(200))) {
+            OutputStream o = named.getOutputStream();
+            for (int k = 0; k < 200; k++) {
+                o.write(k);
+                o.flush();
+            }
+            Thread.sleep(500); // past every write's deadline
+            assertFalse(named.isClosed());
+            o.write(1);
+            o.flush();
+            assertEquals(201, peer.getInputStream().readNBytes(201).length);
         }
     }
 

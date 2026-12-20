@@ -18,6 +18,7 @@ import java.util.concurrent.Executors;
 import java.util.concurrent.ScheduledExecutorService;
 import java.util.concurrent.ScheduledFuture;
 import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicInteger;
 
 /**
  * A connected socket that says it is connected to the mail server, by its configured name and port, whatever it is
@@ -42,7 +43,9 @@ final class NamedSocket extends Socket {
     private final int port;
     private final long writeTimeoutMillis;
     private final InetAddress named;
-    private volatile boolean writeTimedOut;
+    private static final int RUNNING = 0;
+    private static final int DONE = 1;
+    private static final int TIMED_OUT = 2;
     private OutputStream guardedOut;
 
     NamedSocket(Socket inner, String name, int port, Duration writeTimeout) throws IOException {
@@ -107,15 +110,25 @@ final class NamedSocket extends Socket {
             NamedSocket.this.close();
         }
 
+        /**
+         * Runs one write with its deadline. The call and its guard race for one state: the guard closes the socket
+         * only when the call is still running at the deadline, so a write that finished is never counted as timed out
+         * and never has its socket closed after it.
+         */
         private void guarded(IoAction action) throws IOException {
-            ScheduledFuture<?> guard = WRITE_GUARD.schedule(NamedSocket.this::timedOut, writeTimeoutMillis,
-                    TimeUnit.MILLISECONDS);
+            AtomicInteger state = new AtomicInteger(RUNNING);
+            ScheduledFuture<?> guard = WRITE_GUARD.schedule(() -> {
+                if (state.compareAndSet(RUNNING, TIMED_OUT)) timedOut();
+            }, writeTimeoutMillis, TimeUnit.MILLISECONDS);
             try {
                 action.run();
             } catch (IOException e) {
-                if (writeTimedOut) throw new SocketTimeoutException("the mail server took too long to take the data");
+                if (!state.compareAndSet(RUNNING, DONE)) {
+                    throw new SocketTimeoutException("the mail server took too long to take the data");
+                }
                 throw e;
             } finally {
+                state.compareAndSet(RUNNING, DONE);
                 guard.cancel(false);
             }
         }
@@ -127,7 +140,6 @@ final class NamedSocket extends Socket {
     }
 
     private void timedOut() {
-        writeTimedOut = true;
         try {
             inner.close();
         } catch (IOException ignored) {
