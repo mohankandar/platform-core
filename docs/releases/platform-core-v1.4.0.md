@@ -55,5 +55,9 @@ Known limit: uploaded client certificates stay under the customer's key in 1.4.0
   UUID form.
 - `platform-monitoring`: `DiagnosticBundle.Inputs` has a last component `leftOutSources`; its 5-argument constructor stays. (An app that
   deconstructs `Inputs` with a record pattern adds one component.)
+- `platform-errors`: `HasPlatformCode.codeOf(Throwable)`, the first code in a failure's cause chain (never its message; at
+  most 16 levels; a chain that loops ends).
+- `platform-outbound`: `RetryAfter.waitFor(header, now, longest)`, the wait to keep, capped; empty for none, zero or a
+  past date. `parse` is unchanged.
 - SMTP through `platform.outbound.*` moved to 1.5.0.
 - Build only: GreenMail 2.1.17, maven-surefire-plugin 3.7.0.
