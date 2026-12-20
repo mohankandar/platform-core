@@ -135,7 +135,7 @@ class RequestBodyLimitFilterTest {
         }
     }
 
-    /** A's look on #121: the caller chooses the content type, so a file type is limited too, announced or not. */
+    /** The caller chooses the content type, so a file type is limited too, announced or not. */
     @Test
     void aBodyCalledAFileIsNeverUnlimited() throws Exception {
         RequestBodyLimitFilter filter = new RequestBodyLimitFilter(10, 1000, DEFAULT_TYPES, null);

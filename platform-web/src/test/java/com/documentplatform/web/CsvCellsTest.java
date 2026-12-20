@@ -14,7 +14,7 @@ class CsvCellsTest {
         }
     }
 
-    /** Design chat 16:37 (c): some spreadsheets drop a leading tab or carriage return and read what follows. */
+    /** Some spreadsheets drop a leading tab or carriage return and read what follows. */
     @Test
     void aLeadingTabOrCarriageReturnIsCaughtToo() {
         for (String formula : new String[]{"\t=1+1", "\r=1+1", "\tplain", "\rplain", "  \t=1+1"}) {
