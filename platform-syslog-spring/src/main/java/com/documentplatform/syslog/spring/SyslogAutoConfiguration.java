@@ -43,7 +43,8 @@ public class SyslogAutoConfiguration {
         catalogues.orderedStream().forEach(c -> types.addAll(c.types()));
         try {
             Syslog s = Syslog.start(settings, types);
-            LOG.log(System.Logger.Level.INFO, "Syslog out: {0}", settings.destinations());
+            LOG.log(System.Logger.Level.INFO, "Syslog out: {0}", settings.destinations().stream()
+                    .map(d -> d.name() + " (" + d.transport() + ")").toList());
             return s;
         } catch (SyslogException e) {
             throw new SyslogConfigException(List.of(e.platformCode().code() + " (" + e.what() + ")"));
