@@ -1,54 +1,88 @@
-package com.securedoc.platform.api.config;
+package com.documentplatform.database;
 
-import org.springframework.context.ApplicationContextInitializer;
-import org.springframework.context.ConfigurableApplicationContext;
-import org.springframework.core.env.Environment;
+import java.time.Duration;
+import java.util.Locale;
+import java.util.Map;
+import java.util.Set;
 
 /**
- * Every database connection carries time limits (set on the driver in {@code application.yml}): a statement that runs
- * too long, a transaction left open and idle, and a connection that gets no answer. Without them one slow query or one
- * stuck thread holds a pool connection for ever, and a few of those starve the workers and the screens. A cut
- * statement fails its transaction, which takes the normal retry or failure path.
+ * The time limits every database connection carries: a statement that runs too long, a transaction left open and idle,
+ * and a connection that gets no answer. Without them one slow query or one stuck thread holds a pool connection for
+ * ever, and a few of those starve the workers and the screens. A cut statement fails its transaction, which takes the
+ * app's normal retry or failure path. A longer limit for one known long statement is set inside its own transaction
+ * with {@code SET LOCAL statement_timeout}, by name, never for the whole pool.
  *
- * <p>The start stops here, before any bean is made, when a limit is missing or not a whole number of seconds above 0
- * (no limit is not a choice), or when the connection would give up before the server: the server must cut first, so
- * the log says which statement and why. The database address may not carry {@code options} or {@code socketTimeout}:
- * the driver lets the address win over these limits.
+ * <p>Each limit is whole seconds above 0 and at most the platform's ({@link #PLATFORM}, also the default): an app may
+ * cut sooner, never later, and no limit is not a choice. The connection waits longer than the statement limit, so the
+ * database cuts first and its log says which statement and why.
+ *
+ * @param statement         longest a statement may run ({@code statement_timeout})
+ * @param idleInTransaction longest a transaction may sit open and idle ({@code idle_in_transaction_session_timeout})
+ * @param socket            longest the connection waits for an answer (the driver's {@code socketTimeout})
  */
-public final class DatabaseTimeLimitsCheck implements ApplicationContextInitializer<ConfigurableApplicationContext> {
-    public static final String STATEMENT = "securedoc.database.statement-timeout-seconds";
-    public static final String IDLE_IN_TRANSACTION = "securedoc.database.idle-in-transaction-timeout-seconds";
-    public static final String SOCKET = "securedoc.database.socket-timeout-seconds";
+public record DatabaseTimeLimits(Duration statement, Duration idleInTransaction, Duration socket) {
 
-    @Override
-    public void initialize(ConfigurableApplicationContext context) {
-        check(context.getEnvironment());
+    /** The driver properties that carry the limits; an address or a pool setting that sets them is refused. */
+    public static final Set<String> DRIVER_PROPERTIES = Set.of("options", "socketTimeout");
+
+    private static final Duration MAX_STATEMENT = Duration.ofSeconds(120);
+    private static final Duration MAX_IDLE_IN_TRANSACTION = Duration.ofSeconds(600);
+    private static final Duration MAX_SOCKET = Duration.ofSeconds(150);
+
+    /** The platform's limits: the defaults, and the longest an app may set. */
+    public static final DatabaseTimeLimits PLATFORM =
+            new DatabaseTimeLimits(MAX_STATEMENT, MAX_IDLE_IN_TRANSACTION, MAX_SOCKET);
+
+    /** @throws DatabaseRefusedException when a limit is missing, not whole seconds above 0, too long or out of order */
+    public DatabaseTimeLimits {
+        seconds("statement-timeout", statement, MAX_STATEMENT);
+        seconds("idle-in-transaction-timeout", idleInTransaction, MAX_IDLE_IN_TRANSACTION);
+        seconds("socket-timeout", socket, MAX_SOCKET);
+        if (socket.compareTo(statement) <= 0) {
+            throw new DatabaseRefusedException(DatabaseCode.DATABASE_TIME_LIMITS_OUT_OF_ORDER, Map.of());
+        }
     }
 
-    static void check(Environment environment) {
-        long statement = seconds(environment, STATEMENT);
-        seconds(environment, IDLE_IN_TRANSACTION);
-        long socket = seconds(environment, SOCKET);
-        String url = environment.getProperty("spring.datasource.url", "");
-        int query = url.indexOf('?');
-        for (String pair : query < 0 ? new String[0] : url.substring(query + 1).split("&")) {
+    /** The driver properties that set these limits on every connection. */
+    public Map<String, String> driverProperties() {
+        return Map.of("options", "-c statement_timeout=" + statement.toSeconds() + "s"
+                        + " -c idle_in_transaction_session_timeout=" + idleInTransaction.toSeconds() + "s",
+                "socketTimeout", Long.toString(socket.toSeconds()));
+    }
+
+    /**
+     * Refuses an address that sets the limits' driver properties itself: the driver lets the address win over the
+     * properties given beside it.
+     *
+     * @throws DatabaseRefusedException naming the parameter
+     */
+    public static void checkAddress(String url) {
+        String value = url == null ? "" : url;
+        int query = value.indexOf('?');
+        if (query < 0) return;
+        for (String pair : value.substring(query + 1).split("&")) {
             int eq = pair.indexOf('=');
             String name = (eq < 0 ? pair : pair.substring(0, eq)).trim();
-            if (name.equalsIgnoreCase("options") || name.equalsIgnoreCase("socketTimeout")) {
-                throw new IllegalStateException("spring.datasource.url may not set " + name
-                        + ": it would replace the database time limits (securedoc.database.*).");
+            for (String property : DRIVER_PROPERTIES) {
+                if (name.equalsIgnoreCase(property)) {
+                    throw new DatabaseRefusedException(DatabaseCode.DATABASE_TIME_LIMITS_REPLACED,
+                            Map.of("setting", "the database address's parameter " + property));
+                }
             }
-        }
-        if (socket <= statement) {
-            throw new IllegalStateException(SOCKET + " must be above " + STATEMENT
-                    + ", so the database cuts a long statement before the connection gives up on it.");
         }
     }
 
-    private static long seconds(Environment environment, String property) {
-        String raw = environment.getProperty(property);
-        String value = raw == null ? "" : raw.trim();
-        if (value.matches("[0-9]{1,7}") && Long.parseLong(value) > 0) return Long.parseLong(value);
-        throw new IllegalStateException(property + " must be a whole number of seconds above 0.");
+    private static void seconds(String limit, Duration value, Duration longest) {
+        if (value == null || value.isNegative() || value.isZero() || value.getNano() != 0
+                || value.compareTo(longest) > 0) {
+            throw new DatabaseRefusedException(DatabaseCode.DATABASE_TIME_LIMIT_INVALID, Map.of("limit", limit,
+                    "longest", longest.toSeconds() + "s"));
+        }
+    }
+
+    @Override
+    public String toString() {
+        return String.format(Locale.ROOT, "statement %ds, idle in a transaction %ds, no answer %ds",
+                statement.toSeconds(), idleInTransaction.toSeconds(), socket.toSeconds());
     }
 }

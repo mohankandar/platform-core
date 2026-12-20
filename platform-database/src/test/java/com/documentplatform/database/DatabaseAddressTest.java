@@ -1,60 +1,102 @@
-package com.securedoc.platform.api.config;
+package com.documentplatform.database;
 
 import org.junit.jupiter.api.Test;
-import org.springframework.mock.env.MockEnvironment;
+
+import java.util.List;
+import java.util.Properties;
+import java.util.Set;
 
 import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
+import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-class DatabaseTlsCheckTest {
+class DatabaseAddressTest {
+
+    private static final List<String> ON_THIS_MACHINE = List.of(
+            "jdbc:postgresql://localhost:5432/app",
+            "jdbc:postgresql://LOCALHOST/app",
+            "jdbc:postgresql://127.0.0.1:5432/app",
+            "jdbc:postgresql://127.1.2.3/app",
+            "jdbc:postgresql://[::1]:5432/app",
+            "jdbc:postgresql:app",
+            "jdbc:postgresql:///app",
+            "jdbc:postgresql://localhost:5432,127.0.0.1:5433/app",
+            "jdbc:postgresql://localhost/app?port=5433&currentSchema=app&ApplicationName=app");
+
+    private static DatabaseCode code(String url) {
+        return (DatabaseCode) DatabaseAddress.problem(url).orElseThrow().platformCode();
+    }
 
     @Test
     void aDatabaseOnThisMachineNeedsNoTls() {
-        for (String url : new String[] {
-                "jdbc:postgresql://localhost:5432/securedoc",
-                "jdbc:postgresql://LOCALHOST/securedoc",
-                "jdbc:postgresql://127.0.0.1:5432/securedoc",
-                "jdbc:postgresql://127.1.2.3/securedoc",
-                "jdbc:postgresql://[::1]:5432/securedoc",
-                "jdbc:postgresql:securedoc",
-                "jdbc:postgresql:///securedoc",
-                "jdbc:postgresql://localhost:5432,127.0.0.1:5433/securedoc"}) {
-            assertTrue(DatabaseTlsCheck.problem(url).isEmpty(), url);
+        for (String url : ON_THIS_MACHINE) {
+            assertTrue(DatabaseAddress.problem(url).isEmpty(), url);
+        }
+    }
+
+    /** What the rule calls "this machine" is what the driver connects to: its own reading of each address. */
+    @Test
+    void theDriverConnectsOnlyToThisMachineForEveryAddressTheRuleLetsGoWithoutTls() {
+        for (String url : ON_THIS_MACHINE) {
+            Properties read = org.postgresql.Driver.parseURL(url, new Properties());
+            assertTrue(read != null, url);
+            for (String host : read.getProperty("PGHOST").split(",")) {
+                assertTrue(Set.of("", "localhost", "LOCALHOST", "::1", "[::1]").contains(host)
+                        || host.startsWith("127."), url + " -> " + host);
+            }
         }
     }
 
     @Test
     void aDatabaseElsewhereIsRefusedWithoutVerifiedTls() {
         for (String url : new String[] {
-                "jdbc:postgresql://dbhost:5432/lexavault",
-                "jdbc:postgresql://10.0.0.5/lexavault",
-                "jdbc:postgresql://dbhost/lexavault?sslmode=require",
-                "jdbc:postgresql://dbhost/lexavault?sslmode=verify-ca",
-                "jdbc:postgresql://dbhost/lexavault?sslmode=prefer",
-                "jdbc:postgresql://dbhost/lexavault?ssl=true",
-                "jdbc:postgresql://localhost:5432,dbhost:5432/lexavault",
-                "jdbc:postgresql://localhost.attacker.example/lexavault",
-                "jdbc:postgresql://127.0.0.1.attacker.example/lexavault"}) {
-            assertFalse(DatabaseTlsCheck.problem(url).isEmpty(), url);
+                "jdbc:postgresql://dbhost:5432/app",
+                "jdbc:postgresql://10.0.0.5/app",
+                "jdbc:postgresql://dbhost/app?sslmode=require",
+                "jdbc:postgresql://dbhost/app?sslmode=verify-ca",
+                "jdbc:postgresql://dbhost/app?sslmode=prefer",
+                "jdbc:postgresql://dbhost/app?ssl=true",
+                "jdbc:postgresql://localhost:5432,dbhost:5432/app",
+                "jdbc:postgresql://localhost.attacker.example/app",
+                "jdbc:postgresql://127.0.0.1.attacker.example/app",
+                "jdbc:postgresql://%6c%6fcalhost/app"}) {
+            assertEquals(DatabaseCode.DATABASE_TLS_REQUIRED, code(url), url);
         }
+    }
+
+    /** The driver connects to a host named in a parameter instead of the one before the path. */
+    @Test
+    void aHostNamedInAParameterIsRefusedWhateverTheAddressSays() {
+        for (String url : new String[] {
+                "jdbc:postgresql://localhost/app?PGHOST=db.elsewhere.example",
+                "jdbc:postgresql://localhost/app?host=db.elsewhere.example",
+                "jdbc:postgresql:///app?host=db.elsewhere.example",
+                "jdbc:postgresql:app?PGHOST=db.elsewhere.example&PGPORT=6000",
+                "jdbc:postgresql://localhost/app?service=other",
+                "jdbc:postgresql://localhost/app?servicefile=/tmp/services.conf",
+                "jdbc:postgresql://localhost/app?PGSERVICEFILE=/tmp/services.conf",
+                "jdbc:postgresql://dbhost/app?sslmode=verify-full&host=db.elsewhere.example"}) {
+            assertEquals(DatabaseCode.DATABASE_HOST_IN_PARAMETERS, code(url), url);
+        }
+        assertEquals("db.elsewhere.example", org.postgresql.Driver.parseURL(
+                "jdbc:postgresql://localhost/app?PGHOST=db.elsewhere.example", new Properties()).getProperty("PGHOST"),
+                "the driver's own reading, which is why the parameter is refused");
     }
 
     @Test
     void aDatabaseElsewhereIsAcceptedWithVerifiedTls() {
-        assertTrue(DatabaseTlsCheck.problem("jdbc:postgresql://dbhost:5432/lexavault?sslmode=verify-full").isEmpty());
-        assertTrue(DatabaseTlsCheck.problem(
-                "jdbc:postgresql://db1:5432,db2:5432/lexavault?targetServerType=primary&sslmode=VERIFY-FULL")
-                .isEmpty());
+        assertTrue(DatabaseAddress.problem("jdbc:postgresql://dbhost:5432/app?sslmode=verify-full").isEmpty());
+        assertTrue(DatabaseAddress.problem(
+                "jdbc:postgresql://db1:5432,db2:5432/app?targetServerType=primary&sslmode=VERIFY-FULL").isEmpty());
     }
 
     @Test
     void theLastSslmodeIsTheOneTheDriverUses() {
-        assertFalse(DatabaseTlsCheck.problem(
-                "jdbc:postgresql://dbhost/lexavault?sslmode=verify-full&sslmode=disable").isEmpty());
-        assertTrue(DatabaseTlsCheck.problem(
-                "jdbc:postgresql://dbhost/lexavault?sslmode=disable&sslmode=verify-full").isEmpty());
+        assertEquals(DatabaseCode.DATABASE_TLS_REQUIRED,
+                code("jdbc:postgresql://dbhost/app?sslmode=verify-full&sslmode=disable"));
+        assertTrue(DatabaseAddress.problem("jdbc:postgresql://dbhost/app?sslmode=disable&sslmode=verify-full").isEmpty());
     }
 
     @Test
@@ -62,49 +104,39 @@ class DatabaseTlsCheckTest {
         for (String parameter : new String[] {
                 "sslfactory=org.postgresql.ssl.NonValidatingFactory", "sslhostnameverifier=com.example.AnyName",
                 "SSLFACTORY=x"}) {
-            assertFalse(DatabaseTlsCheck.problem("jdbc:postgresql://dbhost/lexavault?sslmode=verify-full&" + parameter)
-                    .isEmpty(), parameter);
-            assertFalse(DatabaseTlsCheck.problem("jdbc:postgresql://localhost/lexavault?" + parameter).isEmpty(),
-                    parameter);
+            assertEquals(DatabaseCode.DATABASE_SERVER_CHECK_REPLACED,
+                    code("jdbc:postgresql://dbhost/app?sslmode=verify-full&" + parameter), parameter);
+            assertEquals(DatabaseCode.DATABASE_SERVER_CHECK_REPLACED,
+                    code("jdbc:postgresql://localhost/app?" + parameter), parameter);
         }
-        for (String property : new String[] {"sslfactory", "sslhostnameverifier"}) {
-            MockEnvironment environment = new MockEnvironment()
-                    .withProperty("spring.datasource.url", "jdbc:postgresql://dbhost/lexavault?sslmode=verify-full")
-                    .withProperty("spring.datasource.hikari.data-source-properties." + property, "x");
-            assertThrows(IllegalStateException.class, () -> DatabaseTlsCheck.check(environment), property);
+        for (String property : new String[] {"sslfactory", "sslHostnameVerifier"}) {
+            DatabaseRefusedException refused = assertThrows(DatabaseRefusedException.class,
+                    () -> DatabaseAddress.checkDriverProperties(Set.of("ApplicationName", property)), property);
+            assertEquals(DatabaseCode.DATABASE_SERVER_CHECK_REPLACED, refused.platformCode());
         }
+        assertDoesNotThrow(() -> DatabaseAddress.checkDriverProperties(Set.of("ApplicationName", "sslrootcert")));
     }
 
     @Test
     void anAddressThatCannotBeReadIsRefused() {
-        assertFalse(DatabaseTlsCheck.problem("jdbc:postgresql://").isEmpty());
-        assertFalse(DatabaseTlsCheck.problem("jdbc:p6spy:postgresql://dbhost/lexavault").isEmpty());
-        assertFalse(DatabaseTlsCheck.problem("jdbc:postgresql://dbhost:5432,/lexavault").isEmpty());
+        assertEquals(DatabaseCode.DATABASE_TLS_REQUIRED, code("jdbc:postgresql://"));
+        assertEquals(DatabaseCode.DATABASE_TLS_REQUIRED, code("jdbc:postgresql://dbhost:5432,/app"));
+        assertEquals(DatabaseCode.DATABASE_NOT_POSTGRESQL, code("jdbc:p6spy:postgresql://dbhost/app"));
+        assertEquals(DatabaseCode.DATABASE_NOT_POSTGRESQL, code(""));
+        assertEquals(DatabaseCode.DATABASE_NOT_POSTGRESQL, code(null));
     }
 
     @Test
-    void theRefusalNamesWhatToSetAndNeverRepeatsTheAddress() {
-        String message = DatabaseTlsCheck.problem("jdbc:postgresql://secret-host.internal/lexavault").orElseThrow();
-        assertTrue(message.contains("sslmode=verify-full"), message);
-        assertFalse(message.contains("secret-host"), message);
-    }
+    void theRefusalSaysWhatToSetAndNeverRepeatsTheAddress() {
+        DatabaseRefusedException refused = assertThrows(DatabaseRefusedException.class,
+                () -> DatabaseAddress.check("jdbc:postgresql://secret-host.internal/app?ApplicationName=x"));
+        assertTrue(refused.getMessage().startsWith("DATABASE_TLS_REQUIRED: "), refused.getMessage());
+        assertTrue(refused.getMessage().contains("sslmode=verify-full"), refused.getMessage());
+        assertFalse(refused.getMessage().contains("secret-host"), refused.getMessage());
 
-    @Test
-    void theAppDoesNotStartOnARemoteDatabaseWithoutVerifiedTls() {
-        MockEnvironment remote = new MockEnvironment()
-                .withProperty("spring.datasource.url", "jdbc:postgresql://dbhost/lexavault");
-        IllegalStateException refused =
-                assertThrows(IllegalStateException.class, () -> DatabaseTlsCheck.check(remote));
-        assertTrue(refused.getMessage().contains("spring.datasource.url"), refused.getMessage());
-
-        assertDoesNotThrow(() -> DatabaseTlsCheck.check(new MockEnvironment()
-                .withProperty("spring.datasource.url", "jdbc:postgresql://dbhost/lexavault?sslmode=verify-full")));
-        assertDoesNotThrow(() -> DatabaseTlsCheck.check(new MockEnvironment()
-                .withProperty("spring.datasource.url", "jdbc:postgresql://localhost:5432/securedoc")));
-    }
-
-    @Test
-    void anAppWithNoDatabaseAddressIsLeftToItsOwnStartCheck() {
-        assertDoesNotThrow(() -> DatabaseTlsCheck.check(new MockEnvironment()));
+        DatabaseRefusedException host = assertThrows(DatabaseRefusedException.class,
+                () -> DatabaseAddress.check("jdbc:postgresql://localhost/app?host=secret-host.internal"));
+        assertTrue(host.getMessage().contains("host"), host.getMessage());
+        assertFalse(host.getMessage().contains("secret-host"), host.getMessage());
     }
 }

@@ -1,92 +1,87 @@
-package com.securedoc.platform.api.config;
-
-import org.springframework.context.ApplicationContextInitializer;
-import org.springframework.context.ConfigurableApplicationContext;
-import org.springframework.core.env.Environment;
+package com.documentplatform.database;
 
 import java.util.Locale;
+import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 import java.util.regex.Pattern;
 
 /**
- * File names, case data and the audit cross the network to the database, so a database on another machine is reached
- * only over TLS that checks the server's certificate and name ({@code sslmode=verify-full}): anything weaker can be
- * read or redirected on the way. A database on this machine (a loopback address) never leaves it and needs no TLS.
- * The start stops here, before any bean is made, with one plain sentence; there is no setting that allows less, and
- * the driver parameters that replace its own check of the server ({@code sslfactory}, {@code sslhostnameverifier})
- * are refused wherever they are given.
- * The install commands apply the same rule to their own database address.
+ * Whether a PostgreSQL JDBC address may be used. Everything the app stores crosses the network to the database, so a
+ * database on another machine is reached only over TLS that checks the server's certificate and name
+ * ({@code sslmode=verify-full}): anything weaker can be read or redirected on the way. A database on this machine (a
+ * loopback address) never leaves it and needs no TLS. There is no setting that allows less.
+ *
+ * <p>Refused wherever they are given: the driver parameters that replace its own check of the server
+ * ({@code sslfactory}, {@code sslhostnameverifier}), and the parameters that name the host or a service entry
+ * ({@code host}, {@code PGHOST}, {@code service}, {@code servicefile}, {@code PGSERVICEFILE}), because the driver
+ * connects to those instead of the host written before the path, so {@code localhost} would mean nothing.
+ *
+ * <p>A refusal never repeats the address: it can name internal hosts.
  */
-public final class DatabaseTlsCheck implements ApplicationContextInitializer<ConfigurableApplicationContext> {
-    public static final String PROPERTY = "spring.datasource.url";
+public final class DatabaseAddress {
+
     private static final String PREFIX = "jdbc:postgresql:";
     /** Driver parameters that replace its own check of the server's certificate or name (one trusts any). */
     private static final Set<String> OWN_SERVER_CHECKS = Set.of("sslfactory", "sslhostnameverifier");
+    /** Driver parameters the driver connects to instead of the host in the address, in lower case. */
+    private static final Set<String> HOST_PARAMETERS = Set.of("host", "pghost", "service", "servicefile",
+            "pgservicefile");
     private static final Pattern IPV4_LOOPBACK = Pattern.compile("127(\\.(25[0-5]|2[0-4]\\d|1?\\d?\\d)){3}");
 
-    @Override
-    public void initialize(ConfigurableApplicationContext context) {
-        check(context.getEnvironment());
+    private DatabaseAddress() {
     }
 
-    static void check(Environment environment) {
-        String url = environment.getProperty(PROPERTY);
-        // No address at all is the data source's own start failure, with its own message.
-        if (url == null || url.isBlank()) return;
-        problem(url.trim()).ifPresent(problem -> {
-            throw new IllegalStateException(PROPERTY + ": " + problem);
-        });
-        for (String parameter : OWN_SERVER_CHECKS) {
-            if (environment.containsProperty("spring.datasource.hikari.data-source-properties." + parameter)) {
-                throw new IllegalStateException("spring.datasource.hikari.data-source-properties." + parameter
-                        + ": " + OWN_CHECK_REFUSED);
-            }
-        }
+    /** @throws DatabaseRefusedException when the address may not be used */
+    public static void check(String url) {
+        Optional<DatabaseRefusedException> problem = problem(url);
+        if (problem.isPresent()) throw problem.get();
     }
 
-    private static final String OWN_CHECK_REFUSED = "the database driver checks the server's certificate and name"
-            + " itself; remove this parameter and start again.";
-
-    /**
-     * Why this database address may not be used, or empty when it may. The address itself is never repeated: it can
-     * name internal hosts.
-     */
-    public static Optional<String> problem(String url) {
-        if (!url.startsWith(PREFIX)) {
-            return Optional.of("LexaVault uses a PostgreSQL database only: give a jdbc:postgresql: address.");
-        }
-        String rest = url.substring(PREFIX.length());
+    /** Why this address may not be used, or empty when it may. */
+    public static Optional<DatabaseRefusedException> problem(String url) {
+        String value = url == null ? "" : url.trim();
+        if (!value.startsWith(PREFIX)) return refused(DatabaseCode.DATABASE_NOT_POSTGRESQL, Map.of());
+        String rest = value.substring(PREFIX.length());
         int query = rest.indexOf('?');
         String target = query < 0 ? rest : rest.substring(0, query);
         String parameters = query < 0 ? "" : rest.substring(query + 1);
-        if (replacesTheServerCheck(parameters)) return Optional.of(OWN_CHECK_REFUSED);
-        if (verifiesTheServer(parameters)) return Optional.empty();
-        if (onThisMachineOnly(target)) return Optional.empty();
-        return Optional.of("a database on another machine is reached only over TLS that checks the server: add"
-                + " sslmode=verify-full (and sslrootcert, the CA that signed the database's certificate) to the"
-                + " database address and start again.");
-    }
-
-    private static boolean replacesTheServerCheck(String parameters) {
-        for (String pair : parameters.split("&")) {
-            int eq = pair.indexOf('=');
-            String name = (eq < 0 ? pair : pair.substring(0, eq)).trim().toLowerCase(Locale.ROOT);
-            if (OWN_SERVER_CHECKS.contains(name)) return true;
-        }
-        return false;
-    }
-
-    /** The driver takes the last value given for a parameter, so the last {@code sslmode} decides. */
-    private static boolean verifiesTheServer(String parameters) {
         String mode = null;
         for (String pair : parameters.split("&")) {
             int eq = pair.indexOf('=');
-            if (eq > 0 && pair.substring(0, eq).trim().equalsIgnoreCase("sslmode")) {
-                mode = pair.substring(eq + 1).trim().toLowerCase(Locale.ROOT);
+            String name = (eq < 0 ? pair : pair.substring(0, eq)).trim();
+            String lower = name.toLowerCase(Locale.ROOT);
+            if (OWN_SERVER_CHECKS.contains(lower)) {
+                return refused(DatabaseCode.DATABASE_SERVER_CHECK_REPLACED, Map.of("parameter", lower));
+            }
+            if (HOST_PARAMETERS.contains(lower)) {
+                return refused(DatabaseCode.DATABASE_HOST_IN_PARAMETERS, Map.of("parameter", lower));
+            }
+            // The driver takes the last value given for a parameter, so the last sslmode decides.
+            if (eq > 0 && lower.equals("sslmode")) mode = pair.substring(eq + 1).trim().toLowerCase(Locale.ROOT);
+        }
+        if ("verify-full".equals(mode) || onThisMachineOnly(target)) return Optional.empty();
+        return refused(DatabaseCode.DATABASE_TLS_REQUIRED, Map.of());
+    }
+
+    /**
+     * Driver properties given beside the address (for example a pool's data source properties) that weaken the check
+     * of the server.
+     *
+     * @throws DatabaseRefusedException naming the first such property
+     */
+    public static void checkDriverProperties(Set<String> names) {
+        for (String name : names) {
+            String lower = name.trim().toLowerCase(Locale.ROOT);
+            if (OWN_SERVER_CHECKS.contains(lower)) {
+                throw new DatabaseRefusedException(DatabaseCode.DATABASE_SERVER_CHECK_REPLACED,
+                        Map.of("parameter", lower));
             }
         }
-        return "verify-full".equals(mode);
+    }
+
+    private static Optional<DatabaseRefusedException> refused(DatabaseCode code, Map<String, String> details) {
+        return Optional.of(new DatabaseRefusedException(code, details));
     }
 
     /**
