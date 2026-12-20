@@ -226,6 +226,7 @@ link or its token.
 | `sender.batch-size` | `100` | Messages per send round (1 to 1000). |
 | `approvals.link-key-secret` | — | **Path** of the key that signs approval links (section 8). Leave out for no approval links. |
 | `approvals.link-path` | `/approvals/link` | The path of the app's approval page. Change it only if the app's release notes say so. |
+| `approvals.recipients-are-approvers` | `false` | `true` accepts everyone on the recipient list as an approver when the app has no check of its own (section 8). Leave it off unless the app's release notes say so. |
 
 Destination ids may use letters, digits, `.`, `_` and `-`. Lower-case ids such as `ops-teams` are simplest. To keep
 capitals or `_` in an id, put it in brackets: `platform.notifications.teams[Ops_Teams]=…`.
@@ -310,7 +311,7 @@ platform.notifications.mail-servers.east.via-outbound=true    # and of a further
 platform.notifications.webhook.via-outbound=true              # Teams and Slack
 ```
 
-- **The SMTP connection itself does not change in 1.3.0**: it still goes straight to the mail server. It follows in 1.4.0
+- **The SMTP connection itself does not change yet**: it still goes straight to the mail server. It follows in 1.5.0
   (address guard and private CA, and a proxy only when asked for). A server that signs in with a password has nothing to send
   through the outbound settings yet; the app logs a warning when `via-outbound` is set for it.
 - **Needs** `platform-outbound-spring` on the class path and `platform.outbound.installation` set. Without them, the app stops
@@ -359,6 +360,20 @@ down does not mark the whole app as unhealthy. The notifications entry shows `DE
 `Approvals.decidedElsewhere(tenant, requestId, decision, where, tellRequester)`. The links then answer "already decided" with
 that decision. If a link was faster, the answer is `AlreadyDecided` with the stored decision, and the app must follow that one.
 Override `ApprovalAudit.recordElsewhere(entry, where)` to keep where it was decided; the default records the entry without it.
+
+**For the app's developers: you must define an `ApproverCheck` (1.4.0).** It answers, from where the app keeps its roles,
+whether a person holds the approver role now:
+
+```java
+@Bean
+ApproverCheck approverCheck(RoleStore roles) {   // RoleStore: the app's own
+    return (tenant, entity, role, userId) -> roles.holds(tenant.value(), entity.value(), userId, role.value());
+}
+```
+
+An app with approval types and no `ApproverCheck` does not start (`NOTIF_APPROVER_CHECK_MISSING`). Before 1.4.0 the
+recipient list was used instead, so a person whose role was taken away but who was still on that list could decide.
+`platform.notifications.approvals.recipients-are-approvers=true` brings that back; the app then logs a warning at each start.
 
 Some messages ask for a decision, for example "Print request waiting". They carry two links, **Approve** and
 **Decline**. A link opens the app's approval page for that one request. The approver signs in as usual, sees the

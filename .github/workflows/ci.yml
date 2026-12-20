@@ -1,7 +1,8 @@
 name: CI
 
 # Once per pull request; on push only for main and the patch branches release/<n>.<n>.x, whose own run every release
-# tag needs (P052, P055).
+# tag needs (P052, P055). `next`, the branch a release is collected on, must never be added to push: every change reaches
+# it by a pull request and leaves it by the pull request into main, and both run verify (docs/process/ROUND-MERGE.md).
 on:
   push:
     branches: [main, 'release/[0-9]+.[0-9]+.x']

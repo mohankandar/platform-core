@@ -39,15 +39,29 @@ public final class DiagnosticBundle {
 
     public static final long DEFAULT_LIMIT = 5L * 1024 * 1024;
 
-    /** What goes in. Every field may be empty. */
+    /**
+     * What goes in. Every field may be empty.
+     *
+     * @param leftOutSources names of the configuration sources that were not read into {@code configuration}, so
+     *                       support can ask for one; names only, never a value
+     */
     public record Inputs(Map<String, String> appVersions, Map<String, String> configuration,
-                         List<CheckResult> checks, List<PlatformError> failures, Map<String, String> schemaVersions) {
+                         List<CheckResult> checks, List<PlatformError> failures, Map<String, String> schemaVersions,
+                         List<String> leftOutSources) {
+
+        /** Without a list of left-out sources. */
+        public Inputs(Map<String, String> appVersions, Map<String, String> configuration, List<CheckResult> checks,
+                      List<PlatformError> failures, Map<String, String> schemaVersions) {
+            this(appVersions, configuration, checks, failures, schemaVersions, List.of());
+        }
+
         public Inputs {
             appVersions = appVersions == null ? Map.of() : Map.copyOf(appVersions);
             configuration = configuration == null ? Map.of() : new TreeMap<>(configuration);
             checks = checks == null ? List.of() : List.copyOf(checks);
             failures = failures == null ? List.of() : List.copyOf(failures);
             schemaVersions = schemaVersions == null ? Map.of() : new TreeMap<>(schemaVersions);
+            leftOutSources = leftOutSources == null ? List.of() : List.copyOf(leftOutSources);
         }
     }
 
@@ -70,6 +84,9 @@ public final class DiagnosticBundle {
         entries.put("versions.txt", utf8(versions(in.appVersions())));
         entries.put("system.txt", utf8(system()));
         entries.put("configuration.properties", utf8(configuration(in.configuration())));
+        if (!in.leftOutSources().isEmpty()) {
+            entries.put("configuration-left-out.txt", utf8(leftOut(in.leftOutSources())));
+        }
         entries.put("checks.txt", utf8(checks(in.checks())));
         entries.put("failures.txt", utf8(failures(in.failures())));
         entries.put("schemas.txt", utf8(lines(in.schemaVersions())));
@@ -118,6 +135,12 @@ public final class DiagnosticBundle {
         StringBuilder sb = new StringBuilder("# Secrets removed: values of secret-named properties, and every value "
                 + "that looks like a token, key or PEM block, are " + SafeText.REMOVED + ".\n");
         scrubbed(c).forEach((k, v) -> sb.append(k).append('=').append(v.replace("\n", " ")).append('\n'));
+        return sb.toString();
+    }
+
+    private static String leftOut(List<String> sources) {
+        StringBuilder sb = new StringBuilder("# Configuration sources not in this bundle (names only).\n");
+        sources.forEach(s -> sb.append(SafeText.scrub(s).replace("\n", " ")).append('\n'));
         return sb.toString();
     }
 

@@ -7,7 +7,7 @@ its own.
 
 ## Using it
 
-**Needs Spring Boot 4.2 and Java 21** (`docs/design/platform-baseline.md`). Apps use **released versions only**, from GitHub Packages:
+**Needs Spring Boot 4.2 and Java 21** (`docs/design/platform-baseline.md`). Anything merged to an app's `main` uses **released versions only**, from GitHub Packages:
 
 ```xml
 <repositories>

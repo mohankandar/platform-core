@@ -2,7 +2,7 @@
 
 Generated from the code enums (`PlatformCode`, module `platform-errors`); do not edit by hand. Regenerate with `mvn -pl platform-error-catalogue -am verify -Dplatform.errors.write=true`. The shape and the API error format: `docs/design/error-codes.md`.
 
-Kinds: REFUSED (the request is not allowed), FAILED (we or a dependency failed), NEEDS_PERSON (sent to a person for review), INFO (a result). 687 codes.
+Kinds: REFUSED (the request is not allowed), FAILED (we or a dependency failed), NEEDS_PERSON (sent to a person for review), INFO (a result). 688 codes.
 
 ## platform-crypto
 
@@ -727,6 +727,7 @@ Kinds: REFUSED (the request is not allowed), FAILED (we or a dependency failed),
 
 | Code | Family | Kind | Message (to the person) | Cause (for IT) | Fix (what IT does) | Support note |
 |---|---|---|---|---|---|---|
+| `NOTIF_APPROVER_CHECK_MISSING` | NotificationsSettingsCode | REFUSED | The application did not start: it cannot check who may approve requests. IT has the details. | Approval types are registered, but the app defines no ApproverCheck bean (or several without one marked @Primary), so nothing checks that a person still holds the approver role. | Install an app release that defines an ApproverCheck. To accept everyone on the recipient list as an approver instead, set platform.notifications.approvals.recipients-are-approvers=true (docs/install/notifications.md, section 8). | The app must define one ApproverCheck bean that checks the approver role. With the setting, a person who lost the role but is still on the recipient list can decide. |
 | `NOTIF_SETTINGS_INVALID` | NotificationsSettingsCode | REFUSED | The application did not start: its notifications settings are not complete. IT has the details. | A platform.notifications.* setting is missing or not valid, or a bean notifications needs is missing; the start-up message lists every problem. | Correct each platform.notifications.* setting or add each bean the start-up message names (docs/install/notifications.md), then start the app again. | The app refuses to start until its notifications settings are complete; ask the customer's IT for the start-up message. |
 
 ## platform-outbound
