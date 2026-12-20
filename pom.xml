@@ -11,6 +11,8 @@
     <modules>
         <module>platform-bom</module>
         <module>platform-errors</module>
+        <module>platform-database</module>
+        <module>platform-database-spring</module>
         <module>platform-identity-core</module>
         <module>platform-identity-spring</module>
         <module>platform-notifications</module>
@@ -44,8 +46,13 @@
         <module>platform-model-governance</module>
         <module>platform-model-governance-testkit</module>
         <module>platform-model-governance-spring</module>
+        <module>platform-syslog</module>
+        <module>platform-syslog-testkit</module>
+        <module>platform-syslog-spring</module>
         <module>platform-app-check</module>
         <module>platform-error-catalogue</module>
+        <module>platform-images</module>
+        <module>platform-images-testkit</module>
     </modules>
     <properties>
         <maven.compiler.release>21</maven.compiler.release>
@@ -66,8 +73,11 @@
         <testcontainers.version>2.0.5</testcontainers.version>
         <postgresql.version>42.7.14</postgresql.version>
         <pdfbox.version>3.0.8</pdfbox.version>
+        <verapdf.version>1.30.4</verapdf.version>
         <!-- The integrations' HTTP client (connection pinning): the version Spring Boot 4.2 manages. -->
         <httpclient5.version>5.6.5</httpclient5.version>
+        <!-- The app's database pool, for platform-database-spring (optional there): the version Spring Boot 4.2 manages. -->
+        <hikaricp.version>7.1.0</hikaricp.version>
         <!-- Declared where used, so the published POMs carry it (P043): httpcore as Boot 4.2 manages it. Nimbus comes with Spring Security. -->
         <httpcore5.version>5.4.4</httpcore5.version>
         <!-- SFTP (platform-integration-sftp): Apache MINA SSHD, Apache-2.0; Bouncy Castle (MIT) for its Ed25519 keys. -->

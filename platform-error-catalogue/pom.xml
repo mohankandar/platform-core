@@ -33,6 +33,8 @@
         <dependency><groupId>com.documentplatform.platform</groupId><artifactId>platform-erase-log-spring</artifactId><version>${project.version}</version><scope>test</scope></dependency>
         <dependency><groupId>com.documentplatform.platform</groupId><artifactId>platform-outbound</artifactId><version>${project.version}</version><scope>test</scope></dependency>
         <dependency><groupId>com.documentplatform.platform</groupId><artifactId>platform-outbound-spring</artifactId><version>${project.version}</version><scope>test</scope></dependency>
+        <dependency><groupId>com.documentplatform.platform</groupId><artifactId>platform-database</artifactId><version>${project.version}</version><scope>test</scope></dependency>
+        <dependency><groupId>com.documentplatform.platform</groupId><artifactId>platform-database-spring</artifactId><version>${project.version}</version><scope>test</scope></dependency>
         <dependency><groupId>com.documentplatform.platform</groupId><artifactId>platform-integration</artifactId><version>${project.version}</version><scope>test</scope></dependency>
         <dependency><groupId>com.documentplatform.platform</groupId><artifactId>platform-integration-spring</artifactId><version>${project.version}</version><scope>test</scope></dependency>
         <dependency><groupId>com.documentplatform.platform</groupId><artifactId>platform-integration-sftp</artifactId><version>${project.version}</version><scope>test</scope></dependency>
@@ -40,6 +42,11 @@
         <dependency><groupId>com.documentplatform.platform</groupId><artifactId>platform-monitoring-spring</artifactId><version>${project.version}</version><scope>test</scope></dependency>
         <dependency><groupId>com.documentplatform.platform</groupId><artifactId>platform-model-governance</artifactId><version>${project.version}</version><scope>test</scope></dependency>
         <dependency><groupId>com.documentplatform.platform</groupId><artifactId>platform-model-governance-spring</artifactId><version>${project.version}</version><scope>test</scope></dependency>
+        <dependency><groupId>com.documentplatform.platform</groupId><artifactId>platform-syslog</artifactId><version>${project.version}</version><scope>test</scope></dependency>
+        <dependency><groupId>com.documentplatform.platform</groupId><artifactId>platform-syslog-testkit</artifactId><version>${project.version}</version><scope>test</scope></dependency>
+        <dependency><groupId>com.documentplatform.platform</groupId><artifactId>platform-syslog-spring</artifactId><version>${project.version}</version><scope>test</scope></dependency>
+        <dependency><groupId>com.documentplatform.platform</groupId><artifactId>platform-images</artifactId><version>${project.version}</version><scope>test</scope></dependency>
+        <dependency><groupId>com.documentplatform.platform</groupId><artifactId>platform-images-testkit</artifactId><version>${project.version}</version><scope>test</scope></dependency>
         <dependency>
             <groupId>org.junit.jupiter</groupId>
             <artifactId>junit-jupiter</artifactId>
