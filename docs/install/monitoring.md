@@ -104,3 +104,36 @@ With a metrics system (Micrometer), the app publishes `platform.monitoring.check
 2 down), `platform.monitoring.check.duration` per check, and `platform.integration.attempts` per integration and
 outcome. Each failure is one log line `code=… ref=… cause="…"`; Splunk and Datadog read these key=value fields
 (`docs/design/monitoring.md`).
+
+## 7. Exporting the metrics (Prometheus, OpenTelemetry)
+
+Spring Boot does the exporting; the app adds the registry it needs:
+
+- **Prometheus scrape:** `io.micrometer:micrometer-registry-prometheus` and `management.endpoints.web.exposure.include=health,prometheus`.
+  Put the endpoint on a management port reachable only from the monitoring network (`management.server.port=9090`): the
+  measures hold no values, but they show how busy each integration is. When it is on the app's own port the log says
+  `code=MON_METRICS_ON_APP_PORT`.
+- **OpenTelemetry push (OTLP over HTTP):** `io.micrometer:micrometer-registry-otlp` and
+  `management.otlp.metrics.export.url=https://otel-collector.corp.example:4318/v1/metrics` (Spring Boot's own settings:
+  headers, step, resource attributes). Behind a proxy, or to a collector with a certificate from your private CA, set
+  `platform.monitoring.metrics.otlp.via-outbound=true`: the push then goes through `platform.outbound.*` (proxy,
+  private CA, address rules).
+
+Every platform meter, with its type and tags (tags are names, never values):
+
+| Meter | Prometheus name | Type | Tags |
+|---|---|---|---|
+| `platform.monitoring.check.state` | `platform_monitoring_check_state` | gauge: 0 working, 1 problems, 2 down | `check`, `group` |
+| `platform.monitoring.check.duration` | `platform_monitoring_check_duration_seconds` | timer | `check`, `group` |
+| `platform.integration.attempts` | `platform_integration_attempts_total` | counter | `integration` (its ID), `outcome` |
+
+Rules on every exported meter, the app's own included:
+
+| Setting | Default | Meaning |
+|---|---|---|
+| `platform.monitoring.metrics.denied-tags` | none | More tag names to remove from every meter. `user`, `username`, `user.name`, `email`, `principal` and `name.full` are always removed (`MON_METRIC_TAG_DENIED` in the log, once per meter). |
+| `platform.monitoring.metrics.common-tags.<name>` | none | A tag on every meter, for example `common-tags.installation=plant-7`; letters, digits and `. _ : -` only. |
+| `platform.monitoring.metrics.max-tag-values` | 500 | The most distinct values one tag of a platform meter takes; beyond that no new series is made (`MON_METRIC_TAGS_LIMITED`). |
+| `platform.monitoring.metrics.otlp.via-outbound` | `false` | The OTLP push through platform-outbound (needs `platform.outbound.installation`). |
+
+A value of a platform meter's tag that is not a plain name is exported as `invalid` (`MON_METRIC_TAG_INVALID`).

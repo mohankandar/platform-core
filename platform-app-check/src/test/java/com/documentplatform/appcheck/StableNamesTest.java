@@ -37,6 +37,15 @@ class StableNamesTest {
         for (String t : TYPES) assertTrue(Modifier.isPublic(Class.forName(t).getModifiers()), t);
     }
 
+    /** Dashboards and alerts are built on the meter names: they stay through 1.x. */
+    @Test
+    void theMeterNamesStay() {
+        assertEquals("platform.monitoring.check.state", com.documentplatform.monitoring.spring.MonitoringMetrics.STATE);
+        assertEquals("platform.monitoring.check.duration", com.documentplatform.monitoring.spring.MonitoringMetrics.DURATION);
+        assertEquals("platform.integration.attempts", com.documentplatform.monitoring.spring.MonitoringMetrics.ATTEMPTS);
+        assertEquals("platform.monitoring.metrics", com.documentplatform.monitoring.spring.MetricsProperties.PREFIX);
+    }
+
     @Test
     void theOutboundPropertiesKeepTheirNames() {
         assertEquals("platform.outbound", OutboundProperties.PREFIX);
