@@ -136,7 +136,8 @@ class UnwrapAllTest {
         assertThrows(IllegalArgumentException.class, () -> Unwrapped.failed(new CryptoException(
                 CryptoError.CRYPTO_KEY_SERVICE_UNREACHABLE, "x")));
         for (CryptoError e : CryptoError.values()) {
-            assertEquals(e == CryptoError.CRYPTO_CIPHERTEXT_INVALID || e == CryptoError.CRYPTO_KEY_DISABLED,
+            assertEquals(e == CryptoError.CRYPTO_CIPHERTEXT_INVALID || e == CryptoError.CRYPTO_KEY_DISABLED
+                            || e == CryptoError.CRYPTO_WRONG_ENTITY,
                     Unwrapped.isItemError(e));
         }
         assertEquals(CryptoError.CRYPTO_CIPHERTEXT_INVALID, assertThrows(CryptoException.class,

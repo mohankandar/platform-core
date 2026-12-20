@@ -7,3 +7,7 @@ path "transit/keys/+" {
 path "transit/keys/+/config" {
   capabilities = ["update"]
 }
+# Finding the customer's entity keys: the names of the keys only, never their material.
+path "transit/keys" {
+  capabilities = ["list"]
+}

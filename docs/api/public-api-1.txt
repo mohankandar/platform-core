@@ -1,4 +1,5 @@
 com.documentplatform.crypto.CryptoError field static com.documentplatform.crypto.CryptoError CRYPTO_CIPHERTEXT_INVALID
+com.documentplatform.crypto.CryptoError field static com.documentplatform.crypto.CryptoError CRYPTO_ENTITY_KEYS_UNSUPPORTED
 com.documentplatform.crypto.CryptoError field static com.documentplatform.crypto.CryptoError CRYPTO_FORMAT_UNKNOWN
 com.documentplatform.crypto.CryptoError field static com.documentplatform.crypto.CryptoError CRYPTO_KEY_DISABLED
 com.documentplatform.crypto.CryptoError field static com.documentplatform.crypto.CryptoError CRYPTO_KEY_MISSING
@@ -12,6 +13,7 @@ com.documentplatform.crypto.CryptoError field static com.documentplatform.crypto
 com.documentplatform.crypto.CryptoError field static com.documentplatform.crypto.CryptoError CRYPTO_SECRET_MISSING
 com.documentplatform.crypto.CryptoError field static com.documentplatform.crypto.CryptoError CRYPTO_SETTINGS_INVALID
 com.documentplatform.crypto.CryptoError field static com.documentplatform.crypto.CryptoError CRYPTO_WRONG_CUSTOMER
+com.documentplatform.crypto.CryptoError field static com.documentplatform.crypto.CryptoError CRYPTO_WRONG_ENTITY
 com.documentplatform.crypto.CryptoError method static com.documentplatform.crypto.CryptoError valueOf[java.lang.String]
 com.documentplatform.crypto.CryptoError method static com.documentplatform.crypto.CryptoError[] values[]
 com.documentplatform.crypto.CryptoError type enum extends java.lang.Enum implements [com.documentplatform.errors.PlatformCode]
@@ -52,6 +54,7 @@ com.documentplatform.crypto.KeyDestruction$Key method static com.documentplatfor
 com.documentplatform.crypto.KeyDestruction$Key method static com.documentplatform.crypto.KeyDestruction$Key destroyed[com.documentplatform.crypto.KeyDestruction$Role, java.lang.String, int]
 com.documentplatform.crypto.KeyDestruction$Key new [com.documentplatform.crypto.KeyDestruction$Role, java.lang.String, int, com.documentplatform.crypto.KeyDestruction$State]
 com.documentplatform.crypto.KeyDestruction$Key type record extends java.lang.Record implements []
+com.documentplatform.crypto.KeyDestruction$Role field static com.documentplatform.crypto.KeyDestruction$Role ENTITY_WRAPPING
 com.documentplatform.crypto.KeyDestruction$Role field static com.documentplatform.crypto.KeyDestruction$Role FINGERPRINT
 com.documentplatform.crypto.KeyDestruction$Role field static com.documentplatform.crypto.KeyDestruction$Role WRAPPING
 com.documentplatform.crypto.KeyDestruction$Role method static com.documentplatform.crypto.KeyDestruction$Role valueOf[java.lang.String]
@@ -62,6 +65,21 @@ com.documentplatform.crypto.KeyDestruction$State field static com.documentplatfo
 com.documentplatform.crypto.KeyDestruction$State method static com.documentplatform.crypto.KeyDestruction$State valueOf[java.lang.String]
 com.documentplatform.crypto.KeyDestruction$State method static com.documentplatform.crypto.KeyDestruction$State[] values[]
 com.documentplatform.crypto.KeyDestruction$State type enum extends java.lang.Enum implements []
+com.documentplatform.crypto.KeyScope method boolean equals[java.lang.Object]
+com.documentplatform.crypto.KeyScope method boolean isEntity[]
+com.documentplatform.crypto.KeyScope method com.documentplatform.crypto.CustomerId customer[]
+com.documentplatform.crypto.KeyScope method int hashCode[]
+com.documentplatform.crypto.KeyScope method java.lang.String entityHex[]
+com.documentplatform.crypto.KeyScope method java.lang.String toString[]
+com.documentplatform.crypto.KeyScope method java.util.Optional<java.util.UUID> entity[]
+com.documentplatform.crypto.KeyScope method static com.documentplatform.crypto.KeyScope customer[com.documentplatform.crypto.CustomerId]
+com.documentplatform.crypto.KeyScope method static com.documentplatform.crypto.KeyScope entity[com.documentplatform.crypto.CustomerId, java.util.UUID]
+com.documentplatform.crypto.KeyScope method static com.documentplatform.crypto.KeyScope of[com.documentplatform.crypto.CustomerId, java.lang.String]
+com.documentplatform.crypto.KeyScope type class final extends java.lang.Object implements []
+com.documentplatform.crypto.KeyScopes method abstract com.documentplatform.crypto.KeyScope forEntity[com.documentplatform.crypto.CustomerId, java.util.UUID]
+com.documentplatform.crypto.KeyScopes method static com.documentplatform.crypto.KeyScopes customerOnly[]
+com.documentplatform.crypto.KeyScopes method static com.documentplatform.crypto.KeyScopes perEntity[]
+com.documentplatform.crypto.KeyScopes type interface extends - implements []
 com.documentplatform.crypto.KeyService field static int MAX_BATCH
 com.documentplatform.crypto.KeyService method abstract byte[] fingerprint[com.documentplatform.crypto.CustomerId, int, byte[]]
 com.documentplatform.crypto.KeyService method abstract byte[] unwrap[com.documentplatform.crypto.CustomerId, java.lang.String]
@@ -74,9 +92,18 @@ com.documentplatform.crypto.KeyService method abstract int versionOf[java.lang.S
 com.documentplatform.crypto.KeyService method abstract java.lang.String id[]
 com.documentplatform.crypto.KeyService method abstract java.lang.String rewrap[com.documentplatform.crypto.CustomerId, java.lang.String]
 com.documentplatform.crypto.KeyService method abstract void createKeys[com.documentplatform.crypto.CustomerId]
+com.documentplatform.crypto.KeyService method byte[] unwrap[com.documentplatform.crypto.KeyScope, java.lang.String]
 com.documentplatform.crypto.KeyService method com.documentplatform.crypto.KeyDestruction destroyCustomerKeys[com.documentplatform.crypto.CustomerId]
+com.documentplatform.crypto.KeyService method com.documentplatform.crypto.KeyService$DataKey newDataKey[com.documentplatform.crypto.KeyScope]
+com.documentplatform.crypto.KeyService method com.documentplatform.crypto.KeyService$KeyVersions wrappingKey[com.documentplatform.crypto.KeyScope]
+com.documentplatform.crypto.KeyService method int keyVersion[java.lang.String]
+com.documentplatform.crypto.KeyService method int rotate[com.documentplatform.crypto.KeyScope]
+com.documentplatform.crypto.KeyService method java.lang.String rewrap[com.documentplatform.crypto.KeyScope, java.lang.String]
 com.documentplatform.crypto.KeyService method java.util.List<byte[]> fingerprints[com.documentplatform.crypto.CustomerId, int, java.util.List<byte[]>]
 com.documentplatform.crypto.KeyService method java.util.List<com.documentplatform.crypto.Unwrapped> unwrapAll[com.documentplatform.crypto.CustomerId, java.util.List<java.lang.String>]
+com.documentplatform.crypto.KeyService method java.util.List<com.documentplatform.crypto.Unwrapped> unwrapAll[com.documentplatform.crypto.KeyScope, java.util.List<java.lang.String>]
+com.documentplatform.crypto.KeyService method java.util.Optional<com.documentplatform.crypto.KeyService$EntityKeys> entityKeys[]
+com.documentplatform.crypto.KeyService method void createKeys[com.documentplatform.crypto.KeyScope]
 com.documentplatform.crypto.KeyService type interface extends - implements []
 com.documentplatform.crypto.KeyService$DataKey method byte[] key[]
 com.documentplatform.crypto.KeyService$DataKey method int version[]
@@ -85,6 +112,16 @@ com.documentplatform.crypto.KeyService$DataKey method java.lang.String wrapped[]
 com.documentplatform.crypto.KeyService$DataKey method void close[]
 com.documentplatform.crypto.KeyService$DataKey new [byte[], java.lang.String, int]
 com.documentplatform.crypto.KeyService$DataKey type class final extends java.lang.Object implements [java.lang.AutoCloseable]
+com.documentplatform.crypto.KeyService$EntityKeys method abstract byte[] unwrap[com.documentplatform.crypto.CustomerId, java.util.UUID, java.lang.String]
+com.documentplatform.crypto.KeyService$EntityKeys method abstract com.documentplatform.crypto.KeyService$DataKey newDataKey[com.documentplatform.crypto.CustomerId, java.util.UUID]
+com.documentplatform.crypto.KeyService$EntityKeys method abstract com.documentplatform.crypto.KeyService$KeyVersions versions[com.documentplatform.crypto.CustomerId, java.util.UUID]
+com.documentplatform.crypto.KeyService$EntityKeys method abstract int rotate[com.documentplatform.crypto.CustomerId, java.util.UUID]
+com.documentplatform.crypto.KeyService$EntityKeys method abstract int versionOf[java.lang.String]
+com.documentplatform.crypto.KeyService$EntityKeys method abstract java.lang.String rewrap[com.documentplatform.crypto.CustomerId, java.util.UUID, java.lang.String]
+com.documentplatform.crypto.KeyService$EntityKeys method abstract java.lang.String wrap[com.documentplatform.crypto.CustomerId, java.util.UUID, byte[]]
+com.documentplatform.crypto.KeyService$EntityKeys method abstract void create[com.documentplatform.crypto.CustomerId, java.util.UUID]
+com.documentplatform.crypto.KeyService$EntityKeys method java.util.List<com.documentplatform.crypto.Unwrapped> unwrapAll[com.documentplatform.crypto.CustomerId, java.util.UUID, java.util.List<java.lang.String>]
+com.documentplatform.crypto.KeyService$EntityKeys type interface extends - implements []
 com.documentplatform.crypto.KeyService$Health method boolean equals[java.lang.Object]
 com.documentplatform.crypto.KeyService$Health method boolean up[]
 com.documentplatform.crypto.KeyService$Health method com.documentplatform.crypto.CryptoError code[]
@@ -168,11 +205,16 @@ com.documentplatform.crypto.envelope.EnvelopeInfo type record extends java.lang.
 com.documentplatform.crypto.envelope.RecordCipher field static java.lang.String ENVELOPE_PREFIX
 com.documentplatform.crypto.envelope.RecordCipher field static java.lang.String ITEM_PREFIX
 com.documentplatform.crypto.envelope.RecordCipher method com.documentplatform.crypto.envelope.RecordCipher$RecordKey newKey[com.documentplatform.crypto.CustomerId, java.lang.String]
+com.documentplatform.crypto.envelope.RecordCipher method com.documentplatform.crypto.envelope.RecordCipher$RecordKey newKey[com.documentplatform.crypto.KeyScope, java.lang.String]
 com.documentplatform.crypto.envelope.RecordCipher method com.documentplatform.crypto.envelope.RecordCipher$RecordKey openKey[com.documentplatform.crypto.CustomerId, java.lang.String, java.lang.String]
+com.documentplatform.crypto.envelope.RecordCipher method com.documentplatform.crypto.envelope.RecordCipher$RecordKey openKey[com.documentplatform.crypto.KeyScope, java.lang.String, java.lang.String]
 com.documentplatform.crypto.envelope.RecordCipher method int keyVersion[java.lang.String]
 com.documentplatform.crypto.envelope.RecordCipher method java.lang.String rewrap[com.documentplatform.crypto.CustomerId, java.lang.String]
+com.documentplatform.crypto.envelope.RecordCipher method java.lang.String rewrap[com.documentplatform.crypto.KeyScope, java.lang.String]
 com.documentplatform.crypto.envelope.RecordCipher method java.util.List<com.documentplatform.crypto.envelope.RecordCipher$OpenedKey> openKeys[com.documentplatform.crypto.CustomerId, java.util.List<com.documentplatform.crypto.envelope.RecordCipher$StoredKey>]
+com.documentplatform.crypto.envelope.RecordCipher method java.util.List<com.documentplatform.crypto.envelope.RecordCipher$OpenedKey> openKeys[com.documentplatform.crypto.KeyScope, java.util.List<com.documentplatform.crypto.envelope.RecordCipher$StoredKey>]
 com.documentplatform.crypto.envelope.RecordCipher method static com.documentplatform.crypto.CustomerId customerOf[java.lang.String]
+com.documentplatform.crypto.envelope.RecordCipher method static com.documentplatform.crypto.KeyScope keyOf[java.lang.String]
 com.documentplatform.crypto.envelope.RecordCipher new [com.documentplatform.crypto.KeyService]
 com.documentplatform.crypto.envelope.RecordCipher type class final extends java.lang.Object implements []
 com.documentplatform.crypto.envelope.RecordCipher$OpenedKey method com.documentplatform.crypto.CryptoException failure[]
@@ -198,19 +240,29 @@ com.documentplatform.crypto.envelope.RecordCipher$StoredKey type record extends 
 com.documentplatform.crypto.envelope.StreamCipher field static int VERSION
 com.documentplatform.crypto.envelope.StreamCipher field static java.lang.String FORMAT
 com.documentplatform.crypto.envelope.StreamCipher method com.documentplatform.crypto.envelope.EnvelopeInfo encrypt[com.documentplatform.crypto.CustomerId, java.io.InputStream, java.io.OutputStream] throws [java.io.IOException]
+com.documentplatform.crypto.envelope.StreamCipher method com.documentplatform.crypto.envelope.EnvelopeInfo encrypt[com.documentplatform.crypto.KeyScope, java.io.InputStream, java.io.OutputStream] throws [java.io.IOException]
 com.documentplatform.crypto.envelope.StreamCipher method com.documentplatform.crypto.envelope.EnvelopeInfo rewrap[com.documentplatform.crypto.CustomerId, com.documentplatform.crypto.envelope.EnvelopeInfo]
+com.documentplatform.crypto.envelope.StreamCipher method com.documentplatform.crypto.envelope.EnvelopeInfo rewrap[com.documentplatform.crypto.KeyScope, com.documentplatform.crypto.envelope.EnvelopeInfo]
+com.documentplatform.crypto.envelope.StreamCipher method static com.documentplatform.crypto.KeyScope keyOf[com.documentplatform.crypto.envelope.EnvelopeInfo]
 com.documentplatform.crypto.envelope.StreamCipher method void decrypt[com.documentplatform.crypto.CustomerId, com.documentplatform.crypto.envelope.EnvelopeInfo, java.io.InputStream, java.io.OutputStream] throws [java.io.IOException]
+com.documentplatform.crypto.envelope.StreamCipher method void decrypt[com.documentplatform.crypto.KeyScope, com.documentplatform.crypto.envelope.EnvelopeInfo, java.io.InputStream, java.io.OutputStream] throws [java.io.IOException]
 com.documentplatform.crypto.envelope.StreamCipher new [com.documentplatform.crypto.KeyService]
 com.documentplatform.crypto.envelope.StreamCipher type class final extends java.lang.Object implements []
 com.documentplatform.crypto.envelope.ValueCipher field static int MAX_VALUE_BYTES
 com.documentplatform.crypto.envelope.ValueCipher field static java.lang.String PREFIX
 com.documentplatform.crypto.envelope.ValueCipher method byte[] open[com.documentplatform.crypto.CustomerId, java.lang.String, java.lang.String]
+com.documentplatform.crypto.envelope.ValueCipher method byte[] open[com.documentplatform.crypto.KeyScope, java.lang.String, java.lang.String]
 com.documentplatform.crypto.envelope.ValueCipher method int keyVersion[java.lang.String]
 com.documentplatform.crypto.envelope.ValueCipher method java.lang.String openText[com.documentplatform.crypto.CustomerId, java.lang.String, java.lang.String]
+com.documentplatform.crypto.envelope.ValueCipher method java.lang.String openText[com.documentplatform.crypto.KeyScope, java.lang.String, java.lang.String]
 com.documentplatform.crypto.envelope.ValueCipher method java.lang.String rewrap[com.documentplatform.crypto.CustomerId, java.lang.String]
+com.documentplatform.crypto.envelope.ValueCipher method java.lang.String rewrap[com.documentplatform.crypto.KeyScope, java.lang.String]
 com.documentplatform.crypto.envelope.ValueCipher method java.lang.String seal[com.documentplatform.crypto.CustomerId, java.lang.String, byte[]]
 com.documentplatform.crypto.envelope.ValueCipher method java.lang.String seal[com.documentplatform.crypto.CustomerId, java.lang.String, java.lang.String]
+com.documentplatform.crypto.envelope.ValueCipher method java.lang.String seal[com.documentplatform.crypto.KeyScope, java.lang.String, byte[]]
+com.documentplatform.crypto.envelope.ValueCipher method java.lang.String seal[com.documentplatform.crypto.KeyScope, java.lang.String, java.lang.String]
 com.documentplatform.crypto.envelope.ValueCipher method static com.documentplatform.crypto.CustomerId customerOf[java.lang.String]
+com.documentplatform.crypto.envelope.ValueCipher method static com.documentplatform.crypto.KeyScope keyOf[java.lang.String]
 com.documentplatform.crypto.envelope.ValueCipher new [com.documentplatform.crypto.KeyService]
 com.documentplatform.crypto.envelope.ValueCipher type class final extends java.lang.Object implements []
 com.documentplatform.crypto.fingerprint.Fingerprinter method com.documentplatform.crypto.fingerprint.Fingerprinter$Fingerprint fingerprint[com.documentplatform.crypto.CustomerId, java.lang.String, java.lang.String]
@@ -301,6 +353,7 @@ com.documentplatform.crypto.testkit.InMemoryKeyService method java.lang.String r
 com.documentplatform.crypto.testkit.InMemoryKeyService method java.lang.String toString[]
 com.documentplatform.crypto.testkit.InMemoryKeyService method java.util.List<byte[]> fingerprints[com.documentplatform.crypto.CustomerId, int, java.util.List<byte[]>]
 com.documentplatform.crypto.testkit.InMemoryKeyService method java.util.List<com.documentplatform.crypto.Unwrapped> unwrapAll[com.documentplatform.crypto.CustomerId, java.util.List<java.lang.String>]
+com.documentplatform.crypto.testkit.InMemoryKeyService method java.util.Optional<com.documentplatform.crypto.KeyService$EntityKeys> entityKeys[]
 com.documentplatform.crypto.testkit.InMemoryKeyService method void createKeys[com.documentplatform.crypto.CustomerId]
 com.documentplatform.crypto.testkit.InMemoryKeyService method void setLowestUsable[com.documentplatform.crypto.CustomerId, int]
 com.documentplatform.crypto.testkit.InMemoryKeyService new []
@@ -355,6 +408,7 @@ com.documentplatform.crypto.vault.VaultEnvironment$Connection new [com.documentp
 com.documentplatform.crypto.vault.VaultEnvironment$Connection type record extends java.lang.Record implements [java.lang.AutoCloseable]
 com.documentplatform.crypto.vault.VaultKeyService field static java.lang.String DEFAULT_MOUNT
 com.documentplatform.crypto.vault.VaultKeyService field static java.lang.String DEFAULT_PREFIX
+com.documentplatform.crypto.vault.VaultKeyService field static java.lang.String ENTITY_INFIX
 com.documentplatform.crypto.vault.VaultKeyService field static java.lang.String FINGERPRINT_SUFFIX
 com.documentplatform.crypto.vault.VaultKeyService field static java.lang.String ID
 com.documentplatform.crypto.vault.VaultKeyService method byte[] fingerprint[com.documentplatform.crypto.CustomerId, int, byte[]]
@@ -371,8 +425,10 @@ com.documentplatform.crypto.vault.VaultKeyService method java.lang.String id[]
 com.documentplatform.crypto.vault.VaultKeyService method java.lang.String rewrap[com.documentplatform.crypto.CustomerId, java.lang.String]
 com.documentplatform.crypto.vault.VaultKeyService method java.lang.String toString[]
 com.documentplatform.crypto.vault.VaultKeyService method java.lang.String wrappingKeyName[com.documentplatform.crypto.CustomerId]
+com.documentplatform.crypto.vault.VaultKeyService method java.lang.String wrappingKeyName[com.documentplatform.crypto.KeyScope]
 com.documentplatform.crypto.vault.VaultKeyService method java.util.List<byte[]> fingerprints[com.documentplatform.crypto.CustomerId, int, java.util.List<byte[]>]
 com.documentplatform.crypto.vault.VaultKeyService method java.util.List<com.documentplatform.crypto.Unwrapped> unwrapAll[com.documentplatform.crypto.CustomerId, java.util.List<java.lang.String>]
+com.documentplatform.crypto.vault.VaultKeyService method java.util.Optional<com.documentplatform.crypto.KeyService$EntityKeys> entityKeys[]
 com.documentplatform.crypto.vault.VaultKeyService method void createKeys[com.documentplatform.crypto.CustomerId]
 com.documentplatform.crypto.vault.VaultKeyService new [com.documentplatform.crypto.vault.VaultClient, java.lang.String, java.lang.String]
 com.documentplatform.crypto.vault.VaultKeyService new [com.documentplatform.crypto.vault.VaultClient]
@@ -1442,6 +1498,7 @@ com.documentplatform.fields.values.FieldValues field static java.lang.String ERA
 com.documentplatform.fields.values.FieldValues method boolean rewrap[com.documentplatform.fields.values.RecordRef]
 com.documentplatform.fields.values.FieldValues method com.documentplatform.fields.FieldValuesCheck valuesCheck[]
 com.documentplatform.fields.values.FieldValues method com.documentplatform.fields.values.FieldValues in[java.sql.Connection]
+com.documentplatform.fields.values.FieldValues method com.documentplatform.fields.values.FieldValues withKeyScopes[com.documentplatform.crypto.KeyScopes]
 com.documentplatform.fields.values.FieldValues method com.documentplatform.fields.values.FieldValues$Claim claim[com.documentplatform.fields.values.RecordRef, java.util.Map<java.lang.String, ? extends java.util.List<? extends com.documentplatform.fields.FieldValue>>]
 com.documentplatform.fields.values.FieldValues method com.documentplatform.fields.values.FieldValues$Erased erase[com.documentplatform.fields.values.RecordRef]
 com.documentplatform.fields.values.FieldValues method com.documentplatform.fields.values.FieldValues$SearchStatus searchStatus[]

@@ -30,6 +30,13 @@ public enum CryptoError implements com.documentplatform.errors.PlatformCode {
     CRYPTO_SECRET_MISSING,
     /** The data belongs to another customer than the one asked for. Refused before any key is used. */
     CRYPTO_WRONG_CUSTOMER,
+    /**
+     * The data belongs to another entity than the one asked for, or to an entity when the customer's own key was
+     * asked for. Refused before any key is used.
+     */
+    CRYPTO_WRONG_ENTITY,
+    /** An entity's key was asked for, but the key service in use has no keys per entity. */
+    CRYPTO_ENTITY_KEYS_UNSUPPORTED,
     /** The data was protected by another key service than the one configured. */
     CRYPTO_KEY_SERVICE_MISMATCH,
     /** The ciphertext was changed, cut short, or does not belong with its context: authentication failed. */
