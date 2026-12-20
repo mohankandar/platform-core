@@ -83,7 +83,8 @@ class CatalogueTest {
                 "com.documentplatform.eraselog.spring.EraseLogConfigException",
                 "com.documentplatform.modelgov.spring.ModelGovConfig$Invalid",
                 "com.documentplatform.identity.spring.PushCallerConfigException",
-                "com.documentplatform.monitoring.spring.MonitoringConfigException");
+                "com.documentplatform.monitoring.spring.MonitoringConfigException",
+                "com.documentplatform.syslog.spring.SyslogConfigException");
         Set<String> codes = new TreeSet<>();
         for (String name : classes) {
             java.lang.reflect.Constructor<?> c = Class.forName(name).getDeclaredConstructor(List.class);

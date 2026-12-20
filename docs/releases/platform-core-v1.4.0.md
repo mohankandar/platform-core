@@ -8,12 +8,13 @@
 
 ## Behaviour change
 
-Two security fixes change what an app does after the upgrade, as exceptions to "new settings keep today's behaviour".
+Three security fixes change what an app does after the upgrade, as exceptions to "new settings keep today's behaviour".
 
 | Module | Before | Now | To get the old behaviour |
 |---|---|---|---|
 | `platform-notifications-spring` | An app with approval types and no `ApproverCheck` bean used the recipient list as the approver list, so a person whose approver role was taken away could still decide | It does not start: `NOTIF_APPROVER_CHECK_MISSING`. Define an `ApproverCheck` | `platform.notifications.approvals.recipients-are-approvers=true` (a warning at each start) |
 | `platform-monitoring-spring` | The support bundle held the settings of every imported config file whose name did not look secret | Only the app's own `application*` files in the default places, the command line and `spring.application.json`. The names of the rest are listed in `configuration-left-out.txt` | Name each file: `platform.monitoring.support-bundle.include-imports=extra.yml` |
+| `platform-setup`, `platform-licensing` (licence command) | The setup command and the licence command connected to a database on another machine without TLS, or with TLS that does not check the server | They refuse it before connecting: `SETUP_DB_ADDRESS_REFUSED` / exit code 2, with `DATABASE_TLS_REQUIRED`. A database on another machine needs `sslmode=verify-full` and `sslrootcert` in the address. A host, service or `sslfactory` parameter in the address is refused too (`docs/install/database.md`) | None: the database rule has no switch |
 
 An app whose settings file sits in an extra location (`spring.config.additional-location`, `spring.config.location`) must name that
 file in `include-imports`, or support no longer sees its settings.
@@ -43,7 +44,7 @@ Known limit: uploaded client certificates stay under the customer's key in 1.4.0
   new case field values under the entity's key. Without it, nothing changes.
 - When it is on, the app does not start while an ACTIVE entity has no key (`CRYPTO_ENTITY_KEY_MISSING_AT_START`; only
   when identity's tables are the app's), and `SlotActivation` with the new `EntityReadiness` hook refuses activate and
-  resume with `ENTITY_NOT_READY` and its reason. `ActivationOutcome` gains a `reason`; its 3-argument constructor stays.
+  resume with `ENTITY_NOT_READY` and its reason. `ActivationOutcome` gains a `reason`; its 3-argument constructor stays, but a record pattern on it needs one more component.
 - Install guide: `docs/install/crypto.md` section 4a.
 
 **Old key versions** (`platform-crypto`, `-spring`, `platform-fields`, `platform-integration`):
@@ -64,6 +65,15 @@ Known limit: uploaded client certificates stay under the customer's key in 1.4.0
   that an app's own store may implement); `StoredRecord` gains `wrapEntity` and `wrapVersion` (its 9-argument
   constructor stays).
 
+## New
+
+- `platform-database` and `platform-database-spring`: every Hikari pool of the app has its address checked (a database on another
+  machine only over `sslmode=verify-full`) and carries time limits, `platform.database.statement-timeout` (120s),
+  `idle-in-transaction-timeout` (600s) and `socket-timeout` (150s): shorter allowed, longer refused. An app that adds
+  `platform-database-spring` needs no code; a pool setting that would replace the limits stops the start
+  (`DATABASE_*` codes, `docs/install/database.md`). Uses HikariCP 7.1.0 (Apache 2.0), the version Spring Boot 4.2 manages,
+  as an optional dependency.
+
 ## Also changed
 
 - `platform-crypto`: `Unwrapped.isItemError` is also true for `CRYPTO_WRONG_ENTITY`. A call that passes a bare `null` as
@@ -73,5 +83,16 @@ Known limit: uploaded client certificates stay under the customer's key in 1.4.0
   UUID form.
 - `platform-monitoring`: `DiagnosticBundle.Inputs` has a last component `leftOutSources`; its 5-argument constructor stays. (An app that
   deconstructs `Inputs` with a record pattern adds one component.)
+- `platform-errors`: `HasPlatformCode.codeOf(Throwable)`, the first code in a failure's cause chain (never its message; at
+  most 16 levels; a chain that loops ends).
+- `platform-outbound`: `RetryAfter.waitFor(header, now, longest)`, the wait to keep, capped; empty for none, zero or a
+  past date. `parse` is unchanged.
+- `platform-outbound`: `AddressGuard` refuses more for every caller: `metadata.azure.com` always, and `192.0.0.0/24` and
+  `240.0.0.0/4` unless internal addresses are allowed (an app kept these refusals for itself). New
+  `AddressGuard.forInstallation(installation, internalHosts)`: internal addresses for named hosts only, never on the
+  hosted service and never the machine itself (`localhost` may not be named; a named host that resolves to loopback is
+  refused); every existing constructor and call is unchanged.
+- `platform-errors`: `SafeText.url(value)`, a configured URL as it may be logged: scheme, host, port and path; the user
+  part, query and fragment go, and so does a path segment of 16+ characters mixing letters and digits (a webhook's key).
 - SMTP through `platform.outbound.*` moved to 1.5.0.
 - Build only: GreenMail 2.1.17, maven-surefire-plugin 3.7.0.
