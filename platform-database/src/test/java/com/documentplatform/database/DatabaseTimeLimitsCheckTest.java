@@ -36,6 +36,19 @@ class DatabaseTimeLimitsCheckTest {
     }
 
     @Test
+    void anAddressCannotReplaceTheLimits() {
+        for (String parameter : new String[] {"options=-c%20search_path%3Dx", "socketTimeout=0", "OPTIONS=x"}) {
+            MockEnvironment environment = limits("120", "600", "150")
+                    .withProperty("spring.datasource.url", "jdbc:postgresql://localhost/lexavault?" + parameter);
+            IllegalStateException refused = assertThrows(IllegalStateException.class,
+                    () -> DatabaseTimeLimitsCheck.check(environment), parameter);
+            assertTrue(refused.getMessage().contains("spring.datasource.url"), refused.getMessage());
+        }
+        assertDoesNotThrow(() -> DatabaseTimeLimitsCheck.check(limits("120", "600", "150")
+                .withProperty("spring.datasource.url", "jdbc:postgresql://localhost/lexavault?ApplicationName=lv")));
+    }
+
+    @Test
     void theConnectionWaitsLongerThanTheServerSoTheServerCutsFirstAndSaysWhy() {
         IllegalStateException refused = assertThrows(IllegalStateException.class,
                 () -> DatabaseTimeLimitsCheck.check(limits("120", "600", "120")));

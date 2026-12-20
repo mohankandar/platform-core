@@ -12,7 +12,8 @@ import org.springframework.core.env.Environment;
  *
  * <p>The start stops here, before any bean is made, when a limit is missing or not a whole number of seconds above 0
  * (no limit is not a choice), or when the connection would give up before the server: the server must cut first, so
- * the log says which statement and why.
+ * the log says which statement and why. The database address may not carry {@code options} or {@code socketTimeout}:
+ * the driver lets the address win over these limits.
  */
 public final class DatabaseTimeLimitsCheck implements ApplicationContextInitializer<ConfigurableApplicationContext> {
     public static final String STATEMENT = "securedoc.database.statement-timeout-seconds";
@@ -28,6 +29,16 @@ public final class DatabaseTimeLimitsCheck implements ApplicationContextInitiali
         long statement = seconds(environment, STATEMENT);
         seconds(environment, IDLE_IN_TRANSACTION);
         long socket = seconds(environment, SOCKET);
+        String url = environment.getProperty("spring.datasource.url", "");
+        int query = url.indexOf('?');
+        for (String pair : query < 0 ? new String[0] : url.substring(query + 1).split("&")) {
+            int eq = pair.indexOf('=');
+            String name = (eq < 0 ? pair : pair.substring(0, eq)).trim();
+            if (name.equalsIgnoreCase("options") || name.equalsIgnoreCase("socketTimeout")) {
+                throw new IllegalStateException("spring.datasource.url may not set " + name
+                        + ": it would replace the database time limits (securedoc.database.*).");
+            }
+        }
         if (socket <= statement) {
             throw new IllegalStateException(SOCKET + " must be above " + STATEMENT
                     + ", so the database cuts a long statement before the connection gives up on it.");
