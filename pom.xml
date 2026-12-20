@@ -44,6 +44,7 @@
         <module>platform-model-governance-spring</module>
         <module>platform-syslog</module>
         <module>platform-syslog-testkit</module>
+        <module>platform-syslog-spring</module>
         <module>platform-app-check</module>
         <module>platform-error-catalogue</module>
     </modules>

@@ -40,6 +40,7 @@
         <dependency><groupId>com.documentplatform.platform</groupId><artifactId>platform-integration-spring</artifactId><scope>test</scope></dependency>
         <dependency><groupId>com.documentplatform.platform</groupId><artifactId>platform-licensing-spring</artifactId><scope>test</scope></dependency>
         <dependency><groupId>com.documentplatform.platform</groupId><artifactId>platform-model-governance-spring</artifactId><scope>test</scope></dependency>
+        <dependency><groupId>com.documentplatform.platform</groupId><artifactId>platform-syslog-spring</artifactId><scope>test</scope></dependency>
         <dependency><groupId>com.documentplatform.platform</groupId><artifactId>platform-monitoring-spring</artifactId><scope>test</scope></dependency>
         <dependency><groupId>com.documentplatform.platform</groupId><artifactId>platform-notifications-spring</artifactId><scope>test</scope></dependency>
         <dependency><groupId>com.documentplatform.platform</groupId><artifactId>platform-outbound-spring</artifactId><scope>test</scope></dependency>
