@@ -48,7 +48,12 @@ public final class ImagesToPdf {
     }
 
     /**
-     * Converts the inputs, in order, into one PDF written to {@code out} (not closed).
+     * Converts the inputs, in order, into one PDF written to {@code out} (not closed). Nothing is written to
+     * {@code out} unless every page succeeded; only {@code IMG_OUTPUT_FAILED} while copying the finished PDF can leave
+     * part of it in {@code out}, for the app to discard.
+     *
+     * <p>Memory: about twice the decoded size of one page at a time ({@code maxPageBytes} bounds it), plus the
+     * input being converted; size the heap from those limits.
      *
      * @throws ImageException with the input's position and page: {@code IMG_EMPTY}, {@code IMG_TOO_MANY_INPUTS},
      *                        {@code IMG_TOO_LARGE}, {@code IMG_FORMAT_UNSUPPORTED}, {@code IMG_DAMAGED},
@@ -65,18 +70,21 @@ public final class ImagesToPdf {
                 : Path.of(System.getProperty("java.io.tmpdir"));
         Path pdf = null;
         List<PdfResult.Input> done = new ArrayList<>();
-        try (PdfBuilder builder = new PdfBuilder(folder, limits.pageSize(), limits.pdfA())) {
-            for (int i = 0; i < inputs.size(); i++) {
-                done.add(one(inputs.get(i), i, builder));
-            }
-            pdf = Files.createTempFile(folder, "platform-images-", ".pdf");
-            builder.save(pdf);
-            int pages = builder.pages();
-            try {
-                Files.copy(pdf, out);
-            } catch (IOException e) {
-                throw new ImageException(ImageCode.IMG_OUTPUT_FAILED, -1, 0, null);
-            }
+        int pages;
+        try {
+            try (PdfBuilder builder = new PdfBuilder(folder, limits.pageSize(), limits.pdfA())) {
+                for (int i = 0; i < inputs.size(); i++) {
+                    done.add(one(inputs.get(i), i, builder));
+                }
+                pdf = Files.createTempFile(folder, "platform-images-", ".pdf");
+                try {
+                    builder.save(pdf);
+                } catch (RuntimeException e) {
+                    throw new ImageException(ImageCode.IMG_OUTPUT_FAILED, -1, 0, null);
+                }
+                pages = builder.pages();
+            } // closed (its cache files deleted) before the PDF goes out: a close failure cannot undo a delivery
+            Files.copy(pdf, out);
             return new PdfResult(pages, done, limits.pdfA());
         } catch (IOException e) {
             throw new ImageException(ImageCode.IMG_OUTPUT_FAILED, -1, 0, null);
@@ -115,7 +123,7 @@ public final class ImagesToPdf {
                             if (img.getWidth() != p.width() || img.getHeight() != p.height()) {
                                 throw Refusal.damaged(p.number());
                             }
-                            builder.add(img, p);
+                            add(() -> builder.add(img, p), p.number());
                             sizes.add(new PdfResult.Pixels((int) p.width(), (int) p.height()));
                         }
                     }
@@ -126,7 +134,7 @@ public final class ImagesToPdf {
                     if (limits.pdfA() && j.components() == 4) throw Refusal.unsupported(1, "CMYK JPEG in PDF/A");
                     interrupted(i, 1);
                     Decode.checkJpeg(j.embedded());
-                    builder.addJpeg(j);
+                    add(() -> builder.addJpeg(j), 1);
                     sizes.add(new PdfResult.Pixels((int) j.page().width(), (int) j.page().height()));
                 }
                 case PNG -> {
@@ -137,13 +145,28 @@ public final class ImagesToPdf {
                     try (Decode.Pages reader = new Decode.Pages(b, "png", true)) {
                         img = reader.read(1);
                     }
-                    builder.add(img, p);
+                    BufferedImage decoded = img;
+                    add(() -> builder.add(decoded, p), 1);
                     sizes.add(new PdfResult.Pixels((int) p.width(), (int) p.height()));
                 }
             }
             return new PdfResult.Input(f, sizes);
         } catch (Refusal r) {
             throw new ImageException(r.code, i, r.page, r.what);
+        }
+    }
+
+    @FunctionalInterface
+    private interface Adding {
+        void run() throws IOException;
+    }
+
+    /** A page into the PDF: PDFBox failing on what was decoded is that page's damage, never PDFBox's own text. */
+    private static void add(Adding a, int page) throws IOException {
+        try {
+            a.run();
+        } catch (RuntimeException e) {
+            throw Refusal.damaged(page);
         }
     }
 

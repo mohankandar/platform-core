@@ -38,7 +38,7 @@ final class TiffScan {
         while (ifd != 0) {
             if (number > room) throw new Refusal(ImageCode.IMG_TOO_MANY_PAGES, number, null);
             if (ifd < 8 || ifd + 2 > b.length || !seen.add(ifd)) throw Refusal.damaged(number);
-            Page p = t.page((int) ifd, number);
+            Page p = t.page((int) ifd, number, limits);
             p.check(limits);
             pages.add(p);
             ifd = t.u32(ifd + 2 + 12L * t.u16(ifd, number), number);
@@ -48,7 +48,7 @@ final class TiffScan {
         return pages;
     }
 
-    private Page page(int ifd, int number) {
+    private Page page(int ifd, int number, ImageLimits limits) {
         int n = u16(ifd, number);
         if (n == 0 || n > MAX_ENTRIES || ifd + 2 + 12L * n + 4 > b.length) throw Refusal.damaged(number);
         long width = -1;
@@ -64,6 +64,9 @@ final class TiffScan {
         long[] stripCounts = null;
         long[] tileOffsets = null;
         long[] tileCounts = null;
+        long tileWidth = 0;
+        long tileLength = 0;
+        boolean floating = false;
         for (int i = 0; i < n; i++) {
             int e = ifd + 2 + i * 12;
             int tag = u16(e, number);
@@ -81,6 +84,11 @@ final class TiffScan {
                 case 296 -> unit = (int) first(e, number);
                 case 273 -> stripOffsets = values(e, number);
                 case 279 -> stripCounts = values(e, number);
+                case 322 -> tileWidth = first(e, number);
+                case 323 -> tileLength = first(e, number);
+                case 339 -> {
+                    for (long v : values(e, number)) floating |= v == 3;
+                }
                 case 324 -> tileOffsets = values(e, number);
                 case 325 -> tileCounts = values(e, number);
                 default -> {
@@ -90,6 +98,18 @@ final class TiffScan {
         if (compression == 6) throw Refusal.unsupported(number, "TIFF compression 6 (old-style JPEG)");
         if (!COMPRESSIONS.contains(compression)) throw Refusal.unsupported(number, "TIFF compression " + compression);
         if (width <= 0 || height <= 0) throw Refusal.damaged(number);
+        if (floating) throw Refusal.unsupported(number, "TIFF floating-point samples");
+        if (bits > 16) throw Refusal.unsupported(number, "TIFF " + bits + "-bit samples");
+        if (tileOffsets != null) {
+            // the decoder sizes its buffers from the tile: a huge tile on a small page is refused before it is made
+            if (tileWidth <= 0 || tileLength <= 0) throw Refusal.damaged(number);
+            Page tile = new Page(number, tileWidth, tileLength, samples, bits, 1, 0, 0);
+            try {
+                tile.check(limits);
+            } catch (Refusal tooLarge) {
+                throw Refusal.damaged(number);
+            }
+        }
         boolean strips = stripOffsets != null;
         long[] offsets = strips ? stripOffsets : tileOffsets;
         long[] counts = strips ? stripCounts : tileCounts;

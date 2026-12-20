@@ -87,6 +87,12 @@ public final class TestImages {
 
     /** A TIFF with its resolution and {@code Orientation} tag (1 to 8; 1 is not written). */
     public static byte[] tiff(TiffCompression c, Colour colour, int pages, int w, int h, int dpi, int orientation) {
+        return tiff(c, colour, pages, w, h, dpi, orientation, 0);
+    }
+
+    /** A tiled TIFF (tiles of {@code tile} x {@code tile} pixels, a multiple of 16); 0 writes strips. */
+    public static byte[] tiff(TiffCompression c, Colour colour, int pages, int w, int h, int dpi, int orientation,
+                              int tile) {
         if (c.bilevelOnly() && colour != Colour.BILEVEL) throw new IllegalArgumentException("CCITT is bilevel only");
         try {
             ImageWriter writer = jdkWriter("tiff");
@@ -97,6 +103,10 @@ public final class TestImages {
                 if (c.jdkName != null) {
                     p.setCompressionMode(ImageWriteParam.MODE_EXPLICIT);
                     p.setCompressionType(c.jdkName);
+                }
+                if (tile > 0) {
+                    p.setTilingMode(ImageWriteParam.MODE_EXPLICIT);
+                    p.setTiling(tile, tile, 0, 0);
                 }
                 writer.prepareWriteSequence(null);
                 for (int i = 0; i < pages; i++) {

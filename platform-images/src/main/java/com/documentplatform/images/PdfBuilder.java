@@ -50,6 +50,8 @@ final class PdfBuilder implements Closeable {
     private static final double DEFAULT_DPI = 200;
     private static final double MIN_DPI = 50;
     private static final double MAX_DPI = 1200;
+    static final float MIN_UNITS = 3;
+    static final float MAX_UNITS = 14_400;
 
     private final PDDocument doc;
     private final PageSize size;
@@ -101,7 +103,15 @@ final class PdfBuilder implements Closeable {
         float left = 0;
         float bottom = 0;
         if (size.fromResolution()) {
-            box = new PDRectangle(w, h);
+            // PDF limits a page to 3 .. 14400 units (PDF/A-2 6.1.13; viewers refuse larger pages)
+            float down = Math.min(1, MAX_UNITS / Math.max(w, h));
+            w *= down;
+            h *= down;
+            float bw = Math.max(w, MIN_UNITS);
+            float bh = Math.max(h, MIN_UNITS);
+            box = new PDRectangle(bw, bh);
+            left = (bw - w) / 2;
+            bottom = (bh - h) / 2;
         } else {
             box = new PDRectangle(size.width(), size.height());
             float scale = Math.min(1, Math.min((size.width() - 2 * size.margin()) / w,

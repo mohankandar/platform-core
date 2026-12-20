@@ -81,6 +81,25 @@ class DamagedTest {
     }
 
     @Test
+    void aTileClaimingAHugeSizeIsRefusedBeforeItIsMade() {
+        byte[] tiled = TestImages.tiff(TiffCompression.DEFLATE, Colour.RGB, 1, 400, 300, 100, 1, 128);
+        assertTimeoutPreemptively(Duration.ofSeconds(10), () -> {
+            assertDamaged(Damaged.tiffClaimingTile(tiled, 60_000, 60_000), 1);
+            assertDamaged(Damaged.tiffClaimingTile(tiled, 29_984, 29_984), 1); // each side allowed, the area not
+            // one tile on the page, so the tile count still fits the claim: the reader would size its buffer from it
+            byte[] oneTile = TestImages.tiff(TiffCompression.DEFLATE, Colour.RGB, 1, 100, 100, 100, 1, 128);
+            assertDamaged(Damaged.tiffClaimingTile(oneTile, 20_000, 20_000), 1);
+        });
+    }
+
+    @Test
+    void deepAndFloatingPointSamplesAreRefusedByName() {
+        assertUnsupported(Damaged.tiffBits(TestImages.tiff(TiffCompression.LZW, Colour.GREY, 1), 32),
+                "TIFF 32-bit samples");
+        assertUnsupported(Damaged.tiffFloatSamples(TIFF), "TIFF floating-point samples");
+    }
+
+    @Test
     void oldStyleJpegInTiffAndBigTiffAreRefusedByName() {
         assertUnsupported(Damaged.tiffCompression(TIFF, 6), "TIFF compression 6 (old-style JPEG)");
         assertUnsupported(Damaged.tiffCompression(TIFF, 34712), "TIFF compression 34712");

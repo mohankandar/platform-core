@@ -57,6 +57,33 @@ public final class Damaged {
         return t.bytes();
     }
 
+    /** The first page of a tiled TIFF claims tiles of {@code w} x {@code h} pixels (the data stays as it was). */
+    public static byte[] tiffClaimingTile(byte[] tiledTiff, long w, long h) {
+        Tiff t = new Tiff(tiledTiff);
+        t.setLong(t.firstIfd(), 322, w);
+        t.setLong(t.firstIfd(), 323, h);
+        return t.bytes();
+    }
+
+    /** The first page's first BitsPerSample value set to {@code bits}. */
+    public static byte[] tiffBits(byte[] tiff, int bits) {
+        Tiff t = new Tiff(tiff);
+        t.setFirstValue(t.firstIfd(), 258, bits);
+        return t.bytes();
+    }
+
+    /**
+     * The first page says its samples are floating point (SampleFormat 3), by turning its ResolutionUnit entry into a
+     * SampleFormat entry.
+     */
+    public static byte[] tiffFloatSamples(byte[] tiff) {
+        Tiff t = new Tiff(tiff);
+        int e = t.entry(t.firstIfd(), 296);
+        t.buf.putShort(e, (short) 339);
+        t.setShort(t.firstIfd(), 339, 3);
+        return t.bytes();
+    }
+
     /** The first page's compression tag set to {@code compression} (6 = old-style JPEG). */
     public static byte[] tiffCompression(byte[] tiff, int compression) {
         Tiff t = new Tiff(tiff);
@@ -204,7 +231,7 @@ public final class Damaged {
 
     private static final class Tiff {
         private final byte[] b;
-        private final ByteBuffer buf;
+        final ByteBuffer buf;
 
         Tiff(byte[] tiff) {
             b = tiff.clone();

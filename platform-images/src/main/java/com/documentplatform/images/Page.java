@@ -14,10 +14,10 @@ package com.documentplatform.images;
  */
 record Page(int number, long width, long height, int samples, int bits, int orientation, double dpiX, double dpiY) {
 
-    /** The decoded size in bytes, as the JDK readers hold it (1-bit pages packed, up to 8 bits a byte, else 2). */
+    /** The decoded size in bytes, as the JDK readers hold it (1-bit pages packed, else whole bytes per sample). */
     long decodedBytes() {
         if (bits == 1 && samples == 1) return (width + 7) / 8 * height;
-        return width * height * samples * (bits <= 8 ? 1 : 2);
+        return width * height * samples * ((bits + 7) / 8);
     }
 
     /** Refuses the page when it is over a limit, naming the limit. */

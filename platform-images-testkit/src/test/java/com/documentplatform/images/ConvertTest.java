@@ -210,6 +210,25 @@ class ConvertTest {
         }
     }
 
+    @Test
+    void aTiledTiffIsConverted() throws IOException {
+        try (PDDocument doc = open(pdf(images(), TestImages.tiff(TiffCompression.DEFLATE, Colour.RGB, 2, 400, 300,
+                100, 1, 128)))) {
+            assertEquals(2, doc.getNumberOfPages());
+            assertTrue(red(render(doc, 1, 36), 0.2, 0.2));
+        }
+    }
+
+    @Test
+    void thePageStaysWithinTheSizesPdfAllows() throws IOException {
+        // 20000 pixels at 50 dpi would be 28800 points wide; 4 pixels at 1200 dpi would be 0.24 points
+        try (PDDocument doc = open(pdf(images(), TestImages.tiff(TiffCompression.CCITT_T6, Colour.BILEVEL, 1, 20_000,
+                1000, 50, 1), TestImages.png(PngKind.GREY, 4, 4, 1200, null)))) {
+            assertSize(doc.getPage(0), 14_400, 720);
+            assertSize(doc.getPage(1), 3, 3);
+        }
+    }
+
     @ParameterizedTest
     @ValueSource(ints = {1, 2, 3, 4, 5, 6, 7, 8})
     void aJpegIsTurnedTheWayItsExifSays(int orientation) throws IOException {

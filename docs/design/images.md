@@ -54,7 +54,8 @@ PdfResult r = images.convert(List.of(ImageInput.of(path1), ImageInput.of(stream2
   that wants to refuse early. The file's name and the declared content type are never trusted.
 - `PageSize`: `FROM_RESOLUTION` (default: the size the image says, from TIFF X/YResolution, JFIF density or PNG
   pHYs; 200 dpi when missing or outside 50 to 1200 dpi) or `FIT` to a fixed page (`LETTER`, `A4`) with margins.
-  The image is never upscaled.
+  The image is never upscaled. **(built)** A page from the resolution stays within the 3 to 14400 units PDF allows
+  (PDF/A-2 6.1.13): a larger one is scaled down to fit, a smaller one gets a 3-unit page with the image centred.
 - Orientation: the EXIF orientation of a JPEG and the TIFF `Orientation` tag are applied (a phone photo comes out
   upright). For a JPEG this is done with the page's transformation matrix, not by decoding, so the JPEG still goes
   in as it is.
@@ -80,7 +81,12 @@ allocating its pixels.
 - TIFF pages are counted by walking the IFD chain with a set of offsets seen: a loop, an offset beyond the file or
   more IFDs than the page limit stops at once (`IMG_DAMAGED` or `IMG_TOO_MANY_PAGES`). The JDK reader is never asked
   for "all pages".
-- A page is decoded, written and dropped before the next one is read: memory is one page at a time.
+- **(built)** A tiled TIFF's tile size is checked like a page (side, pixels, decoded bytes; over a limit is
+  `IMG_DAMAGED`): the decoder sizes its buffers from the tile. Samples of more than 16 bits and floating-point samples
+  are refused by name. Decoded bytes count whole bytes per sample.
+- A page is decoded, written and dropped before the next one is read: memory is one page at a time. **(built)** Peak
+  memory is about twice the decoded page (an 8-bit copy, progressive JPEG buffers) plus the input itself; apps size
+  the heap from `maxPageBytes` and `maxInputBytes`.
 - Bounds are checked when `ImageLimits` is built (`IMG_LIMITS_INVALID` naming the limit).
 - No time limit inside the library: with the pixel limits, the worst page decodes in seconds. An app that converts
   on a request thread can run `convert` on its own executor with a timeout; `convert` stops between pages when its

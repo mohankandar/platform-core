@@ -64,9 +64,11 @@ class MetadataAndPdfATest {
         ByteArrayOutputStream out = new ByteArrayOutputStream();
         PdfResult r = images.convert(Pdfs.inputs(TestImages.tiff(TiffCompression.CCITT_T6, Colour.BILEVEL, 2),
                 TestImages.jpegWithMetadata(PLANTED), TestImages.jpegOriented(6), TestImages.png(PngKind.RGB_ALPHA),
-                TestImages.png(PngKind.GREY_16), TestImages.tiff(TiffCompression.LZW, Colour.GREY, 1)), out);
+                TestImages.png(PngKind.GREY_16), TestImages.tiff(TiffCompression.LZW, Colour.GREY, 1),
+                TestImages.tiff(TiffCompression.CCITT_T6, Colour.BILEVEL, 1, 20_000, 1000, 50, 1),
+                TestImages.png(PngKind.GREY, 4, 4, 1200, null)), out);
         assertTrue(r.pdfA());
-        assertEquals(7, r.pages());
+        assertEquals(9, r.pages());
         assertPdfA2b(out.toByteArray());
         assertFalse(Pdfs.everything(out.toByteArray()).contains(PLANTED));
     }
