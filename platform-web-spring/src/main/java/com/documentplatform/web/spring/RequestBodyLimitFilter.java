@@ -26,8 +26,9 @@ import java.util.Objects;
 /**
  * Every request body that is not a file has a size limit, whatever endpoint it is for and whether or not its length was
  * announced. A body whose announced length is over the limit is refused before it is read; one that comes without a
- * length, or with a wrong one, is refused as soon as more than the limit has been read. Files (the exempt content types)
- * keep the endpoint's own limits.
+ * length, or with a wrong one, is refused as soon as more than the limit has been read. A body of a file type (the
+ * exempt content types) has the larger file limit instead: the caller chooses the content type, so no body is ever
+ * unlimited, and an endpoint for files sets its own, smaller limit.
  *
  * <p>The refusal is a {@link RequestTooLargeException} ({@link WebCode#WEB_REQUEST_TOO_LARGE}, HTTP 413). Before the
  * body is read it goes to the app's {@link HandlerExceptionResolver}, so the app's own error handler answers in the
@@ -38,17 +39,21 @@ import java.util.Objects;
 public final class RequestBodyLimitFilter extends OncePerRequestFilter {
 
     private final long limit;
+    private final long fileLimit;
     private final List<String> exemptTypes;
     private final HandlerExceptionResolver errors;
 
     /**
      * @param limit       the largest body in bytes, at least 1
-     * @param exemptTypes lower-case {@code type/subtype} or {@code type/*}
+     * @param fileLimit   the largest body of a file type in bytes, at least {@code limit}
+     * @param exemptTypes the file types: lower-case {@code type/subtype} or {@code type/*}
      * @param errors      the app's resolver; null answers a bare 413
      */
-    public RequestBodyLimitFilter(long limit, List<String> exemptTypes, HandlerExceptionResolver errors) {
+    public RequestBodyLimitFilter(long limit, long fileLimit, List<String> exemptTypes, HandlerExceptionResolver errors) {
         if (limit < 1) throw new IllegalArgumentException("the limit must be at least one byte");
+        if (fileLimit < limit) throw new IllegalArgumentException("the file limit must be at least the limit");
         this.limit = limit;
+        this.fileLimit = fileLimit;
         this.exemptTypes = List.copyOf(exemptTypes);
         this.errors = errors;
     }
@@ -58,7 +63,12 @@ public final class RequestBodyLimitFilter extends OncePerRequestFilter {
         return limit;
     }
 
-    /** The content types left out of the limit. */
+    /** The limit in bytes for a body of a file type. */
+    public long fileLimit() {
+        return fileLimit;
+    }
+
+    /** The file types, which have the file limit. */
     public List<String> exemptTypes() {
         return exemptTypes;
     }
@@ -66,17 +76,16 @@ public final class RequestBodyLimitFilter extends OncePerRequestFilter {
     @Override
     protected void doFilterInternal(HttpServletRequest request, HttpServletResponse response, FilterChain chain)
             throws ServletException, IOException {
-        if (isFile(request.getContentType())) {
-            chain.doFilter(request, response);
-        } else if (request.getContentLengthLong() > limit) {
-            refuse(request, response);
+        long applies = isFile(request.getContentType()) ? fileLimit : limit;
+        if (request.getContentLengthLong() > applies) {
+            refuse(request, response, applies);
         } else {
-            chain.doFilter(new Limited(request, limit), response);
+            chain.doFilter(new Limited(request, applies), response);
         }
     }
 
-    private void refuse(HttpServletRequest request, HttpServletResponse response) throws IOException {
-        RequestTooLargeException refused = new RequestTooLargeException(limit);
+    private void refuse(HttpServletRequest request, HttpServletResponse response, long applies) throws IOException {
+        RequestTooLargeException refused = new RequestTooLargeException(applies);
         ModelAndView handled = errors == null ? null : errors.resolveException(request, response, null, refused);
         if (handled == null && !response.isCommitted()) {
             response.sendError(WebCode.WEB_REQUEST_TOO_LARGE.httpStatus().orElse(413));

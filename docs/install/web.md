@@ -13,12 +13,15 @@ its length:
 - a body whose announced length (`Content-Length`) is over the limit is refused before it is read;
 - a body sent without a length, or with a wrong one, is refused as soon as more than the limit has been read.
 
-Files keep the limits of the endpoint that takes them: the content types in `exempt-types` are left alone.
+A body of a file type (the content types in `exempt-types`) has the larger `max-file-body` instead. The caller
+chooses the content type, so no body is ever unlimited. **An endpoint for files sets its own, smaller limit** (for
+example `spring.servlet.multipart.max-file-size`, or a check of the size it reads).
 
 | Property | Default | |
 |---|---|---|
 | `platform.web.max-request-body` | `2MB` | the largest body that is not a file; at least one byte |
-| `platform.web.exempt-types` | `multipart/*,application/pdf` | content types that are files: `type/subtype`, or `type/*` for every subtype. Setting it **replaces** the list; empty leaves nothing out; `*/*` is refused |
+| `platform.web.max-file-body` | `100MB` | the largest body of a file type; at least `max-request-body` |
+| `platform.web.exempt-types` | `multipart/*,application/pdf` | content types that are files: `type/subtype`, or `type/*` for every subtype. Setting it **replaces** the list; empty makes no type a file; `*/*`, `application/*` and `text/*` are refused (they would take in JSON and plain text) |
 
 A wrong setting stops the start with `WEB_SETTINGS_INVALID`, and the start-up message names every setting that is wrong.
 
@@ -28,7 +31,8 @@ The refusal is **HTTP 413** with the code `WEB_REQUEST_TOO_LARGE`:
   the app's own `@ExceptionHandler` answers in the app's error format (`{"code","message","reference","details"}`,
   `docs/design/error-codes.md`). With no resolver, or when none handles it, the answer is a bare 413.
 - **While the body is read** the read throws `RequestTooLargeException`. Spring MVC may wrap it (for example in
-  `HttpMessageNotReadableException`), so the app's handler finds the code with `HasPlatformCode.codeOf(failure)`.
+  `HttpMessageNotReadableException`), so the app's handler finds the code with `HasPlatformCode.codeOf(failure)`
+  and answers 413. **Otherwise Spring answers 400.**
 
 The limit runs after sign-in (`@Order(Ordered.LOWEST_PRECEDENCE - 10)`). An app that needs another rule defines its
 own `RequestBodyLimitFilter` bean, which takes the place of the platform's.

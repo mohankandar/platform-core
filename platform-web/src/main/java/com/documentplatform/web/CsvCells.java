@@ -7,6 +7,9 @@ package com.documentplatform.web;
  * inside quotes, and some read one that starts with a tab or a carriage return the same way (the character is dropped
  * and what follows is read). Such a cell, after any leading spaces, gets a leading {@code '} so it is shown as text.
  * A cell that is only spaces, or empty, is left as it is. Only for CSV; JSON needs none of this.
+ *
+ * <p>A negative number such as {@code -5} becomes {@code '-5} on purpose: a cell is text here, and a number cannot
+ * be told from a formula by its first character (OWASP's CSV injection advice accepts this).
  */
 public final class CsvCells {
 

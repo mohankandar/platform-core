@@ -26,6 +26,7 @@ public class WebAutoConfiguration {
     RequestBodyLimitFilter platformRequestBodyLimitFilter(WebProperties properties,
             @Qualifier("handlerExceptionResolver") ObjectProvider<HandlerExceptionResolver> errors) {
         WebSettings settings = WebSettings.from(properties);
-        return new RequestBodyLimitFilter(settings.maxRequestBody(), settings.exemptTypes(), errors.getIfAvailable());
+        return new RequestBodyLimitFilter(settings.maxRequestBody(), settings.maxFileBody(),
+                settings.exemptTypes(), errors.getIfAvailable());
     }
 }

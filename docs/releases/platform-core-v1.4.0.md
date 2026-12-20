@@ -57,7 +57,7 @@ Known limit: uploaded client certificates stay under the customer's key in 1.4.0
   as an optional dependency.
 - `platform-web` and `platform-web-spring` (in the BOM): the request size limit for every request body that is not a
   file (`platform.web.max-request-body`, default 2 MB; the file types it leaves alone are `platform.web.exempt-types`,
-  default `multipart/*,application/pdf`), refused with HTTP 413 and `WEB_REQUEST_TOO_LARGE` through the app's own error
+  default `multipart/*,application/pdf`, which have the larger `platform.web.max-file-body`, default 100 MB), refused with HTTP 413 and `WEB_REQUEST_TOO_LARGE` through the app's own error
   handling; wrong settings stop the start (`WEB_SETTINGS_INVALID`). `CsvCells` for CSV exports. Guide:
   `docs/install/web.md`.
 - `CsvCells` also catches a cell that starts with a tab or a carriage return (after any leading spaces), which some
