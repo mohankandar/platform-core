@@ -107,7 +107,7 @@ Limits to state in the guide:
   default). The command asks for the date of the last complete `--rewrap-keys` and refuses inside the backup retention. Raising
   can be undone in Vault, as long as nobody trimmed the old versions.
 
-## 7a. Step 3 in detail (proposed)
+## 7a. Step 3 in detail (decided 16:37, built)
 
 **`KeyVersionsInUse`** (platform-crypto, plain Java): `List<InUse> oldest()`, one `InUse(store, KeyScope, oldestVersion,
 count, unknown)` per key the store holds data under; `unknown` counts items whose version the store cannot tell. A store
@@ -169,7 +169,7 @@ may still sit under the customer's key, and the command would have to prove that
 app's policy. Vault refuses `encrypt` on a missing key as a create the login may not do (HTTP 403, not 404), so after a
 403 the key service reads the key and answers `CRYPTO_KEY_MISSING` when it is not there.
 
-**Still to be proven (step 3):** that a policy can be limited to `min_decryption_version` (`allowed_parameters`).
+**Proven against Vault 1.21.4** (`KeyVersionRaiseVaultTest`): the raise policy changes `min_decryption_version` and is refused (403) for `deletion_allowed`, `exportable`, `min_encryption_version`, rotate, trim, delete and data keys; the app's own policy cannot raise.
 
 ## 10. Order of the work
 

@@ -46,6 +46,24 @@ Known limit: uploaded client certificates stay under the customer's key in 1.4.0
   resume with `ENTITY_NOT_READY` and its reason. `ActivationOutcome` gains a `reason`; its 3-argument constructor stays.
 - Install guide: `docs/install/crypto.md` section 4a.
 
+**Old key versions** (`platform-crypto`, `-spring`, `platform-fields`, `platform-integration`):
+
+- `KeyVersionsInUse`: each store says the oldest key version it still uses per key. Built in: case fields
+  (`FieldValues.keyVersionsInUse()`) and uploaded certificates (`CredentialKeyVersions`); the app adds its own and
+  names them all as beans.
+- `KeyVersionRaise`: switching old versions off (`min_decryption_version`), wrapped by the app as its own command.
+  Refused while older data or data of unknown version remains, and inside the backup retention after the last full
+  rewrap. New Vault policy `platform-crypto-raise` for that run only (`min_decryption_version` and nothing else,
+  proven on Vault).
+- The daily check `key-versions` (with platform-monitoring): DOWN when stored data no longer opens.
+- **Fields schema V4** (`V4__fields_wrap_key.sql`): two nullable columns on `fld_record` and an index, no new
+  rights. Run it in the fields schema run after V3; stop 1.3.x instances first (they refuse version 4). Records
+  written before count as "version not known" until the app's rewrap records them.
+- New codes: `CRYPTO_KEY_VERSION_CUT_OFF`, `CRYPTO_KEY_VERSIONS_UNKNOWN`, `CRYPTO_KEY_VERSION_IN_USE`,
+  `CRYPTO_RAISE_INSIDE_BACKUP_RETENTION`, `CRYPTO_RAISE_REQUEST_INVALID`. `ValueStore` gains `wrapCounts` (a default
+  that an app's own store may implement); `StoredRecord` gains `wrapEntity` and `wrapVersion` (its 9-argument
+  constructor stays).
+
 ## Also changed
 
 - `platform-crypto`: `Unwrapped.isItemError` is also true for `CRYPTO_WRONG_ENTITY`. A call that passes a bare `null` as
