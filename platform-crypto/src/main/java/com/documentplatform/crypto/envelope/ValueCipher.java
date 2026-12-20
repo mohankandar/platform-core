@@ -3,6 +3,7 @@ package com.documentplatform.crypto.envelope;
 import com.documentplatform.crypto.CryptoError;
 import com.documentplatform.crypto.CryptoException;
 import com.documentplatform.crypto.CustomerId;
+import com.documentplatform.crypto.KeyScope;
 import com.documentplatform.crypto.KeyService;
 
 import javax.crypto.AEADBadTagException;
@@ -60,9 +61,15 @@ public final class ValueCipher {
         this.random = Objects.requireNonNull(random, "random");
     }
 
-    /** Encrypts {@code value} for the customer, bound to {@code context}. */
+    /** Encrypts {@code value} for the customer, bound to {@code context}, under the customer's own key. */
     public String seal(CustomerId customer, String context, byte[] value) {
-        Objects.requireNonNull(customer, "customer");
+        return seal(KeyScope.customer(Objects.requireNonNull(customer, "customer")), context, value);
+    }
+
+    /** Encrypts {@code value} under the scope's key (an entity's, or the customer's), bound to {@code context}. */
+    public String seal(KeyScope scope, String context, byte[] value) {
+        Objects.requireNonNull(scope, "scope");
+        CustomerId customer = scope.customer();
         Objects.requireNonNull(value, "value");
         checkContext(context);
         if (value.length > MAX_VALUE_BYTES) {
@@ -70,7 +77,7 @@ public final class ValueCipher {
         }
         byte[] nonce = new byte[NONCE_BYTES];
         random.nextBytes(nonce);
-        try (KeyService.DataKey dk = keys.newDataKey(customer)) {
+        try (KeyService.DataKey dk = keys.newDataKey(scope)) {
             byte[] ciphertext = gcm(Cipher.ENCRYPT_MODE, dk.key(), nonce, aad(customer, keys.id(), context), value);
             return PREFIX + B64.encodeToString(encode(new Parts(customer.value(), keys.id(), dk.wrapped(), nonce,
                     ciphertext)));
@@ -82,17 +89,32 @@ public final class ValueCipher {
         return seal(customer, context, Objects.requireNonNull(value, "value").getBytes(StandardCharsets.UTF_8));
     }
 
+    /** {@link #seal(KeyScope, String, byte[])} of UTF-8 text. */
+    public String seal(KeyScope scope, String context, String value) {
+        return seal(scope, context, Objects.requireNonNull(value, "value").getBytes(StandardCharsets.UTF_8));
+    }
+
     /**
      * Decrypts a sealed value of the customer, made with the same {@code context}. Refused with
      * {@link CryptoError#CRYPTO_WRONG_CUSTOMER} (before any key is used) if it belongs to another customer,
      * {@link CryptoError#CRYPTO_CIPHERTEXT_INVALID} if it or its context was changed.
      */
     public byte[] open(CustomerId customer, String context, String sealed) {
-        Objects.requireNonNull(customer, "customer");
+        return open(KeyScope.customer(Objects.requireNonNull(customer, "customer")), context, sealed);
+    }
+
+    /**
+     * Decrypts a sealed value read for the scope: a value of that entity, or a value under the customer's key that was
+     * not moved yet. {@link CryptoError#CRYPTO_WRONG_ENTITY} (before any key is used) for another entity's value, and
+     * for an entity's value read with the customer's scope; otherwise as {@link #open(CustomerId, String, String)}.
+     */
+    public byte[] open(KeyScope scope, String context, String sealed) {
+        Objects.requireNonNull(scope, "scope");
+        CustomerId customer = scope.customer();
         checkContext(context);
         Parts p = decode(sealed);
         check(customer, p);
-        byte[] key = keys.unwrap(customer, p.wrapped());
+        byte[] key = keys.unwrap(scope, p.wrapped());
         try {
             return gcm(Cipher.DECRYPT_MODE, key, p.nonce(), aad(customer, p.keyService(), context), p.ciphertext());
         } finally {
@@ -102,7 +124,12 @@ public final class ValueCipher {
 
     /** {@link #open} as UTF-8 text. */
     public String openText(CustomerId customer, String context, String sealed) {
-        byte[] clear = open(customer, context, sealed);
+        return openText(KeyScope.customer(Objects.requireNonNull(customer, "customer")), context, sealed);
+    }
+
+    /** {@link #open(KeyScope, String, String)} as UTF-8 text. */
+    public String openText(KeyScope scope, String context, String sealed) {
+        byte[] clear = open(scope, context, sealed);
         try {
             return new String(clear, StandardCharsets.UTF_8);
         } finally {
@@ -116,16 +143,33 @@ public final class ValueCipher {
      * version is switched off.
      */
     public String rewrap(CustomerId customer, String sealed) {
+        return rewrap(KeyScope.customer(Objects.requireNonNull(customer, "customer")), sealed);
+    }
+
+    /**
+     * The same value with its data key under the latest version of the {@code target} scope's key; the ciphertext is
+     * unchanged. A value under the customer's key moves to the target entity's key (see
+     * {@link KeyService#rewrap(KeyScope, String)}).
+     */
+    public String rewrap(KeyScope target, String sealed) {
+        Objects.requireNonNull(target, "target");
+        CustomerId customer = target.customer();
         Parts p = decode(sealed);
         check(customer, p);
-        String again = keys.rewrap(customer, p.wrapped());
+        String again = keys.rewrap(target, p.wrapped());
         return PREFIX + B64.encodeToString(encode(new Parts(p.customer(), p.keyService(), again, p.nonce(),
                 p.ciphertext())));
     }
 
     /** The version of the wrapping key a sealed value's data key is wrapped with. Calls nothing. */
     public int keyVersion(String sealed) {
-        return keys.versionOf(decode(sealed).wrapped());
+        return keys.keyVersion(decode(sealed).wrapped());
+    }
+
+    /** The key a sealed value's data key is wrapped with: its entity's, or the customer's. Calls nothing. */
+    public static KeyScope keyOf(String sealed) {
+        Parts p = decode(sealed);
+        return KeyScope.of(CustomerId.of(p.customer()), p.wrapped());
     }
 
     /** The customer a sealed value belongs to, read from it. Calls nothing. */

@@ -3,6 +3,7 @@ package com.documentplatform.crypto.envelope;
 import com.documentplatform.crypto.CryptoError;
 import com.documentplatform.crypto.CryptoException;
 import com.documentplatform.crypto.CustomerId;
+import com.documentplatform.crypto.KeyScope;
 import com.documentplatform.crypto.KeyService;
 import com.documentplatform.crypto.Unwrapped;
 
@@ -60,9 +61,15 @@ public final class RecordCipher {
 
     /** A new data key for a new record (one key service call). */
     public RecordKey newKey(CustomerId customer, String recordContext) {
-        Objects.requireNonNull(customer, "customer");
+        return newKey(KeyScope.customer(Objects.requireNonNull(customer, "customer")), recordContext);
+    }
+
+    /** A new data key for a new record, under the scope's key (one key service call). */
+    public RecordKey newKey(KeyScope scope, String recordContext) {
+        Objects.requireNonNull(scope, "scope");
+        CustomerId customer = scope.customer();
         checkContext(recordContext, "record");
-        KeyService.DataKey dk = keys.newDataKey(customer);
+        KeyService.DataKey dk = keys.newDataKey(scope);
         byte[] key = Arrays.copyOf(dk.key(), dk.key().length);
         dk.close();
         return new RecordKey(customer, keys.id(), recordContext, key, encodeEnvelope(customer.value(), keys.id(),
@@ -75,11 +82,20 @@ public final class RecordCipher {
      * customer's.
      */
     public RecordKey openKey(CustomerId customer, String recordContext, String envelope) {
-        Objects.requireNonNull(customer, "customer");
+        return openKey(KeyScope.customer(Objects.requireNonNull(customer, "customer")), recordContext, envelope);
+    }
+
+    /**
+     * The data key of a stored record read for the scope: a record of that entity, or one under the customer's key
+     * that was not moved yet. {@link CryptoError#CRYPTO_WRONG_ENTITY} (before any key is used) for another entity's.
+     */
+    public RecordKey openKey(KeyScope scope, String recordContext, String envelope) {
+        Objects.requireNonNull(scope, "scope");
+        CustomerId customer = scope.customer();
         checkContext(recordContext, "record");
         Envelope e = decodeEnvelope(envelope);
         check(customer, e);
-        byte[] key = keys.unwrap(customer, e.wrapped());
+        byte[] key = keys.unwrap(scope, e.wrapped());
         return new RecordKey(customer, e.keyService(), recordContext, key, envelope);
     }
 
@@ -137,7 +153,17 @@ public final class RecordCipher {
      * throws. At most {@link KeyService#MAX_BATCH} records. The caller closes every result.
      */
     public List<OpenedKey> openKeys(CustomerId customer, List<StoredKey> records) {
-        Objects.requireNonNull(customer, "customer");
+        return openKeys(KeyScope.customer(Objects.requireNonNull(customer, "customer")), records);
+    }
+
+    /**
+     * {@link #openKeys(CustomerId, List)} read for the scope: one call per key among the records (the entity's key
+     * and, for records not moved yet, the customer's: at most two). A record of another entity fails as that record
+     * ({@link CryptoError#CRYPTO_WRONG_ENTITY}).
+     */
+    public List<OpenedKey> openKeys(KeyScope scope, List<StoredKey> records) {
+        Objects.requireNonNull(scope, "scope");
+        CustomerId customer = scope.customer();
         List<StoredKey> all = List.copyOf(records);
         if (all.size() > KeyService.MAX_BATCH) {
             throw new IllegalArgumentException("A batch has at most " + KeyService.MAX_BATCH + " records");
@@ -159,7 +185,7 @@ public final class RecordCipher {
         if (wrapped.isEmpty()) {
             return List.of(out);
         }
-        List<Unwrapped> dataKeys = keys.unwrapAll(customer, wrapped);
+        List<Unwrapped> dataKeys = keys.unwrapAll(scope, wrapped);
         if (dataKeys.size() != wrapped.size()) {
             Unwrapped.closeAll(dataKeys);
             throw new CryptoException(CryptoError.CRYPTO_KEY_SERVICE_ERROR, "key service " + keys.id()
@@ -177,14 +203,29 @@ public final class RecordCipher {
 
     /** The envelope with its data key wrapped by the latest key version; the items stay as they are. */
     public String rewrap(CustomerId customer, String envelope) {
+        return rewrap(KeyScope.customer(Objects.requireNonNull(customer, "customer")), envelope);
+    }
+
+    /**
+     * The envelope with its data key under the latest version of the {@code target} scope's key; the items stay as
+     * they are. A record under the customer's key moves to the target entity's key.
+     */
+    public String rewrap(KeyScope target, String envelope) {
+        Objects.requireNonNull(target, "target");
         Envelope e = decodeEnvelope(envelope);
-        check(customer, e);
-        return encodeEnvelope(e.customer(), e.keyService(), keys.rewrap(customer, e.wrapped()));
+        check(target.customer(), e);
+        return encodeEnvelope(e.customer(), e.keyService(), keys.rewrap(target, e.wrapped()));
     }
 
     /** The wrapping key version of an envelope. Calls nothing. */
     public int keyVersion(String envelope) {
-        return keys.versionOf(decodeEnvelope(envelope).wrapped());
+        return keys.keyVersion(decodeEnvelope(envelope).wrapped());
+    }
+
+    /** The key an envelope's data key is wrapped with: its entity's, or the customer's. Calls nothing. */
+    public static KeyScope keyOf(String envelope) {
+        Envelope e = decodeEnvelope(envelope);
+        return KeyScope.of(CustomerId.of(e.customer()), e.wrapped());
     }
 
     /** The customer an envelope belongs to. Calls nothing. */
