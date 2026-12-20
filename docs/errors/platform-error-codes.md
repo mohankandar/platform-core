@@ -2,7 +2,7 @@
 
 Generated from the code enums (`PlatformCode`, module `platform-errors`); do not edit by hand. Regenerate with `mvn -pl platform-error-catalogue -am verify -Dplatform.errors.write=true`. The shape and the API error format: `docs/design/error-codes.md`.
 
-Kinds: REFUSED (the request is not allowed), FAILED (we or a dependency failed), NEEDS_PERSON (sent to a person for review), INFO (a result). 718 codes.
+Kinds: REFUSED (the request is not allowed), FAILED (we or a dependency failed), NEEDS_PERSON (sent to a person for review), INFO (a result). 729 codes.
 
 ## platform-crypto
 
@@ -332,6 +332,22 @@ Kinds: REFUSED (the request is not allowed), FAILED (we or a dependency failed),
 | Code | Family | Kind | Message (to the person) | Cause (for IT) | Fix (what IT does) | Support note |
 |---|---|---|---|---|---|---|
 | `IDENTITY_PUSH_SETTINGS_INVALID` | IdentitySettingsCode | REFUSED | The application did not start: its push-API caller settings are not complete. IT has the details. | A platform.identity.push.* setting is missing or not valid, or a bean push-API caller needs is missing; the start-up message lists every problem. | Correct each platform.identity.push.* setting or add each bean the start-up message names (docs/install/identity.md), then start the app again. | The app refuses to start until its push-API caller settings are complete; ask the customer's IT for the start-up message. |
+
+## platform-images
+
+| Code | Family | Kind | Message (to the person) | Cause (for IT) | Fix (what IT does) | Support note |
+|---|---|---|---|---|---|---|
+| `IMG_DAMAGED` | ImageCode | REFUSED | The image file is damaged and cannot be turned into a PDF. | The file cannot be read as the image it says it is: it is cut short, its structure points outside the file or back on itself, a page has no image data or declares tiles larger than the limits, a checksum does not match, data follows its end, or its coded picture is garbled. | Send or upload the file again; if it is damaged at its source, scan or export it again. | The input's position and the page say where. A transfer that cut the file short is the usual reason. |
+| `IMG_EMPTY` | ImageCode | REFUSED | There was no image to turn into a PDF. | The conversion was asked for with no files. | Choose at least one image file. | A fault in the app if no file was left out on purpose. |
+| `IMG_FORMAT_UNSUPPORTED` | ImageCode | REFUSED | This kind of image file cannot be turned into a PDF. | The file is not TIFF, JPEG or PNG by its first bytes, or it uses a variant that is not supported (named in brackets: BigTIFF, TIFF compression 6 (old-style JPEG) and other TIFF compressions, 32-bit or floating-point TIFF samples, JPEG arithmetic coding, lossless or 12-bit JPEG, animated PNG, or a CMYK JPEG when PDF/A is asked for). | Save the image again as baseline TIFF (Group 4, LZW or Deflate), baseline JPEG or PNG; most scanners offer one of them. | The variant in brackets says what the file uses. The file's name and declared type are never used to decide. |
+| `IMG_INPUT_FAILED` | ImageCode | FAILED | An image file could not be read. | The file or stream the app handed in could not be read (the file is gone or locked, or the stream failed). | Try again; if it keeps happening, IT should check the storage the file comes from. | The input's position says which one; the file's own content played no part. |
+| `IMG_INTERRUPTED` | ImageCode | FAILED | Making the PDF was stopped. | The app stopped the conversion (its thread was interrupted, for example by a time limit); nothing was written. | Try again; for very large files, give the conversion more time. | Stopped between pages; the temporary files are gone. |
+| `IMG_LIMITS_INVALID` | ImageCode | REFUSED | The image settings are not valid. | A limit for images to PDF is outside its bounds, the page size is not usable, or the temporary folder does not exist (the setting is named in brackets). | Correct the setting named: maxInputBytes 1 MiB to 500 MiB, maxInputs 1 to 1000, maxPages 1 to 5000, maxPagePixels 1 to 400 million, maxSide 1000 to 65535, maxPageBytes at least 16 MiB, tempFolder an existing folder. | A fault in the app's settings for images. |
+| `IMG_OUTPUT_FAILED` | ImageCode | FAILED | The PDF could not be written. | The PDF could not be built in the temporary folder or copied to where the app wanted it (disk full, no permission, or the app's stream closed). | IT should check the space and permissions of the temporary folder and of the place the PDF goes. | The temporary folder is the app's tempFolder setting, else java.io.tmpdir. |
+| `IMG_PAGE_TOO_LARGE` | ImageCode | REFUSED | A page of the image is too large. | A page is wider or taller than allowed (maxSide), has more pixels (maxPagePixels) or would need more memory decoded (maxPageBytes) than allowed; this is checked from the file's header before the page is decoded. | Scan or export the page at a lower resolution (300 dpi is enough for documents). | The limit's name is in brackets. A file that claims a huge size without the data for it is refused the same way. |
+| `IMG_TOO_LARGE` | ImageCode | REFUSED | The image file is too large. | The file is longer than the most bytes allowed for one input (maxInputBytes, 50 MiB unless the app sets another limit). | Scan at a lower resolution or in black and white, or split the document into several files. | The limit is the app's setting for maxInputBytes, 1 MiB to 500 MiB. |
+| `IMG_TOO_MANY_INPUTS` | ImageCode | REFUSED | Too many image files were given at once. | More files were given for one PDF than allowed (maxInputs, 100 unless the app sets another limit). | Make several PDFs from fewer files each. | The limit is the app's setting for maxInputs, 1 to 1000. |
+| `IMG_TOO_MANY_PAGES` | ImageCode | REFUSED | The images have too many pages for one PDF. | The pages of all the files together are more than allowed (maxPages, 500 unless the app sets another limit); the position and page say where the limit was reached. | Split the document into several files and make several PDFs. | The limit is the app's setting for maxPages, 1 to 5000. |
 
 ## platform-integration
 
