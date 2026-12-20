@@ -116,11 +116,21 @@ corrupt what is read back, a link in the folder. Every test runs against it; no 
 | Library | Version | Licence | Why |
 |---|---|---|---|
 | Apache MINA SSHD: `sshd-core`, `sshd-common`, `sshd-sftp` | 2.21.0 (newest release, Maven Central; 3.0.0 is still a milestone) | Apache-2.0 | Maintained Java SSH client and server; SFTP file system on `java.nio.file`; the same library serves as the test server. |
+| Bouncy Castle `bcprov-jdk18on` | 1.87 (newest release) | Bouncy Castle Licence (MIT) | MINA SSHD 2.21.0 has no Ed25519 without it on Java 21 (checked: "EdDSA provider not supported"). The other choice, `net.i2p.crypto:eddsa` 0.3.0, has had no release since 2018. |
 | `slf4j-api` (needed by MINA SSHD) | the version Spring Boot 4.2 manages | MIT | Already used in the tree. |
 
-Only if MINA SSHD 2.21.0 needs a helper for Ed25519 keys on Java 21 (checked by the first test of the build step):
-`net.i2p.crypto:eddsa` 0.3.0 (CC0-1.0) or Bouncy Castle `bcprov-jdk18on` (MIT), named in the PR before it is added.
 Nothing else.
+
+Checked with a throwaway project (not in the repo) on Java 21: an Ed25519 host key and user key, the pinned
+`SHA256:` fingerprint accepted and a different one refused before sign-in, create-new refused on an existing file
+(`SSH_FX_FILE_ALREADY_EXISTS`), rename onto an existing file refused (`FileAlreadyExistsException`), the server
+offers `fsync@openssh.com`, and MINA's own server has no `statvfs` (the "space unknown" path is real).
+
+**Bouncy Castle stays private to the SSH code.** By default MINA SSHD adds Bouncy Castle to the JVM's security
+providers, which would change what every other part of the app (TLS, platform-crypto, the app's own code) gets
+from `Security.getProvider`. The module sets MINA SSHD to use it as a private instance
+(`org.apache.sshd.security.provider.BC.useNamed=false`; checked: Ed25519 works and the JVM's provider list is
+unchanged), and a test in the build step fails if the JVM's provider list changes.
 
 ## 8. Wiring and module list
 
