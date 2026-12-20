@@ -12,6 +12,8 @@ import org.springframework.boot.jdbc.autoconfigure.DataSourceAutoConfiguration;
 import org.springframework.boot.test.context.runner.ApplicationContextRunner;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.jdbc.datasource.DelegatingDataSource;
 import org.springframework.jdbc.datasource.SimpleDriverDataSource;
 
 import javax.sql.DataSource;
@@ -138,6 +140,28 @@ class DatabaseWiringTest {
     }
 
     @Test
+    void aLimitGivenUnderAnotherSpellingThanTheDriversStopsTheStart() {
+        // The driver ignores these names, so the pool would run with no limit at all.
+        for (String property : new String[] {"SOCKETTIMEOUT=150", "Options=-c statement_timeout=120s"}) {
+            run.withPropertyValues("spring.datasource.hikari.data-source-properties." + property)
+                    .run(ctx -> assertThat(code(ctx.getStartupFailure()))
+                            .isEqualTo(DatabaseCode.DATABASE_PARAMETER_MISSPELT));
+        }
+    }
+
+    @Test
+    void aPoolInsideAnotherDataSourceIsCheckedAndGivenItsLimits() {
+        run.withUserConfiguration(WrappedPool.class).run(ctx -> {
+            assertThat(ctx).hasNotFailed();
+            DataSource wrapper = ctx.getBean("wrappedPool", DataSource.class);
+            assertThat(driver(wrapper.unwrap(HikariDataSource.class)).getProperty("socketTimeout")).isEqualTo("150");
+        });
+        run.withUserConfiguration(WrappedPool.class)
+                .withPropertyValues("wrapped.url=jdbc:postgresql://db.elsewhere.example/app")
+                .run(ctx -> assertThat(code(ctx.getStartupFailure())).isEqualTo(DatabaseCode.DATABASE_TLS_REQUIRED));
+    }
+
+    @Test
     void aDataSourceOfAnotherKindIsLeftAsItIs() {
         run.withUserConfiguration(OtherKind.class).run(ctx -> assertThat(ctx).hasNotFailed());
     }
@@ -180,6 +204,17 @@ class DatabaseWiringTest {
         @Bean
         DataSource otherKind() {
             return new SimpleDriverDataSource();
+        }
+    }
+
+    /** A pool that something else wrapped (tracing, a proxy) before the platform's check sees it. */
+    @Configuration(proxyBeanMethods = false)
+    static class WrappedPool {
+        @Bean
+        DataSource wrappedPool(@Value("${wrapped.url:" + LOCAL + "}") String url) {
+            HikariDataSource pool = new HikariDataSource();
+            pool.setJdbcUrl(url);
+            return new DelegatingDataSource(pool);
         }
     }
 }

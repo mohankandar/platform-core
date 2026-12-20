@@ -44,10 +44,16 @@ final class DatabasePools implements BeanPostProcessor, Ordered {
     public Object postProcessAfterInitialization(Object bean, String name) {
         if (bean instanceof HikariDataSource pool) {
             guard(pool, name);
-        } else if (bean instanceof DataSource other && !wrapsAPool(other)) {
-            LOG.log(Level.WARNING, "The DataSource bean {0} is not a Hikari pool: its address and time limits are not "
-                    + "checked here. Build it with DatabaseAddress.check and DatabaseTimeLimits.driverProperties() "
-                    + "(docs/install/database.md).", name);
+        } else if (bean instanceof DataSource other) {
+            HikariDataSource inside = poolInside(other);
+            if (inside != null) {
+                // Something else wrapped the pool (tracing, a proxy): the pool inside gets the same check and limits.
+                guard(inside, name);
+            } else {
+                LOG.log(Level.WARNING, "The DataSource bean {0} is not a Hikari pool: its address and time limits are "
+                        + "not checked here. Build it with DatabaseAddress.check and "
+                        + "DatabaseTimeLimits.driverProperties() (docs/install/database.md).", name);
+            }
         }
         return bean;
     }
@@ -80,12 +86,18 @@ final class DatabasePools implements BeanPostProcessor, Ordered {
         LOG.log(Level.INFO, "Database pool {0}: time limits {1}", name, limits);
     }
 
-    /** The pool's own value for a driver property, whatever the case of its name. */
+    /**
+     * The pool's own value for a driver property, under the driver's exact name. The driver ignores any other
+     * spelling, so one would leave the pool without the limit: it is refused.
+     */
     private static String given(Properties driver, String property) {
         for (String key : driver.stringPropertyNames()) {
-            if (key.equalsIgnoreCase(property)) return driver.getProperty(key);
+            if (!key.equals(property) && key.trim().equalsIgnoreCase(property)) {
+                throw new DatabaseRefusedException(DatabaseCode.DATABASE_PARAMETER_MISSPELT,
+                        Map.of("parameter", property));
+            }
         }
-        return null;
+        return driver.getProperty(property);
     }
 
     private static void set(HikariDataSource pool, String name, Map.Entry<String, String> property) {
@@ -96,11 +108,12 @@ final class DatabasePools implements BeanPostProcessor, Ordered {
         }
     }
 
-    private static boolean wrapsAPool(DataSource ds) {
+    /** The Hikari pool another DataSource wraps, or null when there is none or it cannot be reached. */
+    private static HikariDataSource poolInside(DataSource ds) {
         try {
-            return ds.isWrapperFor(HikariDataSource.class);
+            return ds.isWrapperFor(HikariDataSource.class) ? ds.unwrap(HikariDataSource.class) : null;
         } catch (SQLException | RuntimeException e) {
-            return false;
+            return null;
         }
     }
 }

@@ -76,7 +76,7 @@ option.
 | Option | What to give |
 |---|---|
 | `--file` | The licence file (`store`) or the clock reset file (`apply-reset`). Not used with `status`. |
-| `--jdbc-url`, `--db-user` | **Required.** The app's database and its database user. A database on another machine needs `sslmode=verify-full` and `sslrootcert` in the address, the same rule as the app (`docs/install/database.md`); otherwise the command stops with exit code 2 before it connects. |
+| `--jdbc-url`, `--db-user` | **Required.** The app's database and its database user. A database on another machine needs `sslmode=verify-full` in the address (and the database's CA in `sslrootcert` or the driver's default file), the same rule as the app (`docs/install/database.md`); otherwise the command stops with exit code 2 before it connects. |
 | `--tenant-id` | Optional. Your customer ID (`TEN-…`), the same as `platform.licensing.tenant-id`. A licence for another customer is then refused. |
 | `--product-code` | Optional. The app's product code, the same as `platform.licensing.product-code`, so the command checks the licence for this product as the app does. |
 | `--clock-tolerance` | Optional, default `PT1H` (an ISO-8601 duration). The same as `platform.licensing.clock-tolerance`. |

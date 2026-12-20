@@ -27,8 +27,8 @@ This version sets up **direct sign-in**: your people sign in with your own login
 
 - Database settings, in the environment only (never as options):
   `PLATFORM_SETUP_DB_URL` (`jdbc:postgresql://dbhost/appdb`), `PLATFORM_SETUP_DB_USER`, `PLATFORM_SETUP_DB_PASSWORD`.
-  The app's everyday database user is enough. A database on another machine needs `sslmode=verify-full` and
-  `sslrootcert` in the address, the same rule as the app (`docs/install/database.md`); otherwise setup stops with
+  The app's everyday database user is enough. A database on another machine needs `sslmode=verify-full` in the
+  address (and the database's CA in `sslrootcert` or the driver's default file), the same rule as the app (`docs/install/database.md`); otherwise setup stops with
   `SETUP_DB_ADDRESS_REFUSED` before it connects.
 - Key service settings, in the environment only, for this run only: setup creates your customer's own keys in Vault
   (a wrapping key and a fingerprint key, which protect sensitive case field values). Its login needs the
