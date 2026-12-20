@@ -131,8 +131,11 @@ Each call's address is checked right before the call is made. The check looks at
 A call is refused (`INT_ADDRESS_BLOCKED`) if any of them is:
 
 - a cloud metadata or link-local address: **always** refused, whatever the settings;
-- a loopback or private address (`10.x`, `172.16–31.x`, `192.168.x`, `127.x`, `fc00::/7`): refused unless
-  `allow-internal-addresses=true`. That setting is on premises only, and never on the hosted service.
+- a loopback, private or reserved address (`10.x`, `172.16–31.x`, `192.168.x`, `127.x`, `fc00::/7`, `100.64/10`,
+  `198.18/15`, `192.0.0.0/24`, `240.0.0.0/4`): refused unless `allow-internal-addresses=true`. That setting is on
+  premises only, and never on the hosted service. Since 1.4.0 an app can also allow internal addresses for hosts named
+  one by one (`AddressGuard.forInstallation`): by name only, never by a written address; metadata and link-local stay
+  refused for them too.
 
 **Pinning.** The connection goes to the address that was checked, not to a new lookup of the name. A name server that
 gives a safe address to the check and an internal or metadata address a moment later (DNS rebinding) is not followed.
