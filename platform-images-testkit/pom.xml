@@ -1,0 +1,35 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project xmlns="http://maven.apache.org/POM/4.0.0">
+    <modelVersion>4.0.0</modelVersion>
+    <parent>
+        <groupId>com.documentplatform.platform</groupId>
+        <artifactId>platform-core</artifactId>
+        <version>1.4.0-SNAPSHOT</version>
+    </parent>
+    <artifactId>platform-images-testkit</artifactId>
+    <description>Test support for images to PDF: TestImages (made-up images built at run time: multi-page TIFF in each
+        compression, JPEG with each orientation, CMYK JPEG, PNG with alpha, 16-bit and palette) and Damaged (the same
+        files truncated, with looping or out-of-range offsets, claiming huge sizes, broken checksums). Holds
+        platform-images' own tests. Test scope only.</description>
+    <dependencies>
+        <dependency>
+            <groupId>com.documentplatform.platform</groupId>
+            <artifactId>platform-images</artifactId>
+            <version>${project.version}</version>
+        </dependency>
+
+        <!-- Checks the PDF/A-2b output; test scope only, never shipped (MPL-2.0 side of its dual licence). -->
+        <dependency>
+            <groupId>org.verapdf</groupId>
+            <artifactId>validation-model-jakarta</artifactId>
+            <version>${verapdf.version}</version>
+            <scope>test</scope>
+        </dependency>
+        <dependency>
+            <groupId>org.junit.jupiter</groupId>
+            <artifactId>junit-jupiter</artifactId>
+            <version>${junit.version}</version>
+            <scope>test</scope>
+        </dependency>
+    </dependencies>
+</project>

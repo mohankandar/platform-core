@@ -1,1 +1,2 @@
 com.documentplatform.monitoring.spring.MonitoringAutoConfiguration
+com.documentplatform.monitoring.spring.MetricsExportAutoConfiguration

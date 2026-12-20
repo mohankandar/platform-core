@@ -27,7 +27,9 @@ This version sets up **direct sign-in**: your people sign in with your own login
 
 - Database settings, in the environment only (never as options):
   `PLATFORM_SETUP_DB_URL` (`jdbc:postgresql://dbhost/appdb`), `PLATFORM_SETUP_DB_USER`, `PLATFORM_SETUP_DB_PASSWORD`.
-  The app's everyday database user is enough.
+  The app's everyday database user is enough. A database on another machine needs `sslmode=verify-full` in the
+  address (and the database's CA in `sslrootcert` or the driver's default file), the same rule as the app (`docs/install/database.md`); otherwise setup stops with
+  `SETUP_DB_ADDRESS_REFUSED` before it connects.
 - Key service settings, in the environment only, for this run only: setup creates your customer's own keys in Vault
   (a wrapping key and a fingerprint key, which protect sensitive case field values). Its login needs the
   `platform-crypto-setup` policy (`docs/design/crypto.md` section 7); the app itself never gets that policy. The
@@ -334,7 +336,7 @@ licence code, for example `LICENCE_UNKNOWN_KEY_ID`), `SETUP_SIGNIN_INVALID`, `SE
 `SETUP_MAPPING_INVALID` (with every bad line), `SETUP_PLATFORM_ROLE_ON_ENTITY` and `SETUP_ENTITY_ROLE_PLATFORM_WIDE`
 (a role of the wrong kind on an entity or a `*` row, section 3), `SETUP_CLIENT_BINDINGS_INVALID` (with every bad line,
 section 3a), `SETUP_PROFILE_INVALID` and `SETUP_PROFILE_TAG_MISSING` (section 3b),
-`SETUP_DB_SETTINGS_MISSING`, `SETUP_DB_UNREACHABLE`,
+`SETUP_DB_SETTINGS_MISSING`, `SETUP_DB_ADDRESS_REFUSED`, `SETUP_DB_UNREACHABLE`,
 `SETUP_TABLES_NOT_READY`, `SETUP_OTHER_CUSTOMER_INSTALLED`, `SETUP_LICENCE_OLDER`, `SETUP_LICENCE_VERSION_CONFLICT`,
 `SETUP_CONFIG_OTHER_TENANT`, `SETUP_KEY_SERVICE_SETTINGS_MISSING`, `SETUP_KEY_SERVICE_FAILED`,
 `SETUP_CUSTOMER_KEYS_REQUIRED` (section 4). Failures: `SETUP_FAILED`, `SETUP_CONFIG_NOT_WRITTEN`. Each code's cause
