@@ -149,7 +149,7 @@ class KeyVersionRaiseTest {
         keys.setLowestUsable(C, 3); // raised in Vault directly, past what is in use
         KeyVersionAudit.Result r = new KeyVersionAudit(keys, List.of(fields)).run();
         assertEquals(CryptoError.CRYPTO_KEY_VERSION_CUT_OFF, r.worst().orElseThrow());
-        assertTrue(r.findings().get(0).contains("case-fields"), r.toString());
+        assertEquals("case-fields", r.findings().get(0).store(), r.toString());
     }
 
     @Test

@@ -146,4 +146,20 @@ class EntityKeysConfiguration {
     /** A marker bean: its creation is the start-up check. */
     static final class EntityKeysStartupCheck {
     }
+
+    /** The daily key versions check over the app's {@code KeyVersionsInUse} beans, when monitoring is there. */
+    @Configuration(proxyBeanMethods = false)
+    @ConditionalOnClass(name = "com.documentplatform.monitoring.DependencyCheck")
+    static class KeyVersionsMonitoring {
+
+        @Bean
+        @org.springframework.boot.autoconfigure.condition.ConditionalOnBean(
+                com.documentplatform.crypto.versions.KeyVersionsInUse.class)
+        @ConditionalOnMissingBean(KeyVersionsCheck.class)
+        KeyVersionsCheck keyVersionsCheck(KeyService keys,
+                                          ObjectProvider<com.documentplatform.crypto.versions.KeyVersionsInUse> stores) {
+            return new KeyVersionsCheck(new com.documentplatform.crypto.versions.KeyVersionAudit(keys,
+                    stores.orderedStream().toList()));
+        }
+    }
 }
