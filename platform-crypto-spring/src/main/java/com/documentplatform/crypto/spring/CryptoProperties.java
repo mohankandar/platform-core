@@ -28,6 +28,29 @@ public class CryptoProperties {
 
     private final Vault vault = new Vault();
 
+    private final EntityKeys entityKeys = new EntityKeys();
+
+    /** {@code platform.crypto.entity-keys.*}: a wrapping key per entity (docs/design/entity-keys.md). */
+    public EntityKeys getEntityKeys() {
+        return entityKeys;
+    }
+
+    public static class EntityKeys {
+        /**
+         * New data of each entity goes under its own key. Off by default; switch on only after setup apply made the
+         * entity keys. Once data is under an entity's key, 1.3.0 can no longer read it.
+         */
+        private boolean enabled;
+
+        public boolean isEnabled() {
+            return enabled;
+        }
+
+        public void setEnabled(boolean enabled) {
+            this.enabled = enabled;
+        }
+    }
+
     public boolean isEnabled() {
         return enabled;
     }

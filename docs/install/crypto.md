@@ -74,6 +74,7 @@ policies:
 | `platform.crypto.vault.transit-mount` | `transit` | |
 | `platform.crypto.vault.key-prefix` | `customer-` | the same as the setup command's `PLATFORM_SETUP_VAULT_KEY_PREFIX` |
 | `platform.crypto.vault.timeout` | `10s` | 1s to 2m, for connecting and for each call |
+| `platform.crypto.entity-keys.enabled` | `false` | `true`: a wrapping key per entity for new data (section 4a). Only after `setup apply` has made the keys; no return to 1.3.0 once on |
 
 Give secrets as files (`secret-id-file`, `token-file`) or environment variables, not in a config file under version
 control. Spring's environment name of a property is its name in capitals with dots as `_` and dashes removed: for
@@ -81,7 +82,8 @@ control. Spring's environment name of a property is its name in capitals with do
 no message shows a token or secret ID.
 
 The app does **not** call Vault at startup, so a Vault outage never stops it from starting: it shows in the health
-endpoint, and each operation that needs a key fails with its `CRYPTO_…` code.
+endpoint, and each operation that needs a key fails with its `CRYPTO_…` code. The one exception is the entity keys
+check (section 4a), which reads each active entity's key at start; there too only a missing key stops the start.
 
 ## 3. Health
 
@@ -96,6 +98,35 @@ new data uses the new version and every older version still opens. Before switch
 (`min_decryption_version`), the app rewraps what uses it (`FieldValues.rewrap` per record; `ValueCipher.rewrap`,
 `StreamCipher.rewrap`). The fingerprint key is normally never rotated; if it is, search keeps finding values
 fingerprinted with older versions.
+
+## 4a. A wrapping key per entity (`platform.crypto.entity-keys.enabled`)
+
+Off by default: every entity's data stays under the customer's wrapping key, as in 1.3.0. Switched on, new sensitive
+data of an entity is sealed under that entity's own wrapping key (`customer-<hex>-e-<entity hex>`); the fingerprint key
+stays one per customer. Older data stays readable under the customer's key until the app moves it (`rewrap` with the
+entity as the target).
+
+In this order:
+
+1. Give the app's policy `update` on `transit/encrypt/customer-*` (section 1), for the move. It never creates a key.
+2. Run `setup apply` with the licence (`docs/install/setup.md`). It makes the key of every licensed entity and lists
+   each one (`create` / `unchanged   entity key ENT-…`).
+3. Set `platform.crypto.entity-keys.enabled=true` and start the app.
+
+**One way:** no return to 1.3.0 after switching on, because 1.3.0 cannot read data under an entity's key, and once
+data is under entity keys the switch stays on: switched off, that data is refused (`CRYPTO_WRONG_ENTITY`).
+
+When it is on, the app checks twice that no entity is used without its key:
+
+- **At start**, when the identity tables are the app's (`platform-identity-jdbc` on the classpath, or the app's own
+  `EntityStore` bean): an ACTIVE entity without a key stops the start with `CRYPTO_ENTITY_KEY_MISSING_AT_START`,
+  naming the slot IDs. A key service that cannot be reached does not stop the start; it shows in the health endpoint.
+- **When an entity is activated or resumed**: the app's `SlotActivation` refuses with `ENTITY_NOT_READY` and the
+  reason while the entity's key is missing (`docs/install/identity.md` section 4).
+
+An app without identity's tables has only the second check. A key service without keys per entity (one of the app's
+own) stops the start with `CRYPTO_ENTITY_KEYS_UNSUPPORTED` when the switch is on; it never falls back to the
+customer's key.
 
 ## 5. Customer exit: destroying the customer's keys
 
