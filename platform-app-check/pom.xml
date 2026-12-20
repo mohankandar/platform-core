@@ -44,6 +44,7 @@
         <dependency><groupId>com.documentplatform.platform</groupId><artifactId>platform-monitoring-spring</artifactId><scope>test</scope></dependency>
         <dependency><groupId>com.documentplatform.platform</groupId><artifactId>platform-notifications-spring</artifactId><scope>test</scope></dependency>
         <dependency><groupId>com.documentplatform.platform</groupId><artifactId>platform-outbound-spring</artifactId><scope>test</scope></dependency>
+        <dependency><groupId>com.documentplatform.platform</groupId><artifactId>platform-database-spring</artifactId><scope>test</scope></dependency>
         <dependency><groupId>com.documentplatform.platform</groupId><artifactId>platform-fields</artifactId><scope>test</scope></dependency>
         <dependency><groupId>com.documentplatform.platform</groupId><artifactId>platform-setup</artifactId><scope>test</scope></dependency>
         <dependency><groupId>com.documentplatform.platform</groupId><artifactId>platform-licensing-testkit</artifactId><scope>test</scope></dependency>

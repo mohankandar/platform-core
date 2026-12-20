@@ -1,6 +1,8 @@
 package com.documentplatform.setup;
 
 import com.documentplatform.crypto.CustomerId;
+import com.documentplatform.database.DatabaseAddress;
+import com.documentplatform.database.DatabaseRefusedException;
 import com.documentplatform.identity.jdbc.IdentitySchema;
 import com.documentplatform.identity.jdbc.IdentitySchemaException;
 import com.documentplatform.identity.jdbc.IdentityStoreException;
@@ -28,6 +30,7 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Optional;
 import java.util.Set;
 import java.util.TreeSet;
 import java.util.function.Supplier;
@@ -426,9 +429,9 @@ public final class SetupCommand {
             throw new SetupException(SetupRefusal.SETUP_DB_SETTINGS_MISSING, "Not set in the environment: "
                     + String.join(", ", missing) + ".");
         }
-        if (!url.startsWith("jdbc:postgresql:")) {
-            throw new SetupException(SetupRefusal.SETUP_DB_SETTINGS_MISSING, DB_URL
-                    + " must be a PostgreSQL JDBC address (jdbc:postgresql://host/database).");
+        Optional<DatabaseRefusedException> refused = DatabaseAddress.problem(url);
+        if (refused.isPresent()) {
+            throw new SetupException(SetupRefusal.SETUP_DB_ADDRESS_REFUSED, DB_URL + ": " + refused.get().getMessage());
         }
         return Connections.driverManager(url, user, password);
     }
