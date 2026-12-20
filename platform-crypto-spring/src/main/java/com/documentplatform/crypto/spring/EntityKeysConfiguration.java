@@ -103,9 +103,12 @@ class EntityKeysConfiguration {
                 try {
                     keys.wrappingKey(scopes.forEntity(c, e.entityUuid()));
                 } catch (CryptoException x) {
-                    if (x.code() == CryptoError.CRYPTO_KEY_MISSING) {
-                        missing.add(e.slotId());
+                    if (x.code() != CryptoError.CRYPTO_KEY_MISSING) {
+                        // The key service cannot answer: it shows in health. Waiting a full timeout for each further
+                        // entity would only hold the start up; the keys found missing so far still count.
+                        break;
                     }
+                    missing.add(e.slotId());
                 }
             }
             if (!missing.isEmpty()) {
@@ -125,6 +128,8 @@ class EntityKeysConfiguration {
             } catch (ClassNotFoundException e) {
                 return null;
             }
+            // Identity's own schema check first, so tables at the wrong version stop the start with identity's code.
+            com.documentplatform.identity.jdbc.IdentitySchema.verify(ds);
             return new com.documentplatform.identity.jdbc.PostgresEntityStore(ds);
         }
 

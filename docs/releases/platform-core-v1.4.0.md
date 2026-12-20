@@ -44,7 +44,7 @@ Known limit: uploaded client certificates stay under the customer's key in 1.4.0
   new case field values under the entity's key. Without it, nothing changes.
 - When it is on, the app does not start while an ACTIVE entity has no key (`CRYPTO_ENTITY_KEY_MISSING_AT_START`; only
   when identity's tables are the app's), and `SlotActivation` with the new `EntityReadiness` hook refuses activate and
-  resume with `ENTITY_NOT_READY` and its reason. `ActivationOutcome` gains a `reason`; its 3-argument constructor stays.
+  resume with `ENTITY_NOT_READY` and its reason. `ActivationOutcome` gains a `reason`; its 3-argument constructor stays, but a record pattern on it needs one more component.
 - Install guide: `docs/install/crypto.md` section 4a.
 
 ## New
