@@ -38,8 +38,8 @@ Session D looked at both. Both passed after the fixes below, and `verify` was gr
 ## Fixes from D's looks
 
 - #114:
-  - no SNI for an IP address;
-  - a message is formatted once, before it is offered to any destination;
+  - SNI is decided by the form of the address, not by its last character: a host name ending in a digit (such as `siem01`) now gets SNI, and only an IP address goes without;
+  - a message's length is checked once in `send`, against the longest sequence number, before any destination takes it, so either every destination takes it or none does;
   - `DROPPED` is reserved: a catalogue naming it gives `SYS_CATALOGUE_INVALID`;
   - the idle sender waits on a monitor instead of spinning;
   - the design note says delivery is at least once.
