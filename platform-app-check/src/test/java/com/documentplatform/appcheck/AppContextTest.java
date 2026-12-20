@@ -2,6 +2,7 @@ package com.documentplatform.appcheck;
 
 import com.documentplatform.crypto.KeyService;
 import com.documentplatform.crypto.testkit.InMemoryKeyService;
+import com.documentplatform.database.spring.DatabaseProperties;
 import com.documentplatform.eraselog.Eraser;
 import com.documentplatform.identity.push.PushCaller;
 import com.documentplatform.identity.store.LoginConnections;
@@ -67,6 +68,9 @@ class AppContextTest {
             "identity", LoginConnections.class, "integration", CallEngine.class, "licensing", LicenceService.class,
             "modelgov", ModelGate.class, "monitoring", DependencyStatus.class, "notifications", Notifier.class,
             "outbound", Outbound.class, "syslog", com.documentplatform.syslog.Syslog.class));
+    static {
+        BEANS.put("database", DatabaseProperties.class); // Map.of takes ten pairs
+    }
     /** What a module's app has as well. */
     static final Map<String, List<String>> NEEDS = Map.of("integration", List.of("outbound"), "identity", List.of("outbound"),
             "syslog", List.of("outbound"));
@@ -148,11 +152,23 @@ class AppContextTest {
 
     @ParameterizedTest
     @ValueSource(strings = {"crypto", "eraselog", "identity", "integration", "licensing", "modelgov", "monitoring",
-            "notifications", "outbound", "syslog"})
+            "notifications", "outbound", "syslog", "database"})
     void anAppStartsWithTheModule(String module) throws Exception {
         try (ConfigurableApplicationContext ctx = start(module)) {
             assertEquals(1, ctx.getBeansOfType(BEANS.get(module)).size(), module);
             if (module.equals("identity")) assertNotNull(ctx.getBean(PushCaller.class));
+            if (module.equals("database")) assertEquals(List.of("2min", "10min"), sessionLimits(ctx));
+        }
+    }
+
+    /** The limits a real session of the app's pool carries, as PostgreSQL reports them. */
+    private static List<String> sessionLimits(ConfigurableApplicationContext ctx) throws Exception {
+        try (java.sql.Connection c = ctx.getBean(javax.sql.DataSource.class).getConnection();
+             java.sql.Statement st = c.createStatement();
+             java.sql.ResultSet rs = st.executeQuery("select current_setting('statement_timeout'),"
+                     + " current_setting('idle_in_transaction_session_timeout')")) {
+            rs.next();
+            return List.of(rs.getString(1), rs.getString(2));
         }
     }
 

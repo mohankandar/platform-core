@@ -1,5 +1,6 @@
 package com.documentplatform.appcheck;
 
+import com.documentplatform.database.spring.DatabaseProperties;
 import com.documentplatform.outbound.spring.OutboundProperties;
 import org.junit.jupiter.api.Test;
 
@@ -30,7 +31,8 @@ class StableNamesTest {
             P + "crypto.KeyService", P + "crypto.Unwrapped", P + "crypto.envelope.RecordCipher",
             P + "fields.values.FieldValues", P + "fields.values.SensitiveRead",
             P + "fields.FieldChange", P + "identity.store.LoginConnections", P + "notifications.approval.Approvals",
-            P + "licensing.LicenceBuild");
+            P + "licensing.LicenceBuild", P + "database.DatabaseAddress", P + "database.DatabaseTimeLimits",
+            P + "database.DatabaseRefusedException", P + "database.DatabaseCode");
 
     @Test
     void theTypesArePublic() throws Exception {
@@ -46,5 +48,14 @@ class StableNamesTest {
         assertTrue(names.containsAll(Set.of("setInstallation", "setAllowInternalAddresses", "setAllowSignInNone",
                 "setPrivateCaFile", "proxy.setHost", "proxy.setPort", "proxy.setBypass", "proxy.setUser",
                 "proxy.setPasswordSecret")), names.toString());
+    }
+
+    @Test
+    void theDatabasePropertiesKeepTheirNames() {
+        assertEquals("platform.database", DatabaseProperties.PREFIX);
+        Set<String> names = new TreeSet<>();
+        for (var m : DatabaseProperties.class.getMethods()) if (m.getName().startsWith("set")) names.add(m.getName());
+        assertTrue(names.containsAll(Set.of("setStatementTimeout", "setIdleInTransactionTimeout", "setSocketTimeout")),
+                names.toString());
     }
 }
