@@ -79,7 +79,12 @@ public final class LicenceCommand {
     /** The service on the installation's database, as {@link #main} builds it. */
     public static LicenceService jdbc(Map<String, String> o, Map<String, String> env, Clock clock,
                                       LicenceBuild build) {
-        DataSource ds = new DriverManagerDataSource(required(o, "--jdbc-url"), required(o, "--db-user"),
+        String url = required(o, "--jdbc-url");
+        // The same address rule as the app: a database on another machine only over TLS that checks the server.
+        com.documentplatform.database.DatabaseAddress.problem(url).ifPresent(refused -> {
+            throw new UsageError("--jdbc-url: " + refused.getMessage());
+        });
+        DataSource ds = new DriverManagerDataSource(url, required(o, "--db-user"),
                 env.getOrDefault(PASSWORD_VARIABLE, ""));
         LicensingSchema.verify(ds);
         return service(o, new PostgresLicenceStore(ds), new PostgresLastSeenStore(ds), new PostgresUsageLedger(ds),

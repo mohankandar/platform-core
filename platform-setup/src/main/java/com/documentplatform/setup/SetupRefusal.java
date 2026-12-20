@@ -61,6 +61,9 @@ public enum SetupRefusal implements com.documentplatform.errors.PlatformCode {
             + "owner's release tag it came from (\"tag\"), so the installation records which release it uses."),
     SETUP_DB_SETTINGS_MISSING(SetupCommand.EXIT_REFUSED, "Set " + SetupCommand.DB_URL + ", " + SetupCommand.DB_USER
             + " and " + SetupCommand.DB_PASSWORD + " in the environment (the app's everyday database user is enough)."),
+    /** The database address may not be used: another machine without verified TLS, or a parameter that undoes the check. */
+    SETUP_DB_ADDRESS_REFUSED(SetupCommand.EXIT_REFUSED, "Correct " + SetupCommand.DB_URL + " as the line names: a "
+            + "database on another machine needs sslmode=verify-full and sslrootcert. Nothing was written."),
     SETUP_DB_UNREACHABLE(SetupCommand.EXIT_REFUSED, "Check the database address, user and password in the "
             + "environment, and that the database is running."),
     SETUP_TABLES_NOT_READY(SetupCommand.EXIT_REFUSED, "Run the app's schema step for this release (licensing and "

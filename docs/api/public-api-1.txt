@@ -433,6 +433,50 @@ com.documentplatform.crypto.vault.VaultKeyService method void createKeys[com.doc
 com.documentplatform.crypto.vault.VaultKeyService new [com.documentplatform.crypto.vault.VaultClient, java.lang.String, java.lang.String]
 com.documentplatform.crypto.vault.VaultKeyService new [com.documentplatform.crypto.vault.VaultClient]
 com.documentplatform.crypto.vault.VaultKeyService type class final extends java.lang.Object implements [com.documentplatform.crypto.KeyService]
+com.documentplatform.database.DatabaseAddress method static java.util.Optional<com.documentplatform.database.DatabaseRefusedException> problem[java.lang.String]
+com.documentplatform.database.DatabaseAddress method static void checkDriverProperties[java.util.Set<java.lang.String>]
+com.documentplatform.database.DatabaseAddress method static void check[java.lang.String]
+com.documentplatform.database.DatabaseAddress type class final extends java.lang.Object implements []
+com.documentplatform.database.DatabaseCode field static com.documentplatform.database.DatabaseCode DATABASE_HOST_IN_PARAMETERS
+com.documentplatform.database.DatabaseCode field static com.documentplatform.database.DatabaseCode DATABASE_NOT_POSTGRESQL
+com.documentplatform.database.DatabaseCode field static com.documentplatform.database.DatabaseCode DATABASE_PARAMETER_MISSPELT
+com.documentplatform.database.DatabaseCode field static com.documentplatform.database.DatabaseCode DATABASE_POOL_ADDRESS_UNKNOWN
+com.documentplatform.database.DatabaseCode field static com.documentplatform.database.DatabaseCode DATABASE_POOL_STARTED
+com.documentplatform.database.DatabaseCode field static com.documentplatform.database.DatabaseCode DATABASE_SERVER_CHECK_REPLACED
+com.documentplatform.database.DatabaseCode field static com.documentplatform.database.DatabaseCode DATABASE_TIME_LIMITS_OUT_OF_ORDER
+com.documentplatform.database.DatabaseCode field static com.documentplatform.database.DatabaseCode DATABASE_TIME_LIMITS_REPLACED
+com.documentplatform.database.DatabaseCode field static com.documentplatform.database.DatabaseCode DATABASE_TIME_LIMIT_INVALID
+com.documentplatform.database.DatabaseCode field static com.documentplatform.database.DatabaseCode DATABASE_TLS_REQUIRED
+com.documentplatform.database.DatabaseCode method static com.documentplatform.database.DatabaseCode valueOf[java.lang.String]
+com.documentplatform.database.DatabaseCode method static com.documentplatform.database.DatabaseCode[] values[]
+com.documentplatform.database.DatabaseCode type enum extends java.lang.Enum implements [com.documentplatform.errors.PlatformCode]
+com.documentplatform.database.DatabaseRefusedException method com.documentplatform.errors.PlatformCode platformCode[]
+com.documentplatform.database.DatabaseRefusedException method java.util.Map<java.lang.String, java.lang.String> details[]
+com.documentplatform.database.DatabaseRefusedException new [com.documentplatform.database.DatabaseCode, java.util.Map<java.lang.String, java.lang.String>]
+com.documentplatform.database.DatabaseRefusedException type class final extends java.lang.IllegalStateException implements [com.documentplatform.errors.HasPlatformCode]
+com.documentplatform.database.DatabaseTimeLimits field static com.documentplatform.database.DatabaseTimeLimits PLATFORM
+com.documentplatform.database.DatabaseTimeLimits field static java.util.Set<java.lang.String> DRIVER_PROPERTIES
+com.documentplatform.database.DatabaseTimeLimits method boolean equals[java.lang.Object]
+com.documentplatform.database.DatabaseTimeLimits method int hashCode[]
+com.documentplatform.database.DatabaseTimeLimits method java.lang.String toString[]
+com.documentplatform.database.DatabaseTimeLimits method java.time.Duration idleInTransaction[]
+com.documentplatform.database.DatabaseTimeLimits method java.time.Duration socket[]
+com.documentplatform.database.DatabaseTimeLimits method java.time.Duration statement[]
+com.documentplatform.database.DatabaseTimeLimits method java.util.Map<java.lang.String, java.lang.String> driverProperties[]
+com.documentplatform.database.DatabaseTimeLimits method static void checkAddress[java.lang.String]
+com.documentplatform.database.DatabaseTimeLimits new [java.time.Duration, java.time.Duration, java.time.Duration]
+com.documentplatform.database.DatabaseTimeLimits type record extends java.lang.Record implements []
+com.documentplatform.database.spring.DatabaseAutoConfiguration new []
+com.documentplatform.database.spring.DatabaseAutoConfiguration type class extends java.lang.Object implements []
+com.documentplatform.database.spring.DatabaseProperties field static java.lang.String PREFIX
+com.documentplatform.database.spring.DatabaseProperties method java.time.Duration getIdleInTransactionTimeout[]
+com.documentplatform.database.spring.DatabaseProperties method java.time.Duration getSocketTimeout[]
+com.documentplatform.database.spring.DatabaseProperties method java.time.Duration getStatementTimeout[]
+com.documentplatform.database.spring.DatabaseProperties method void setIdleInTransactionTimeout[java.time.Duration]
+com.documentplatform.database.spring.DatabaseProperties method void setSocketTimeout[java.time.Duration]
+com.documentplatform.database.spring.DatabaseProperties method void setStatementTimeout[java.time.Duration]
+com.documentplatform.database.spring.DatabaseProperties new []
+com.documentplatform.database.spring.DatabaseProperties type class extends java.lang.Object implements []
 com.documentplatform.eraselog.ChainKey method abstract byte[] mac[int, byte[]]
 com.documentplatform.eraselog.ChainKey method abstract int version[]
 com.documentplatform.eraselog.ChainKey type interface extends - implements []
@@ -8007,6 +8051,7 @@ com.documentplatform.setup.SetupRefusal field static com.documentplatform.setup.
 com.documentplatform.setup.SetupRefusal field static com.documentplatform.setup.SetupRefusal SETUP_CONFIG_NOT_WRITTEN
 com.documentplatform.setup.SetupRefusal field static com.documentplatform.setup.SetupRefusal SETUP_CONFIG_OTHER_TENANT
 com.documentplatform.setup.SetupRefusal field static com.documentplatform.setup.SetupRefusal SETUP_CUSTOMER_KEYS_REQUIRED
+com.documentplatform.setup.SetupRefusal field static com.documentplatform.setup.SetupRefusal SETUP_DB_ADDRESS_REFUSED
 com.documentplatform.setup.SetupRefusal field static com.documentplatform.setup.SetupRefusal SETUP_DB_SETTINGS_MISSING
 com.documentplatform.setup.SetupRefusal field static com.documentplatform.setup.SetupRefusal SETUP_DB_UNREACHABLE
 com.documentplatform.setup.SetupRefusal field static com.documentplatform.setup.SetupRefusal SETUP_ENTITY_ROLE_PLATFORM_WIDE
