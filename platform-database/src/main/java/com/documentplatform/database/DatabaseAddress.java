@@ -14,8 +14,10 @@ import java.util.regex.Pattern;
  *
  * <p>Refused wherever they are given: the driver parameters that replace its own check of the server
  * ({@code sslfactory}, {@code sslhostnameverifier}), and the parameters that name the host or a service entry
- * ({@code host}, {@code PGHOST}, {@code service}, {@code servicefile}, {@code PGSERVICEFILE}), because the driver
- * connects to those instead of the host written before the path, so {@code localhost} would mean nothing.
+ * ({@code host}, {@code PGHOST}, {@code port}, {@code PGPORT}, {@code service}, {@code servicefile},
+ * {@code PGSERVICEFILE}), in the address and as driver properties beside it: the driver connects to those instead of
+ * the host written before the path (or, with none written, takes them from the properties), so {@code localhost}
+ * would mean nothing.
  *
  * <p>A refusal never repeats the address: it can name internal hosts.
  */
@@ -24,9 +26,9 @@ public final class DatabaseAddress {
     private static final String PREFIX = "jdbc:postgresql:";
     /** Driver parameters that replace its own check of the server's certificate or name (one trusts any). */
     private static final Set<String> OWN_SERVER_CHECKS = Set.of("sslfactory", "sslhostnameverifier");
-    /** Driver parameters the driver connects to instead of the host in the address, in lower case. */
-    private static final Set<String> HOST_PARAMETERS = Set.of("host", "pghost", "service", "servicefile",
-            "pgservicefile");
+    /** Driver parameters the driver connects to instead of the host and port in the address, in lower case. */
+    private static final Set<String> HOST_PARAMETERS = Set.of("host", "pghost", "port", "pgport", "service",
+            "servicefile", "pgservicefile");
     private static final Pattern IPV4_LOOPBACK = Pattern.compile("127(\\.(25[0-5]|2[0-4]\\d|1?\\d?\\d)){3}");
 
     private DatabaseAddress() {
@@ -66,7 +68,7 @@ public final class DatabaseAddress {
 
     /**
      * Driver properties given beside the address (for example a pool's data source properties) that weaken the check
-     * of the server.
+     * of the server or name the host.
      *
      * @throws DatabaseRefusedException naming the first such property
      */
@@ -76,6 +78,9 @@ public final class DatabaseAddress {
             if (OWN_SERVER_CHECKS.contains(lower)) {
                 throw new DatabaseRefusedException(DatabaseCode.DATABASE_SERVER_CHECK_REPLACED,
                         Map.of("parameter", lower));
+            }
+            if (HOST_PARAMETERS.contains(lower)) {
+                throw new DatabaseRefusedException(DatabaseCode.DATABASE_HOST_IN_PARAMETERS, Map.of("parameter", lower));
             }
         }
     }

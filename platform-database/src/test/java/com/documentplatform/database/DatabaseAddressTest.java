@@ -23,7 +23,7 @@ class DatabaseAddressTest {
             "jdbc:postgresql:app",
             "jdbc:postgresql:///app",
             "jdbc:postgresql://localhost:5432,127.0.0.1:5433/app",
-            "jdbc:postgresql://localhost/app?port=5433&currentSchema=app&ApplicationName=app");
+            "jdbc:postgresql://localhost:5433/app?currentSchema=app&ApplicationName=app");
 
     private static DatabaseCode code(String url) {
         return (DatabaseCode) DatabaseAddress.problem(url).orElseThrow().platformCode();
@@ -77,6 +77,8 @@ class DatabaseAddressTest {
                 "jdbc:postgresql://localhost/app?service=other",
                 "jdbc:postgresql://localhost/app?servicefile=/tmp/services.conf",
                 "jdbc:postgresql://localhost/app?PGSERVICEFILE=/tmp/services.conf",
+                "jdbc:postgresql://localhost/app?port=6000",
+                "jdbc:postgresql://localhost/app?PGPORT",
                 "jdbc:postgresql://dbhost/app?sslmode=verify-full&host=db.elsewhere.example"}) {
             assertEquals(DatabaseCode.DATABASE_HOST_IN_PARAMETERS, code(url), url);
         }
@@ -115,6 +117,22 @@ class DatabaseAddressTest {
             assertEquals(DatabaseCode.DATABASE_SERVER_CHECK_REPLACED, refused.platformCode());
         }
         assertDoesNotThrow(() -> DatabaseAddress.checkDriverProperties(Set.of("ApplicationName", "sslrootcert")));
+    }
+
+    @Test
+    void aHostGivenAsADriverPropertyIsRefusedToo() {
+        // With no host in the address, the driver takes PGHOST from the properties a pool passes beside it.
+        Properties beside = new Properties();
+        beside.setProperty("PGHOST", "db.elsewhere.example");
+        assertEquals("db.elsewhere.example",
+                org.postgresql.Driver.parseURL("jdbc:postgresql:app", beside).getProperty("PGHOST"),
+                "the driver's own reading, which is why the property is refused");
+        for (String property : new String[] {"PGHOST", "host", "PGPORT", "port", "service", "servicefile",
+                "PGSERVICEFILE", " pgHost "}) {
+            DatabaseRefusedException refused = assertThrows(DatabaseRefusedException.class,
+                    () -> DatabaseAddress.checkDriverProperties(Set.of("ApplicationName", property)), property);
+            assertEquals(DatabaseCode.DATABASE_HOST_IN_PARAMETERS, refused.platformCode(), property);
+        }
     }
 
     @Test

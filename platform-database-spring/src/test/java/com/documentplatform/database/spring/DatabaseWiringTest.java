@@ -93,6 +93,10 @@ class DatabaseWiringTest {
                 "spring.datasource.hikari.data-source-properties.sslfactory=org.postgresql.ssl.NonValidatingFactory")
                 .run(ctx -> assertThat(code(ctx.getStartupFailure()))
                         .isEqualTo(DatabaseCode.DATABASE_SERVER_CHECK_REPLACED));
+        run.withPropertyValues("spring.datasource.url=jdbc:postgresql:app",
+                "spring.datasource.hikari.data-source-properties.PGHOST=db.elsewhere.example")
+                .run(ctx -> assertThat(code(ctx.getStartupFailure()))
+                        .isEqualTo(DatabaseCode.DATABASE_HOST_IN_PARAMETERS));
     }
 
     @Test

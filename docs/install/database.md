@@ -28,9 +28,10 @@ spring.datasource.url=jdbc:postgresql://db01.corp.example:5432/app?sslmode=verif
 - The driver takes the **last** `sslmode` in the address, so the last one must be `verify-full`.
 - **Refused anywhere** (in the address or as a pool driver property): `sslfactory` and `sslhostnameverifier`, which
   replace the driver's own check of the server.
-- **Refused in the address**: `host`, `PGHOST`, `service`, `servicefile` and `PGSERVICEFILE`. The driver connects to
-  the host they name instead of the one before the path, so `localhost` before the path would mean nothing. Write
-  the host before the path instead.
+- **Refused anywhere** (in the address or as a pool driver property): `host`, `PGHOST`, `port`, `PGPORT`, `service`,
+  `servicefile` and `PGSERVICEFILE`, case ignored. The driver connects to the host they name instead of the one
+  before the path, and with no host before the path it takes `PGHOST` from the driver properties, so `localhost`
+  would mean nothing. Write the host and port before the path instead.
 - **Refused in the address**: `options` and `socketTimeout`, which would replace the time limits. A schema goes in
   as `currentSchema=<name>`.
 - The host name in the certificate must be the one in the address (`verify-full` checks it). Do not reach the
@@ -78,7 +79,7 @@ before it opens its first connection. An app that starts its own pool before Spr
 | `DATABASE_NOT_POSTGRESQL` | The address is not a `jdbc:postgresql:` address | Give `jdbc:postgresql://<host>:<port>/<database>` |
 | `DATABASE_TLS_REQUIRED` | The database is on another machine without `sslmode=verify-full` | Add `sslmode=verify-full&sslrootcert=<CA file>` (section 1) |
 | `DATABASE_SERVER_CHECK_REPLACED` | `sslfactory` or `sslhostnameverifier` is set | Remove it: `verify-full` and `sslrootcert` check the server |
-| `DATABASE_HOST_IN_PARAMETERS` | A parameter names the host or a service entry | Remove it and write the host before the path |
+| `DATABASE_HOST_IN_PARAMETERS` | A parameter or a driver property names the host, port or a service entry | Remove it and write the host and port before the path |
 | `DATABASE_TIME_LIMIT_INVALID` | A limit is missing, not whole seconds above 0, or longer than the platform's | Use whole seconds up to the longest (section 2) |
 | `DATABASE_TIME_LIMITS_OUT_OF_ORDER` | `socket-timeout` is not above `statement-timeout` | Make `socket-timeout` the longer one |
 | `DATABASE_TIME_LIMITS_REPLACED` | The address or a pool setting would replace the limits | Remove that setting; use `platform.database.*` |
