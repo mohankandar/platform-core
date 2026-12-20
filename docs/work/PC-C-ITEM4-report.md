@@ -1,7 +1,7 @@
 # PC-C-ITEM4 report · 1.4.0 item 4: shared pieces from the apps
 
-Done in pull requests #113 and #116, merged into `next` (`ada7770`, `8ee797f`), and #118 and #121 (this report),
-open.
+Done in pull requests #113, #116 and #118, merged into `next` (`ada7770`, `8ee797f`, `0c4363a`), and #121 (this
+report).
 
 ## Done
 
