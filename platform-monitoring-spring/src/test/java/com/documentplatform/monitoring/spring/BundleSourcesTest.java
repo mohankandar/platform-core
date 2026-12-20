@@ -22,14 +22,15 @@ class BundleSourcesTest {
         Files.writeString(dir.resolve("platform.vendor-json"), "{\"user\":\"svc\",\"password\":\"hunter2\"}");
         StandardEnvironment env = new StandardEnvironment();
         env.getPropertySources().addFirst(new ConfigTreePropertySource("Config tree '" + dir + "'", dir));
-        env.getPropertySources().addLast(new OriginTrackedMapPropertySource("Config resource 'application.yml'",
+        env.getPropertySources().addLast(new OriginTrackedMapPropertySource("Config resource 'class path resource"
+                + " [application.yml]' via location 'optional:classpath:/'",
                 Map.of("platform.monitoring.every", "60s", "server.port", "8080", "vendor.dsn", "u:p", "myapp.mode",
                         "x")));
         env.getPropertySources().addLast(new OriginTrackedMapPropertySource("bootstrapProperties-vault/app",
                 Map.of("platform.from-vault", "v")));
         assertEquals(Map.of("platform.monitoring.every", "60s", "server.port", "8080"),
-                new DiagnosticBundles(null, env, null, Map::of, List.of()).configuration());
+                new DiagnosticBundles(null, env, null, Map::of, List.of(), List.of()).configuration());
         assertEquals(Map.of("platform.monitoring.every", "60s", "server.port", "8080", "myapp.mode", "x"),
-                new DiagnosticBundles(null, env, null, Map::of, List.of("myapp.")).configuration());
+                new DiagnosticBundles(null, env, null, Map::of, List.of("myapp."), List.of()).configuration());
     }
 }
