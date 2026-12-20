@@ -111,6 +111,11 @@ public class NotificationsProperties {
         private String linkKeySecret;
         /** Path of the app's approval page; the link's token is added as the last path segment. */
         private String linkPath = "/approvals/link";
+        /**
+         * Accept everyone on the recipient list as an approver when the app defines no {@code ApproverCheck}. Off by
+         * default: a person whose approver role was taken away may still be on that list.
+         */
+        private boolean recipientsAreApprovers = false;
 
         public String getLinkKeySecret() {
             return linkKeySecret;
@@ -126,6 +131,14 @@ public class NotificationsProperties {
 
         public void setLinkPath(String linkPath) {
             this.linkPath = linkPath;
+        }
+
+        public boolean isRecipientsAreApprovers() {
+            return recipientsAreApprovers;
+        }
+
+        public void setRecipientsAreApprovers(boolean recipientsAreApprovers) {
+            this.recipientsAreApprovers = recipientsAreApprovers;
         }
     }
 
@@ -179,7 +192,7 @@ public class NotificationsProperties {
         private final Oauth oauth = new Oauth();
         /**
          * P059 (LV-24.3 step 1): the Microsoft sign-in token request of this server follows platform.outbound.* (address
-         * guard, proxy, private CA). Off by default. The SMTP connection itself follows in 1.4.0.
+         * guard, proxy, private CA). Off by default. The SMTP connection itself follows in 1.5.0.
          */
         private boolean viaOutbound;
 

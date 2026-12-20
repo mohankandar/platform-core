@@ -88,8 +88,11 @@ public record NotificationsConfig(Optional<MailServer> mail, Map<String, MailFor
         return mail.isPresent() || !mailServers.isEmpty();
     }
 
-    /** Approval links: the key's secret reference and the app's page path. */
-    public record ApprovalLinksConfig(SecretRef keySecret, AppLink pagePath) {
+    /**
+     * Approval links: the key's secret reference, the app's page path, and whether the recipient list may stand in for
+     * a missing {@code ApproverCheck}.
+     */
+    public record ApprovalLinksConfig(SecretRef keySecret, AppLink pagePath, boolean recipientsAreApprovers) {
     }
 
     private static final Pattern HOST = Pattern.compile("[A-Za-z0-9.:\\[\\]_-]{1,253}");
@@ -202,7 +205,7 @@ public record NotificationsConfig(Optional<MailServer> mail, Map<String, MailFor
             signIns.put(name, server.get().oauth());
         } else {
             notes.add(PREFIX + "." + name + ".via-outbound: true, but this server signs in with a password: nothing "
-                    + "of it goes through platform.outbound in 1.3.0 (its SMTP connection follows in 1.4.0)");
+                    + "of it goes through platform.outbound yet (its SMTP connection follows in 1.5.0)");
         }
     }
 
@@ -224,7 +227,8 @@ public record NotificationsConfig(Optional<MailServer> mail, Map<String, MailFor
             problems.add(key + "link-path: must be a path in the app such as /approvals/link (letters, digits and "
                     + "/ _ . -, no query string)");
         }
-        return ref == null || path == null ? Optional.empty() : Optional.of(new ApprovalLinksConfig(ref, path));
+        return ref == null || path == null ? Optional.empty() : Optional.of(new ApprovalLinksConfig(ref, path,
+                a.isRecipientsAreApprovers()));
     }
 
     private static Map<String, MailFor> mailServers(Map<String, NotificationsProperties.MailServerSettings> config,
