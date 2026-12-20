@@ -1,6 +1,6 @@
 # A wrapping key per entity (1.4.0)
 
-**Status: proposal. Nothing is built.** Extends `docs/design/crypto.md`. Decided before this note: the wrapping key becomes
+**Status: decided 2026-12-20 (all five questions of section 11 as recommended). Step 1 of section 10 is built.** Extends `docs/design/crypto.md`. Decided before this note: the wrapping key becomes
 per entity, the **fingerprint key stays per customer** (so stored search fingerprints stay valid).
 
 ## 1. Why
@@ -26,7 +26,8 @@ en1.<32 hex entity>.vault:v3:…  the entity's key
   record envelopes, streams), so old data stays as it is, and moving it changes only the wrapped key.
 - **No schema change.** Checked: `fld_record.envelope` and `int_credential.sealed` are `text`, and their checks look only at
   the outer prefix, which stays.
-- **A wrong entity is refused before any key is used:** new code `CRYPTO_WRONG_ENTITY`. Removing the prefix by hand does not
+- **A wrong entity is refused before any key is used:** new code `CRYPTO_WRONG_ENTITY`. A key service without keys per
+  entity refuses an entity's scope with `CRYPTO_ENTITY_KEYS_UNSUPPORTED`. Removing the prefix by hand does not
   help: the customer's key cannot open what the entity's key wrapped.
 - **1.3.0 cannot read it.** After the first data under an entity key, going back to 1.3.0 is no longer possible. So it is
   switched on separately from the upgrade (section 5).
@@ -36,6 +37,8 @@ en1.<32 hex entity>.vault:v3:…  the entity's key
 - `KeyScope`: a customer, or a customer and one entity (UUID).
 - `KeyService` gets its wrapping-key methods with a `KeyScope`, as default methods. For a customer they call today's method. For
   an entity, a key service that has no entity keys **fails**; it never falls back to the customer's key silently.
+  A key service brings its keys per entity through `KeyService.EntityKeys` (`entityKeys()`); the `KeyScope` calls add
+  and check the entity in front of the wrapped key, so a key service never sees it.
 - `ValueCipher`, `RecordCipher` and `StreamCipher` get the same calls with a `KeyScope`. Reading takes the scope the caller
   expects and accepts that entity's key, or the customer's key for data that was not moved yet.
 - Every 1.x signature stays and keeps using the customer's key.
@@ -126,8 +129,11 @@ may still sit under the customer's key, and the command would have to prove that
 - Raising is refused with one old item left, and inside the backup retention; the daily check is DOWN after a raise made
   directly in Vault.
 
-**Still to be proven in those tests, assumed from how Vault works and not run yet:** that a policy can be limited to
-`min_decryption_version` (`allowed_parameters`), and that asking for a data key of a missing key fails without creating it.
+**Proven against Vault 1.21.4** (`EntityKeysVaultTest`): neither a data key nor `encrypt` creates a missing key with the
+app's policy. Vault refuses `encrypt` on a missing key as a create the login may not do (HTTP 403, not 404), so after a
+403 the key service reads the key and answers `CRYPTO_KEY_MISSING` when it is not there.
+
+**Still to be proven (step 3):** that a policy can be limited to `min_decryption_version` (`allowed_parameters`).
 
 ## 10. Order of the work
 

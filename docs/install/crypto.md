@@ -3,7 +3,8 @@
 **Needs:** Spring Boot 4.2 and Java 21 in the app (`docs/design/platform-baseline.md`).
 
 The app encrypts sensitive case field values (and, in apps that also encrypt documents, the documents) with keys that stay in your key service,
-HashiCorp Vault (Transit engine). Each customer has its own two keys there; nothing secret is ever stored in the
+HashiCorp Vault (Transit engine). Each customer has its own two keys there (and, when entity keys are on, one more
+per entity); nothing secret is ever stored in the
 app's database, files or logs. This page lists what the app needs (module `platform-crypto-spring`).
 
 ## 1. Vault
@@ -11,15 +12,19 @@ app's database, files or logs. This page lists what the app needs (module `platf
 Set up as `docs/design/crypto.md` section 7 says: Transit at `transit/`, the AppRole method at `approle/`, and two
 policies:
 
-- `platform-crypto-app` for the **running app**: make data keys, unwrap, rewrap, fingerprints, read key versions.
-  It cannot create, rotate, export or delete keys.
+- `platform-crypto-app` for the **running app**: make data keys, unwrap, rewrap, fingerprints, read key versions,
+  and since 1.4.0 `encrypt` (`update` only, never `create`), which moving old data to an entity's key needs.
+  It cannot create, rotate, export or delete keys: `encrypt` with a key that does not exist is refused; it never
+  makes a new key.
 - `platform-crypto-setup` for the **setup command** only (`docs/install/setup.md`), which creates the customer's keys
   and rotates the wrapping key: `create`, `update` and `read` on a key (`transit/keys/+`, one path segment) and
   `update` on its `rotate`, nothing else. A key's settings (`…/config`), trimming old versions (`…/trim`), importing
   key material and deleting are **not granted**, so **it can never make a key unreadable**: no lowest usable version,
   no export or plaintext backup, no delete (P044).
 - `platform-crypto-offboard` for `crypto destroy-customer-keys` at customer exit only (section 5): `read` and `delete`
-  on a key, `update` on its `…/config` (to allow deletion). The offboarding run gets a login with **only**
+  on a key, `update` on its `…/config` (to allow deletion), and since 1.4.0 `list` on `transit/keys` (to find the
+  customer's entity keys; names only). Without `list` the command refuses and destroys nothing. The offboarding run
+  gets a login with **only**
   `platform-crypto-offboard`; no other login ever gets it.
 - The set-up and offboard policies are for the Transit mount that holds the customer keys (keep other keys in other
   mounts). Do not write them with a trailing `*` (`transit/keys/customer-*`): in a Vault policy that also covers every
@@ -30,12 +35,14 @@ policies:
   path "transit/datakey/plaintext/customer-*" { capabilities = ["update"] }
   path "transit/decrypt/customer-*" { capabilities = ["update"] }
   path "transit/rewrap/customer-*" { capabilities = ["update"] }
+  path "transit/encrypt/customer-*" { capabilities = ["update"] }
   path "transit/hmac/customer-*" { capabilities = ["update"] }
   path "transit/keys/customer-*" { capabilities = ["read"] }
   path "secret/data/platform/*" { capabilities = ["read"] }
   # platform-crypto-offboard
   path "transit/keys/+" { capabilities = ["read", "delete"] }
   path "transit/keys/+/config" { capabilities = ["update"] }
+  path "transit/keys" { capabilities = ["list"] }
   # platform-crypto-setup
   path "transit/keys/+" { capabilities = ["create", "update", "read"] }
   path "transit/keys/+/rotate" { capabilities = ["update"] }
@@ -92,7 +99,8 @@ fingerprinted with older versions.
 
 ## 5. Customer exit: destroying the customer's keys
 
-When a customer leaves, destroying their two keys makes all their data unreadable everywhere, including every backup
+When a customer leaves, destroying their keys (the two keys and every entity's key) makes all their data unreadable
+everywhere, including every backup
 of the app's database. **This cannot be undone.** It is a step of the offboarding runbook; its result is the data for
 the offboarding certificate.
 
@@ -123,7 +131,8 @@ the offboarding certificate.
    `--confirm TEN-…` instead. If it is missing (`CRYPTO_DESTROY_NOT_CONFIRMED`) or different
    (`CRYPTO_DESTROY_CONFIRMATION_WRONG`), nothing is destroyed. Codes: `docs/errors/platform-error-codes.md`.
 4. Keep the result file (`customer-keys-destroyed-<tenant>-<time>.json`; or give `--result-out`) with the offboarding
-   records. It lists the customer, the two keys with their versions, the date and time, and who ran it. No secrets.
+   records. It lists the customer, each of its keys (role `WRAPPING`, `FINGERPRINT`, `ENTITY_WRAPPING` per entity)
+   with its versions, the date and time, and who ran it. No secrets.
    It carries the two dates for the certificate: **live data destroyed on** (`liveDataDestroyedOn`) and
    **unreadable everywhere, including backups, from** (`unreadableEverywhereFrom` = that day + the backup
    retention). The command prints both.
