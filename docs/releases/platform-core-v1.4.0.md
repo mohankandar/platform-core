@@ -84,5 +84,8 @@ Known limit: uploaded client certificates stay under the customer's key in 1.4.0
   refused); every existing constructor and call is unchanged.
 - `platform-errors`: `SafeText.url(value)`, a configured URL as it may be logged: scheme, host, port and path; the user
   part, query and fragment go, and so does a path segment of 16+ characters mixing letters and digits (a webhook's key).
+- `platform-outbound`: `ProxyTunnel.open(installation, [guard,] secrets, host, port, connectTimeout)`, a plain socket for
+  protocols other than HTTP (SMTP, SFTP): the address check first, then the installation's proxy (`CONNECT host:port`
+  with its Basic sign-in) or, without a proxy or for a bypassed host, directly to the checked addresses. `OUT_*` codes.
 - SMTP through `platform.outbound.*` moved to 1.5.0.
 - Build only: GreenMail 2.1.17, maven-surefire-plugin 3.7.0.
