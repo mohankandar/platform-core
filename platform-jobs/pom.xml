@@ -1,0 +1,34 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project xmlns="http://maven.apache.org/POM/4.0.0">
+    <modelVersion>4.0.0</modelVersion>
+    <parent>
+        <groupId>com.documentplatform.platform</groupId>
+        <artifactId>platform-core</artifactId>
+        <version>1.4.0-SNAPSHOT</version>
+    </parent>
+    <artifactId>platform-jobs</artifactId>
+    <description>Shared job helpers (plain Java, no Spring): background jobs run by one JobRunner, a job that runs on one
+        app instance at a time through a lease row (job_lease, SQL in db/platform/jobs, run only by the app's schema
+        step) with the last run recorded, so a daily job runs once a day per installation; the work gate (a job takes
+        no new work while a named condition says the app may not); one monitoring check per job; JOB_* codes.</description>
+    <dependencies>
+        <dependency>
+            <groupId>com.documentplatform.platform</groupId>
+            <artifactId>platform-errors</artifactId>
+            <version>${project.version}</version>
+        </dependency>
+        <!-- SchemaCheck, the shared start-up table check (com.documentplatform.database.schema). -->
+        <dependency>
+            <groupId>com.documentplatform.platform</groupId>
+            <artifactId>platform-database</artifactId>
+            <version>${project.version}</version>
+        </dependency>
+        <!-- One DependencyCheck per job (monitoring.JobChecks); only when the app uses platform-monitoring. -->
+        <dependency>
+            <groupId>com.documentplatform.platform</groupId>
+            <artifactId>platform-monitoring</artifactId>
+            <version>${project.version}</version>
+            <optional>true</optional>
+        </dependency>
+    </dependencies>
+</project>

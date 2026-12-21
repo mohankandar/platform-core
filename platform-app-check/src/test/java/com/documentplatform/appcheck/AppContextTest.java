@@ -70,6 +70,7 @@ class AppContextTest {
             "outbound", Outbound.class, "syslog", com.documentplatform.syslog.Syslog.class));
     static {
         BEANS.put("database", DatabaseProperties.class); // Map.of takes ten pairs
+        BEANS.put("jobs", com.documentplatform.jobs.JobRunner.class);
     }
     /** What a module's app has as well. */
     static final Map<String, List<String>> NEEDS = Map.of("integration", List.of("outbound"), "identity", List.of("outbound"),
@@ -152,7 +153,7 @@ class AppContextTest {
 
     @ParameterizedTest
     @ValueSource(strings = {"crypto", "eraselog", "identity", "integration", "licensing", "modelgov", "monitoring",
-            "notifications", "outbound", "syslog", "database"})
+            "notifications", "outbound", "syslog", "database", "jobs"})
     void anAppStartsWithTheModule(String module) throws Exception {
         try (ConfigurableApplicationContext ctx = start(module)) {
             assertEquals(1, ctx.getBeansOfType(BEANS.get(module)).size(), module);
