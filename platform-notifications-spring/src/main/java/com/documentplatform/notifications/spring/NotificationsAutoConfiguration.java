@@ -146,7 +146,8 @@ public class NotificationsAutoConfiguration {
         HttpTransport t = transports.getIfUnique();
         if (t == null) {
             List<String> problems = new java.util.ArrayList<>();
-            List<String> keys = new java.util.ArrayList<>(config.outboundSignIns().keySet());
+            java.util.Set<String> keys = new java.util.LinkedHashSet<>(config.outboundSignIns().keySet());
+            keys.addAll(config.outboundMail().keySet());
             if (config.webhooksViaOutbound()) {
                 keys.add("webhook");
             }
@@ -177,20 +178,42 @@ public class NotificationsAutoConfiguration {
                     outbound.installation());
             return new com.documentplatform.notifications.spring.internal.OutboundHttpTransport(outbound);
         }
+
+        /** The mail servers' connections through platform-outbound's tunnel (those whose setting says via-outbound). */
+        @Bean
+        @ConditionalOnBean(type = "com.documentplatform.outbound.Outbound")
+        @ConditionalOnMissingBean
+        com.documentplatform.notifications.transport.SocketTransport notificationOutboundSockets(
+                com.documentplatform.outbound.Outbound outbound, ObjectProvider<SecretResolver> secrets) {
+            return new com.documentplatform.notifications.spring.internal.OutboundSocketTransport(
+                    outbound.installation(), secrets.getIfUnique());
+        }
     }
 
     @Bean
     @ConditionalOnMissingBean
     NotificationChannels notificationChannels(NotificationsConfig config, ObjectProvider<SecretResolver> secrets,
                                               DestinationHealth health, MicrosoftTokens tokens,
-                                              ObjectProvider<HttpTransport> transports) {
+                                              ObjectProvider<HttpTransport> transports,
+                                              ObjectProvider<com.documentplatform.notifications.transport.SocketTransport> sockets) {
         boolean anyChannel = config.anyMail() || !config.teams().isEmpty() || !config.slack().isEmpty();
         SecretResolver resolver = anyChannel
                 ? required(secrets, SecretResolver.class, "the reader of the secret store (mail password or "
                 + "Microsoft 365 app credential, webhook addresses)")
                 : ref -> java.util.Optional.empty();
+        com.documentplatform.notifications.transport.SocketTransport mailSockets = null;
+        if (!config.outboundMail().isEmpty()) {
+            transport(config, transports); // stops the app, listing each setting, without platform-outbound
+            mailSockets = sockets.getIfUnique();
+            if (mailSockets == null) {
+                throw new NotificationsConfigException(config.outboundMail().keySet().stream()
+                        .map(k -> NotificationsProperties.PREFIX + "." + k + ".via-outbound: true, but there is no "
+                                + "SocketTransport for the mail connection (platform-outbound-spring sets one up)")
+                        .toList());
+            }
+        }
         return new NotificationChannels(config, resolver, health, tokens,
-                config.webhooksViaOutbound() ? transport(config, transports) : null);
+                config.webhooksViaOutbound() ? transport(config, transports) : null, mailSockets);
     }
 
     @Bean
@@ -240,8 +263,9 @@ public class NotificationsAutoConfiguration {
 
     /**
      * Approval links, switched on by {@code platform.notifications.approvals.link-key-secret}. The app supplies its
-     * request types ({@link ApprovalType} beans) and its {@link ApprovalAudit}; it may supply an
-     * {@link ApproverCheck}, otherwise the recipient resolver answers who holds the approver role.
+     * request types ({@link ApprovalType} beans), its {@link ApproverCheck} (who holds the approver role now) and its
+     * {@link ApprovalAudit}. Without an {@link ApproverCheck} the app does not start, unless
+     * {@code approvals.recipients-are-approvers=true} accepts the recipient list instead.
      */
     @Configuration(proxyBeanMethods = false)
     @ConditionalOnProperty(prefix = NotificationsProperties.PREFIX + ".approvals", name = "link-key-secret")
@@ -269,7 +293,8 @@ public class NotificationsAutoConfiguration {
         @Bean
         @ConditionalOnMissingBean
         Approvals approvals(ObjectProvider<ApprovalType> types, NotificationSettings settings, ApprovalStore store,
-                            ActionTokens tokens, Notifier notifier, ObjectProvider<ApproverCheck> approvers,
+                            ActionTokens tokens, Notifier notifier, NotificationsConfig config,
+                            ObjectProvider<ApproverCheck> approvers,
                             ObjectProvider<RecipientResolver> recipients, ObjectProvider<ApprovalAudit> audit) {
             List<ApprovalType> all = types.orderedStream().toList();
             if (all.isEmpty()) {
@@ -277,13 +302,33 @@ public class NotificationsAutoConfiguration {
                         + NotificationsProperties.PREFIX + ".approvals.link-key-secret) but the app registers no "
                         + "request types: give at least one ApprovalType bean"));
             }
-            ApproverCheck check = approvers.getIfUnique();
-            if (check == null) {
-                check = ApproverCheck.from(required(recipients, RecipientResolver.class,
-                        "the app's recipient resolver (role → people)"));
-            }
-            return Approvals.builder(all, settings.catalogue(), store, tokens, notifier).approvers(check)
+            return Approvals.builder(all, settings.catalogue(), store, tokens, notifier)
+                    .approvers(approverCheck(approvers, recipients, approvalConfig(config).recipientsAreApprovers()))
                     .audit(required(audit, ApprovalAudit.class, "the app's audit of approval decisions")).build();
+        }
+
+        /**
+         * The app's check, or the recipient list when the setting says so. Several checks without a primary one are
+         * refused even then: an app that has a role check must never be answered by the recipient list instead.
+         */
+        private static ApproverCheck approverCheck(ObjectProvider<ApproverCheck> approvers,
+                                                   ObjectProvider<RecipientResolver> recipients,
+                                                   boolean recipientsAreApprovers) {
+            ApproverCheck check = approvers.getIfUnique();
+            if (check != null) {
+                return check;
+            }
+            String setting = NotificationsProperties.PREFIX + ".approvals.recipients-are-approvers";
+            if (!recipientsAreApprovers || approvers.stream().findAny().isPresent()) {
+                throw new NotificationsConfigException(NotificationsSettingsCode.NOTIF_APPROVER_CHECK_MISSING, List.of(
+                        "Approval types are registered but no ApproverCheck bean is defined (or several are, without "
+                                + "one marked @Primary). Define an ApproverCheck that checks the approver role, or, if "
+                                + "the app has none, set " + setting + "=true to accept recipient-list checking"));
+            }
+            LOG.log(System.Logger.Level.WARNING, setting + "=true: the recipient list is treated as the approver list; "
+                    + "a person who lost the approver role but is still on the list can decide");
+            return ApproverCheck.from(required(recipients, RecipientResolver.class,
+                    "the app's recipient resolver (role → people)"));
         }
 
         private static NotificationsConfig.ApprovalLinksConfig approvalConfig(NotificationsConfig config) {

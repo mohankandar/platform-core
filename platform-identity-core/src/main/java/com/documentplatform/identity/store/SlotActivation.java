@@ -31,11 +31,21 @@ public final class SlotActivation {
     private final EntityStore store;
     private final LicensedSlots licence;
     private final Clock clock;
+    private final EntityReadiness readiness;
 
     public SlotActivation(EntityStore store, LicensedSlots licence, Clock clock) {
+        this(store, licence, clock, EntityReadiness.ALWAYS);
+    }
+
+    /**
+     * With the app's readiness check: after the licence rule, activation and resume are refused with
+     * {@code ENTITY_NOT_READY} for an entity the check says is not ready (with entity keys: its key is not made yet).
+     */
+    public SlotActivation(EntityStore store, LicensedSlots licence, Clock clock, EntityReadiness readiness) {
         this.store = Objects.requireNonNull(store, "store");
         this.licence = Objects.requireNonNull(licence, "licence");
         this.clock = Objects.requireNonNull(clock, "clock");
+        this.readiness = Objects.requireNonNull(readiness, "readiness");
     }
 
     /**
@@ -46,7 +56,7 @@ public final class SlotActivation {
         if (!EntityUuid.isSlotId(slotId)) return new ActivationOutcome(NOT_A_SLOT_ID, null, null);
         Optional<String> clean = cleanName(name);
         if (clean.isEmpty()) return new ActivationOutcome(NAME_INVALID, slotId, null);
-        Optional<ActivationOutcome> refused = licenceRefusal(slotId);
+        Optional<ActivationOutcome> refused = licenceRefusal(slotId).or(() -> notReady(slotId));
         if (refused.isPresent()) return refused.get();
         return store.activate(slotId, clean.get(), actor, clock.instant());
     }
@@ -65,9 +75,15 @@ public final class SlotActivation {
     public ActivationOutcome resume(String slotId, String actor) {
         requireActor(actor);
         if (!EntityUuid.isSlotId(slotId)) return new ActivationOutcome(NOT_A_SLOT_ID, null, null);
-        Optional<ActivationOutcome> refused = licenceRefusal(slotId);
+        Optional<ActivationOutcome> refused = licenceRefusal(slotId).or(() -> notReady(slotId));
         if (refused.isPresent()) return refused.get();
         return store.resume(slotId);
+    }
+
+    /** The refusal when the app's readiness check says the entity cannot be used yet. */
+    private Optional<ActivationOutcome> notReady(String slotId) {
+        return readiness.notReady(EntityUuid.fromSlotId(slotId)).map(why -> new ActivationOutcome(
+                ActivationOutcome.Result.ENTITY_NOT_READY, slotId, store.entity(slotId).orElse(null), why));
     }
 
     /** The refusal when the licence in force does not allow the slot to be used now. */

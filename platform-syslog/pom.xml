@@ -1,0 +1,35 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project xmlns="http://maven.apache.org/POM/4.0.0">
+    <modelVersion>4.0.0</modelVersion>
+    <parent>
+        <groupId>com.documentplatform.platform</groupId>
+        <artifactId>platform-core</artifactId>
+        <version>1.4.0</version>
+    </parent>
+    <artifactId>platform-syslog</artifactId>
+    <description>Security events out to the installation's SIEM (plain Java, no Spring; package
+        com.documentplatform.syslog): the app declares its event types, every value is of a declared kind (no free
+        text), RFC 5424 messages over TLS (RFC 5425), TCP (RFC 6587) or UDP (RFC 5426), every connect through the
+        address guard with connection pinning, a bounded buffer per destination that never blocks the app, dropped
+        ranges reported in the stream itself. SYS_ codes. Stores nothing.</description>
+    <dependencies>
+        <dependency>
+            <groupId>com.documentplatform.platform</groupId>
+            <artifactId>platform-errors</artifactId>
+            <version>${project.version}</version>
+        </dependency>
+        <!-- The address guard, the installation's rules, the trust bundle and client certificates. -->
+        <dependency>
+            <groupId>com.documentplatform.platform</groupId>
+            <artifactId>platform-outbound</artifactId>
+            <version>${project.version}</version>
+        </dependency>
+        <!-- Optional: the destination's DependencyCheck only when the app has monitoring. -->
+        <dependency>
+            <groupId>com.documentplatform.platform</groupId>
+            <artifactId>platform-monitoring</artifactId>
+            <version>${project.version}</version>
+            <optional>true</optional>
+        </dependency>
+    </dependencies>
+</project>

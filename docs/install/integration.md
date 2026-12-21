@@ -131,8 +131,13 @@ Each call's address is checked right before the call is made. The check looks at
 A call is refused (`INT_ADDRESS_BLOCKED`) if any of them is:
 
 - a cloud metadata or link-local address: **always** refused, whatever the settings;
-- a loopback or private address (`10.x`, `172.16–31.x`, `192.168.x`, `127.x`, `fc00::/7`): refused unless
-  `allow-internal-addresses=true`. That setting is on premises only, and never on the hosted service.
+- a loopback, private or reserved address (`10.x`, `172.16–31.x`, `192.168.x`, `127.x`, `fc00::/7`, `100.64/10`,
+  `198.18/15`, `192.0.0.0/24`, `240.0.0.0/4`): refused unless `allow-internal-addresses=true`. That setting is on
+  premises only, and never on the hosted service. Since 1.4.0 an app can also allow internal addresses for hosts named
+  one by one (`AddressGuard.forInstallation`): by name only, never by a written address; metadata and link-local stay
+  refused for them too, and naming a host never reaches the machine itself: `localhost` may not be
+  named, and a named host that resolves to a loopback address (`127.0.0.0/8`, `::1`) is refused. A named host may
+  reach every other internal address its name resolves to, so name only systems whose DNS you control.
 
 **Pinning.** The connection goes to the address that was checked, not to a new lookup of the name. A name server that
 gives a safe address to the check and an internal or metadata address a moment later (DNS rebinding) is not followed.
@@ -183,6 +188,54 @@ in both the share permissions and the NTFS permissions. The account needs no rig
 The health check writes and removes one small file, `.platform-health-<random>.tmp`. The Test action writes a fake
 one-page PDF and a manifest into `platform-test-<date and time>` and removes it again. A package folder of the same
 name that is already there is never overwritten (`INT_FOLDER_EXISTS_DIFFERENT`).
+
+### Folders on an SFTP server
+
+A folder export's target folder, and a watched folder's root (section 12), may be a folder on an SFTP server instead
+of a local folder or share. Everything above holds there too: `.partial` names, each file read back and checked,
+the manifest last, the rename into place, nothing ever overwritten, links never followed. The app needs the
+`platform-integration-sftp` module (else `INT_SFTP_NOT_INSTALLED`). An SFTP folder is also allowed on the hosted
+service; a local folder or share is not.
+
+What IT sets for the integration:
+
+| Setting | What to give |
+|---|---|
+| Host and port | The server's name or address, port 22 unless the server's owner says otherwise. The address check of section 4 applies: an internal address only when internal addresses are allowed. |
+| User | The account the server's owner made for the app. |
+| Sign-in | A password, or a private key (OpenSSH or PKCS#8 text, optionally with a passphrase). Both by secret reference only (section 1, "Secret references"): `int/<entity>/<name>` in the secret store. |
+| Host key fingerprints | **Required.** The fingerprint of the server's host key as `ssh-keygen -lf` prints it, `SHA256:` and 43 characters. Get it from the server's owner through a channel you trust (not from the server itself). While the server's key is being changed, list both keys (at most four). |
+| Folder | The folder on the server, an absolute path such as `/outbound/acme`. |
+| Timeouts | Optional: connect (default 10 s), sign-in (15 s), each operation (60 s), each 1 s to 10 minutes. |
+
+**The host key is always checked.** A server whose key is not one of the fingerprints is refused before the app
+offers its password or key (`INT_SFTP_HOST_KEY_MISMATCH`); there is no setting to accept any key or to trust the
+first one seen. The integration screen can show the fingerprint the server presents, without signing in, so you can
+compare it with the one the server's owner gave you. Add it only when they match: a different key can mean the
+server was replaced, or that someone is in between.
+
+**Algorithms.** The app uses only current ones: host keys Ed25519, ECDSA, or RSA with SHA-2; no SHA-1, DSA or CBC
+ciphers. A server that offers only old ones is refused (`INT_SFTP_NO_SHARED_ALGORITHM`); ask its owner to switch
+on current ones.
+
+**Rights for the account on the server:** list the folder, create folders, create, write and read files, rename
+files and folders, and delete files and folders, as for a share. The app only uses SFTP (no shell, no forwarding).
+The free-space check before writing works when the server answers `statvfs` (OpenSSH does); otherwise a full disk
+shows when writing (`INT_FOLDER_FULL`).
+
+**Give the account only its own folders.** The app checks every path for links before it acts, and the configured
+folder itself must be a real folder, not a link to one (a link is `INT_FOLDER_NOT_FOUND`). But SFTP has no way to
+open, create or rename "without following a link": the server acts on what the path is when the request arrives. If
+another account on the server could swap a folder for a link between the app's check and its write, the server would
+follow it. So give the account a folder tree no one else can change, ideally a chroot (OpenSSH `ChrootDirectory`) to
+that tree.
+
+**Links, local and SFTP.** On a local folder or share, the configured folder may itself be a link (a mount IT set
+up on purpose); nothing below it is ever followed. On an SFTP server no link is followed anywhere, the configured
+folder included.
+
+**Network.** The app connects to the server directly (outbound TCP to its SSH port). SFTP through the outbound proxy
+is not there yet; open the firewall from the app's server to the SFTP server's port.
 
 ## 7. Health checks
 
@@ -311,7 +364,8 @@ one and, once the app has stored it, tells the system it was received (the "ackn
 ## 12. Setting up a watched folder or share (intake)
 
 The app watches a folder into which your systems (a scanner station, a document system, a file transfer job) put
-**drops**, one drop for each set of documents that belong together:
+**drops**, one drop for each set of documents that belong together (the folder may also be on an SFTP server: section 6,
+"Folders on an SFTP server"; the same rules hold there):
 
 - **one subfolder per drop**: `\fileserver\inbox\LOAN-17\` with the documents and the trigger file in it; or
 - **files grouped by name** in the folder itself: `LOAN-17.pdf`, `LOAN-17.p2.pdf` and `LOAN-17.json` are one drop,
@@ -470,6 +524,20 @@ value.
 | `INT_FOLDER_EXISTS_DIFFERENT` | A package folder of that name is already there with other content | Move the old folder away, or check the folder name setting |
 | `INT_FOLDER_WRITE_FAILED` | Writing failed for another reason | Check the file server's logs; the next attempt starts over |
 | `INT_INTEGRITY_MISMATCH` | A file read back differs from what was sent (or the destination reports another checksum) | Check the disk or share; nothing final was written |
+
+**Folders on an SFTP server** (section 6). Folder outcomes keep the codes above; connections have their own:
+
+| Code | What happened | What to do |
+|---|---|---|
+| `INT_SFTP_HOST_KEY_MISMATCH` | The server's host key is not one of the integration's fingerprints; nothing was sent, no password or key offered | Compare the key the screen shows with the one the server's owner gives you; add it only when they match |
+| `INT_SFTP_NO_SHARED_ALGORITHM` | The server offers only old algorithms (SHA-1, DSA, CBC) | Ask the server's owner to switch on current ones |
+| `INT_SFTP_KEY_INVALID` | The private key in the secret store cannot be read, or its passphrase is wrong | Put an OpenSSH or PKCS#8 key (and the right passphrase) in the secret store |
+| `INT_SFTP_NO_SFTP` | Signed in, but the server does not offer SFTP to this account | Ask the server's owner to allow the sftp subsystem for the account |
+| `INT_SFTP_NOT_INSTALLED` | The integration's folder is on an SFTP server, but the app has no SFTP module | Ask the app's vendor, or use a local folder or share |
+| `INT_SIGN_IN_REFUSED` | The server refused the password or key | Check the account, the secret, and that the server knows the app's public key |
+| `INT_CANT_CONNECT`, `INT_CONNECT_TIMEOUT` | No connection to the server's port | Check the server, the port and the firewall |
+| `INT_TIMEOUT`, `INT_CONNECTION_LOST` | An operation took longer than its timeout, or the connection dropped; only `.partial` names were written | Nothing to do if it passes next time; else check the server and the network |
+| `INT_CONFIG_SFTP_INVALID` | A setting of the SFTP server cannot be saved (host, port, user, fingerprints, timeouts) | Correct the setting the screen names |
 
 **Polling an API** (section 11)
 

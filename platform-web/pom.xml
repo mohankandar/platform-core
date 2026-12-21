@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project xmlns="http://maven.apache.org/POM/4.0.0">
+    <modelVersion>4.0.0</modelVersion>
+    <parent>
+        <groupId>com.documentplatform.platform</groupId>
+        <artifactId>platform-core</artifactId>
+        <version>1.4.0</version>
+    </parent>
+    <artifactId>platform-web</artifactId>
+    <description>Small web pieces shared by the apps (plain Java, no Spring; package com.documentplatform.web): CsvCells
+        (a cell a spreadsheet would read as a formula is shown as text) and the code WEB_REQUEST_TOO_LARGE with its
+        exception, which platform-web-spring's request size limit raises.</description>
+    <dependencies>
+        <dependency>
+            <groupId>com.documentplatform.platform</groupId>
+            <artifactId>platform-errors</artifactId>
+            <version>${project.version}</version>
+        </dependency>
+
+        <dependency>
+            <groupId>org.junit.jupiter</groupId>
+            <artifactId>junit-jupiter</artifactId>
+            <version>${junit.version}</version>
+            <scope>test</scope>
+        </dependency>
+    </dependencies>
+</project>

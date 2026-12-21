@@ -3,14 +3,22 @@ package com.documentplatform.setup;
 import com.documentplatform.crypto.CryptoError;
 import com.documentplatform.crypto.CryptoException;
 import com.documentplatform.crypto.CustomerId;
+import com.documentplatform.crypto.KeyScope;
 import com.documentplatform.crypto.KeyService;
 import com.documentplatform.crypto.vault.VaultEnvironment;
 
+import com.documentplatform.identity.EntityUuid;
+
+import java.util.ArrayList;
+import java.util.Collection;
+import java.util.List;
 import java.util.Map;
+import java.util.TreeSet;
 import java.util.Objects;
 
 /**
- * The customer's keys in the key service: setup creates them (wrapping key and fingerprint key, see
+ * The customer's keys in the key service: setup creates them (wrapping key and fingerprint key, and one wrapping key
+ * per licensed entity slot, see
  * {@code docs/design/crypto.md}) with a login given to this run only, under the {@code platform-crypto-setup} policy.
  * The running app's policy cannot create or rotate keys. Existing keys are left alone, so a rerun is safe.
  *
@@ -107,6 +115,65 @@ final class SetupKeys {
         } catch (RuntimeException e) {
             throw failed(e);
         }
+    }
+
+    /**
+     * What the entity keys step found for the licensed slots: the slots whose key is missing (apply creates them) and
+     * those whose key exists (left alone), or that the key service has no keys per entity ({@code unsupported}, its
+     * id; the step is skipped).
+     */
+    record EntityKeys(List<String> missing, List<String> present, String unsupported) {
+        EntityKeys {
+            missing = List.copyOf(missing);
+            present = List.copyOf(present);
+        }
+    }
+
+    /** Whether each licensed slot's entity key exists (read only). */
+    static EntityKeys checkEntities(KeyService keys, CustomerId customer, Collection<String> slots) {
+        List<String> missing = new ArrayList<>();
+        List<String> present = new ArrayList<>();
+        try {
+            for (String slot : new TreeSet<>(slots)) {
+                try {
+                    keys.wrappingKey(scope(customer, slot));
+                    present.add(slot);
+                } catch (CryptoException e) {
+                    if (e.code() == CryptoError.CRYPTO_ENTITY_KEYS_UNSUPPORTED) {
+                        return new EntityKeys(List.of(), List.of(), keys.id());
+                    }
+                    if (e.code() != CryptoError.CRYPTO_KEY_MISSING) {
+                        throw failed(e);
+                    }
+                    missing.add(slot);
+                }
+            }
+        } catch (SetupException e) {
+            throw e;
+        } catch (RuntimeException e) {
+            throw failed(e);
+        }
+        return new EntityKeys(missing, present, null);
+    }
+
+    /** Creates the entity keys of {@code slots}, then checks each is there. */
+    static void createEntities(KeyService keys, CustomerId customer, List<String> slots) {
+        try {
+            for (String slot : slots) {
+                KeyScope scope = scope(customer, slot);
+                keys.createKeys(scope);
+                keys.wrappingKey(scope);
+            }
+        } catch (CryptoException e) {
+            throw failed(e);
+        } catch (RuntimeException e) {
+            throw failed(e);
+        }
+    }
+
+    /** The key scope of an entity slot: the customer and the slot's entity UUID. */
+    static KeyScope scope(CustomerId customer, String slot) {
+        return KeyScope.entity(customer, EntityUuid.fromSlotId(slot));
     }
 
     /**

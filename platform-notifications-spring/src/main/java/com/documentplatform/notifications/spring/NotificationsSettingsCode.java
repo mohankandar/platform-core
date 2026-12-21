@@ -7,5 +7,7 @@ package com.documentplatform.notifications.spring;
  */
 public enum NotificationsSettingsCode implements com.documentplatform.errors.PlatformCode {
     /** A setting is missing or not valid, or a bean the module needs is missing (the message lists every problem). */
-    NOTIF_SETTINGS_INVALID
+    NOTIF_SETTINGS_INVALID,
+    /** The app registers approval types but no single {@code ApproverCheck} bean says who holds the approver role. */
+    NOTIF_APPROVER_CHECK_MISSING
 }

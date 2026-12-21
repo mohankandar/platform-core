@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project xmlns="http://maven.apache.org/POM/4.0.0">
+    <modelVersion>4.0.0</modelVersion>
+    <parent>
+        <groupId>com.documentplatform.platform</groupId>
+        <artifactId>platform-core</artifactId>
+        <version>1.4.0</version>
+    </parent>
+    <artifactId>platform-images</artifactId>
+    <description>Images to PDF (plain Java, no Spring; package com.documentplatform.images): TIFF (multi-page), JPEG
+        and PNG into one PDF, optionally PDF/A-2b. The JDK's own image readers and Apache PDFBox; JPEG embedded as it
+        is, bilevel pages as CCITT Group 4, the rest lossless. Limits checked from the headers before decoding, a code
+        for every refused file (IMG_ codes), no metadata carried over, nothing logged but counts and codes.</description>
+    <dependencies>
+        <dependency>
+            <groupId>com.documentplatform.platform</groupId>
+            <artifactId>platform-errors</artifactId>
+            <version>${project.version}</version>
+        </dependency>
+        <!-- The one PDF library of the platform (Apache-2.0). -->
+        <dependency>
+            <groupId>org.apache.pdfbox</groupId>
+            <artifactId>pdfbox</artifactId>
+            <version>${pdfbox.version}</version>
+        </dependency>
+    </dependencies>
+</project>

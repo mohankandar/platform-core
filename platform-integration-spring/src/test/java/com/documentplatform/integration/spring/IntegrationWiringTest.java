@@ -148,6 +148,37 @@ class IntegrationWiringTest {
     }
 
     @Test
+    void withTheSftpModuleFoldersMayBeOnSftpServersWithoutItOnlyLocal(@TempDir Path dir) {
+        MockFolder folder = MockFolder.in(dir);
+        app(new InMemorySecretResolver(), new Audit(), "platform.outbound.installation=ON_PREMISES")
+                .withBean(ExportFiles.class, () -> folder)
+                .run(ctx -> {
+                    assertNull(ctx.getStartupFailure(), () -> String.valueOf(ctx.getStartupFailure()));
+                    assertInstanceOf(com.documentplatform.sftp.SftpFileLocations.class,
+                            ctx.getBean(com.documentplatform.integration.folder.FileLocations.class));
+                    IntegrationConfig c = IntegrationConfig.folderExport(ENTITY, "PRODUCT_A", "Local",
+                            FolderTarget.of(folder.folder()));
+                    AttemptResult r = ctx.getBean(FolderExport.class).attempt(
+                            new com.documentplatform.integration.store.StoredIntegration(c, 1, "admin",
+                                    java.time.Instant.now()),
+                            com.documentplatform.integration.engine.Delivery.of("PKG-S", List.of(
+                                    com.documentplatform.integration.engine.Delivery.Document.of("d1", "a.pdf",
+                                            "application/pdf", "%PDF-1.4 made-up".getBytes())), java.util.Map.of()),
+                            com.documentplatform.integration.folder.ExportInfo.of(SLOT));
+                    assertEquals(com.documentplatform.integration.result.Outcome.SENT, r.outcome(), r.toString());
+                });
+        app(new InMemorySecretResolver(), new Audit(), "platform.outbound.installation=ON_PREMISES")
+                .withClassLoader(new org.springframework.boot.test.context.FilteredClassLoader(
+                        com.documentplatform.sftp.SftpFileLocations.class))
+                .run(ctx -> {
+                    assertNull(ctx.getStartupFailure(), () -> String.valueOf(ctx.getStartupFailure()));
+                    assertTrue(ctx.getBeansOfType(com.documentplatform.integration.folder.FileLocations.class)
+                            .isEmpty());
+                    assertNotNull(ctx.getBean(FolderExport.class));
+                });
+    }
+
+    @Test
     void withTheAppsBeansEverythingIsWiredAndAFolderExportRuns(@TempDir Path dir) {
         MockFolder folder = MockFolder.in(dir);
         Audit audit = new Audit();

@@ -1,0 +1,37 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project xmlns="http://maven.apache.org/POM/4.0.0">
+    <modelVersion>4.0.0</modelVersion>
+    <parent>
+        <groupId>com.documentplatform.platform</groupId>
+        <artifactId>platform-core</artifactId>
+        <version>1.4.0</version>
+    </parent>
+    <artifactId>platform-integration-sftp-testkit</artifactId>
+    <description>Test support for platform-integration-sftp: MockSftpServer, an SFTP server on 127.0.0.1 over a temporary
+        folder with a host key and user keys made at run time and failure switches (down, slow, refused sign-in, another
+        host key, old algorithms only, no sftp subsystem, full, no free-space answer, a rename that replaces, a dropped
+        connection, a corrupted read-back). For the apps' tests only (test scope); never on a production
+        classpath.</description>
+    <dependencies>
+        <dependency>
+            <groupId>org.apache.sshd</groupId>
+            <artifactId>sshd-core</artifactId>
+            <version>${sshd.version}</version>
+        </dependency>
+        <dependency>
+            <groupId>org.apache.sshd</groupId>
+            <artifactId>sshd-sftp</artifactId>
+            <version>${sshd.version}</version>
+        </dependency>
+        <dependency>
+            <groupId>org.bouncycastle</groupId>
+            <artifactId>bcprov-jdk18on</artifactId>
+            <version>${bouncycastle.version}</version>
+        </dependency>
+        <dependency>
+            <groupId>org.slf4j</groupId>
+            <artifactId>slf4j-api</artifactId>
+            <version>${slf4j.version}</version>
+        </dependency>
+    </dependencies>
+</project>

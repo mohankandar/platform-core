@@ -1,4 +1,6 @@
 com.documentplatform.crypto.CryptoError field static com.documentplatform.crypto.CryptoError CRYPTO_CIPHERTEXT_INVALID
+com.documentplatform.crypto.CryptoError field static com.documentplatform.crypto.CryptoError CRYPTO_ENTITY_KEYS_UNSUPPORTED
+com.documentplatform.crypto.CryptoError field static com.documentplatform.crypto.CryptoError CRYPTO_ENTITY_KEY_MISSING_AT_START
 com.documentplatform.crypto.CryptoError field static com.documentplatform.crypto.CryptoError CRYPTO_FORMAT_UNKNOWN
 com.documentplatform.crypto.CryptoError field static com.documentplatform.crypto.CryptoError CRYPTO_KEY_DISABLED
 com.documentplatform.crypto.CryptoError field static com.documentplatform.crypto.CryptoError CRYPTO_KEY_MISSING
@@ -7,11 +9,17 @@ com.documentplatform.crypto.CryptoError field static com.documentplatform.crypto
 com.documentplatform.crypto.CryptoError field static com.documentplatform.crypto.CryptoError CRYPTO_KEY_SERVICE_SEALED
 com.documentplatform.crypto.CryptoError field static com.documentplatform.crypto.CryptoError CRYPTO_KEY_SERVICE_TLS
 com.documentplatform.crypto.CryptoError field static com.documentplatform.crypto.CryptoError CRYPTO_KEY_SERVICE_UNREACHABLE
+com.documentplatform.crypto.CryptoError field static com.documentplatform.crypto.CryptoError CRYPTO_KEY_VERSIONS_UNKNOWN
+com.documentplatform.crypto.CryptoError field static com.documentplatform.crypto.CryptoError CRYPTO_KEY_VERSION_CUT_OFF
+com.documentplatform.crypto.CryptoError field static com.documentplatform.crypto.CryptoError CRYPTO_KEY_VERSION_IN_USE
 com.documentplatform.crypto.CryptoError field static com.documentplatform.crypto.CryptoError CRYPTO_LOGIN_REFUSED
 com.documentplatform.crypto.CryptoError field static com.documentplatform.crypto.CryptoError CRYPTO_PERMISSION_DENIED
+com.documentplatform.crypto.CryptoError field static com.documentplatform.crypto.CryptoError CRYPTO_RAISE_INSIDE_BACKUP_RETENTION
+com.documentplatform.crypto.CryptoError field static com.documentplatform.crypto.CryptoError CRYPTO_RAISE_REQUEST_INVALID
 com.documentplatform.crypto.CryptoError field static com.documentplatform.crypto.CryptoError CRYPTO_SECRET_MISSING
 com.documentplatform.crypto.CryptoError field static com.documentplatform.crypto.CryptoError CRYPTO_SETTINGS_INVALID
 com.documentplatform.crypto.CryptoError field static com.documentplatform.crypto.CryptoError CRYPTO_WRONG_CUSTOMER
+com.documentplatform.crypto.CryptoError field static com.documentplatform.crypto.CryptoError CRYPTO_WRONG_ENTITY
 com.documentplatform.crypto.CryptoError method static com.documentplatform.crypto.CryptoError valueOf[java.lang.String]
 com.documentplatform.crypto.CryptoError method static com.documentplatform.crypto.CryptoError[] values[]
 com.documentplatform.crypto.CryptoError type enum extends java.lang.Enum implements [com.documentplatform.errors.PlatformCode]
@@ -52,6 +60,7 @@ com.documentplatform.crypto.KeyDestruction$Key method static com.documentplatfor
 com.documentplatform.crypto.KeyDestruction$Key method static com.documentplatform.crypto.KeyDestruction$Key destroyed[com.documentplatform.crypto.KeyDestruction$Role, java.lang.String, int]
 com.documentplatform.crypto.KeyDestruction$Key new [com.documentplatform.crypto.KeyDestruction$Role, java.lang.String, int, com.documentplatform.crypto.KeyDestruction$State]
 com.documentplatform.crypto.KeyDestruction$Key type record extends java.lang.Record implements []
+com.documentplatform.crypto.KeyDestruction$Role field static com.documentplatform.crypto.KeyDestruction$Role ENTITY_WRAPPING
 com.documentplatform.crypto.KeyDestruction$Role field static com.documentplatform.crypto.KeyDestruction$Role FINGERPRINT
 com.documentplatform.crypto.KeyDestruction$Role field static com.documentplatform.crypto.KeyDestruction$Role WRAPPING
 com.documentplatform.crypto.KeyDestruction$Role method static com.documentplatform.crypto.KeyDestruction$Role valueOf[java.lang.String]
@@ -62,6 +71,21 @@ com.documentplatform.crypto.KeyDestruction$State field static com.documentplatfo
 com.documentplatform.crypto.KeyDestruction$State method static com.documentplatform.crypto.KeyDestruction$State valueOf[java.lang.String]
 com.documentplatform.crypto.KeyDestruction$State method static com.documentplatform.crypto.KeyDestruction$State[] values[]
 com.documentplatform.crypto.KeyDestruction$State type enum extends java.lang.Enum implements []
+com.documentplatform.crypto.KeyScope method boolean equals[java.lang.Object]
+com.documentplatform.crypto.KeyScope method boolean isEntity[]
+com.documentplatform.crypto.KeyScope method com.documentplatform.crypto.CustomerId customer[]
+com.documentplatform.crypto.KeyScope method int hashCode[]
+com.documentplatform.crypto.KeyScope method java.lang.String entityHex[]
+com.documentplatform.crypto.KeyScope method java.lang.String toString[]
+com.documentplatform.crypto.KeyScope method java.util.Optional<java.util.UUID> entity[]
+com.documentplatform.crypto.KeyScope method static com.documentplatform.crypto.KeyScope customer[com.documentplatform.crypto.CustomerId]
+com.documentplatform.crypto.KeyScope method static com.documentplatform.crypto.KeyScope entity[com.documentplatform.crypto.CustomerId, java.util.UUID]
+com.documentplatform.crypto.KeyScope method static com.documentplatform.crypto.KeyScope of[com.documentplatform.crypto.CustomerId, java.lang.String]
+com.documentplatform.crypto.KeyScope type class final extends java.lang.Object implements []
+com.documentplatform.crypto.KeyScopes method abstract com.documentplatform.crypto.KeyScope forEntity[com.documentplatform.crypto.CustomerId, java.util.UUID]
+com.documentplatform.crypto.KeyScopes method static com.documentplatform.crypto.KeyScopes customerOnly[]
+com.documentplatform.crypto.KeyScopes method static com.documentplatform.crypto.KeyScopes perEntity[]
+com.documentplatform.crypto.KeyScopes type interface extends - implements []
 com.documentplatform.crypto.KeyService field static int MAX_BATCH
 com.documentplatform.crypto.KeyService method abstract byte[] fingerprint[com.documentplatform.crypto.CustomerId, int, byte[]]
 com.documentplatform.crypto.KeyService method abstract byte[] unwrap[com.documentplatform.crypto.CustomerId, java.lang.String]
@@ -74,9 +98,19 @@ com.documentplatform.crypto.KeyService method abstract int versionOf[java.lang.S
 com.documentplatform.crypto.KeyService method abstract java.lang.String id[]
 com.documentplatform.crypto.KeyService method abstract java.lang.String rewrap[com.documentplatform.crypto.CustomerId, java.lang.String]
 com.documentplatform.crypto.KeyService method abstract void createKeys[com.documentplatform.crypto.CustomerId]
+com.documentplatform.crypto.KeyService method byte[] unwrap[com.documentplatform.crypto.KeyScope, java.lang.String]
 com.documentplatform.crypto.KeyService method com.documentplatform.crypto.KeyDestruction destroyCustomerKeys[com.documentplatform.crypto.CustomerId]
+com.documentplatform.crypto.KeyService method com.documentplatform.crypto.KeyService$DataKey newDataKey[com.documentplatform.crypto.KeyScope]
+com.documentplatform.crypto.KeyService method com.documentplatform.crypto.KeyService$KeyVersions wrappingKey[com.documentplatform.crypto.KeyScope]
+com.documentplatform.crypto.KeyService method int keyVersion[java.lang.String]
+com.documentplatform.crypto.KeyService method int rotate[com.documentplatform.crypto.KeyScope]
+com.documentplatform.crypto.KeyService method java.lang.String rewrap[com.documentplatform.crypto.KeyScope, java.lang.String]
 com.documentplatform.crypto.KeyService method java.util.List<byte[]> fingerprints[com.documentplatform.crypto.CustomerId, int, java.util.List<byte[]>]
 com.documentplatform.crypto.KeyService method java.util.List<com.documentplatform.crypto.Unwrapped> unwrapAll[com.documentplatform.crypto.CustomerId, java.util.List<java.lang.String>]
+com.documentplatform.crypto.KeyService method java.util.List<com.documentplatform.crypto.Unwrapped> unwrapAll[com.documentplatform.crypto.KeyScope, java.util.List<java.lang.String>]
+com.documentplatform.crypto.KeyService method java.util.Optional<com.documentplatform.crypto.KeyService$EntityKeys> entityKeys[]
+com.documentplatform.crypto.KeyService method void createKeys[com.documentplatform.crypto.KeyScope]
+com.documentplatform.crypto.KeyService method void raiseLowestUsable[com.documentplatform.crypto.KeyScope, int]
 com.documentplatform.crypto.KeyService type interface extends - implements []
 com.documentplatform.crypto.KeyService$DataKey method byte[] key[]
 com.documentplatform.crypto.KeyService$DataKey method int version[]
@@ -85,6 +119,16 @@ com.documentplatform.crypto.KeyService$DataKey method java.lang.String wrapped[]
 com.documentplatform.crypto.KeyService$DataKey method void close[]
 com.documentplatform.crypto.KeyService$DataKey new [byte[], java.lang.String, int]
 com.documentplatform.crypto.KeyService$DataKey type class final extends java.lang.Object implements [java.lang.AutoCloseable]
+com.documentplatform.crypto.KeyService$EntityKeys method abstract byte[] unwrap[com.documentplatform.crypto.CustomerId, java.util.UUID, java.lang.String]
+com.documentplatform.crypto.KeyService$EntityKeys method abstract com.documentplatform.crypto.KeyService$DataKey newDataKey[com.documentplatform.crypto.CustomerId, java.util.UUID]
+com.documentplatform.crypto.KeyService$EntityKeys method abstract com.documentplatform.crypto.KeyService$KeyVersions versions[com.documentplatform.crypto.CustomerId, java.util.UUID]
+com.documentplatform.crypto.KeyService$EntityKeys method abstract int rotate[com.documentplatform.crypto.CustomerId, java.util.UUID]
+com.documentplatform.crypto.KeyService$EntityKeys method abstract int versionOf[java.lang.String]
+com.documentplatform.crypto.KeyService$EntityKeys method abstract java.lang.String rewrap[com.documentplatform.crypto.CustomerId, java.util.UUID, java.lang.String]
+com.documentplatform.crypto.KeyService$EntityKeys method abstract java.lang.String wrap[com.documentplatform.crypto.CustomerId, java.util.UUID, byte[]]
+com.documentplatform.crypto.KeyService$EntityKeys method abstract void create[com.documentplatform.crypto.CustomerId, java.util.UUID]
+com.documentplatform.crypto.KeyService$EntityKeys method java.util.List<com.documentplatform.crypto.Unwrapped> unwrapAll[com.documentplatform.crypto.CustomerId, java.util.UUID, java.util.List<java.lang.String>]
+com.documentplatform.crypto.KeyService$EntityKeys type interface extends - implements []
 com.documentplatform.crypto.KeyService$Health method boolean equals[java.lang.Object]
 com.documentplatform.crypto.KeyService$Health method boolean up[]
 com.documentplatform.crypto.KeyService$Health method com.documentplatform.crypto.CryptoError code[]
@@ -168,11 +212,16 @@ com.documentplatform.crypto.envelope.EnvelopeInfo type record extends java.lang.
 com.documentplatform.crypto.envelope.RecordCipher field static java.lang.String ENVELOPE_PREFIX
 com.documentplatform.crypto.envelope.RecordCipher field static java.lang.String ITEM_PREFIX
 com.documentplatform.crypto.envelope.RecordCipher method com.documentplatform.crypto.envelope.RecordCipher$RecordKey newKey[com.documentplatform.crypto.CustomerId, java.lang.String]
+com.documentplatform.crypto.envelope.RecordCipher method com.documentplatform.crypto.envelope.RecordCipher$RecordKey newKey[com.documentplatform.crypto.KeyScope, java.lang.String]
 com.documentplatform.crypto.envelope.RecordCipher method com.documentplatform.crypto.envelope.RecordCipher$RecordKey openKey[com.documentplatform.crypto.CustomerId, java.lang.String, java.lang.String]
+com.documentplatform.crypto.envelope.RecordCipher method com.documentplatform.crypto.envelope.RecordCipher$RecordKey openKey[com.documentplatform.crypto.KeyScope, java.lang.String, java.lang.String]
 com.documentplatform.crypto.envelope.RecordCipher method int keyVersion[java.lang.String]
 com.documentplatform.crypto.envelope.RecordCipher method java.lang.String rewrap[com.documentplatform.crypto.CustomerId, java.lang.String]
+com.documentplatform.crypto.envelope.RecordCipher method java.lang.String rewrap[com.documentplatform.crypto.KeyScope, java.lang.String]
 com.documentplatform.crypto.envelope.RecordCipher method java.util.List<com.documentplatform.crypto.envelope.RecordCipher$OpenedKey> openKeys[com.documentplatform.crypto.CustomerId, java.util.List<com.documentplatform.crypto.envelope.RecordCipher$StoredKey>]
+com.documentplatform.crypto.envelope.RecordCipher method java.util.List<com.documentplatform.crypto.envelope.RecordCipher$OpenedKey> openKeys[com.documentplatform.crypto.KeyScope, java.util.List<com.documentplatform.crypto.envelope.RecordCipher$StoredKey>]
 com.documentplatform.crypto.envelope.RecordCipher method static com.documentplatform.crypto.CustomerId customerOf[java.lang.String]
+com.documentplatform.crypto.envelope.RecordCipher method static com.documentplatform.crypto.KeyScope keyOf[java.lang.String]
 com.documentplatform.crypto.envelope.RecordCipher new [com.documentplatform.crypto.KeyService]
 com.documentplatform.crypto.envelope.RecordCipher type class final extends java.lang.Object implements []
 com.documentplatform.crypto.envelope.RecordCipher$OpenedKey method com.documentplatform.crypto.CryptoException failure[]
@@ -198,19 +247,29 @@ com.documentplatform.crypto.envelope.RecordCipher$StoredKey type record extends 
 com.documentplatform.crypto.envelope.StreamCipher field static int VERSION
 com.documentplatform.crypto.envelope.StreamCipher field static java.lang.String FORMAT
 com.documentplatform.crypto.envelope.StreamCipher method com.documentplatform.crypto.envelope.EnvelopeInfo encrypt[com.documentplatform.crypto.CustomerId, java.io.InputStream, java.io.OutputStream] throws [java.io.IOException]
+com.documentplatform.crypto.envelope.StreamCipher method com.documentplatform.crypto.envelope.EnvelopeInfo encrypt[com.documentplatform.crypto.KeyScope, java.io.InputStream, java.io.OutputStream] throws [java.io.IOException]
 com.documentplatform.crypto.envelope.StreamCipher method com.documentplatform.crypto.envelope.EnvelopeInfo rewrap[com.documentplatform.crypto.CustomerId, com.documentplatform.crypto.envelope.EnvelopeInfo]
+com.documentplatform.crypto.envelope.StreamCipher method com.documentplatform.crypto.envelope.EnvelopeInfo rewrap[com.documentplatform.crypto.KeyScope, com.documentplatform.crypto.envelope.EnvelopeInfo]
+com.documentplatform.crypto.envelope.StreamCipher method static com.documentplatform.crypto.KeyScope keyOf[com.documentplatform.crypto.envelope.EnvelopeInfo]
 com.documentplatform.crypto.envelope.StreamCipher method void decrypt[com.documentplatform.crypto.CustomerId, com.documentplatform.crypto.envelope.EnvelopeInfo, java.io.InputStream, java.io.OutputStream] throws [java.io.IOException]
+com.documentplatform.crypto.envelope.StreamCipher method void decrypt[com.documentplatform.crypto.KeyScope, com.documentplatform.crypto.envelope.EnvelopeInfo, java.io.InputStream, java.io.OutputStream] throws [java.io.IOException]
 com.documentplatform.crypto.envelope.StreamCipher new [com.documentplatform.crypto.KeyService]
 com.documentplatform.crypto.envelope.StreamCipher type class final extends java.lang.Object implements []
 com.documentplatform.crypto.envelope.ValueCipher field static int MAX_VALUE_BYTES
 com.documentplatform.crypto.envelope.ValueCipher field static java.lang.String PREFIX
 com.documentplatform.crypto.envelope.ValueCipher method byte[] open[com.documentplatform.crypto.CustomerId, java.lang.String, java.lang.String]
+com.documentplatform.crypto.envelope.ValueCipher method byte[] open[com.documentplatform.crypto.KeyScope, java.lang.String, java.lang.String]
 com.documentplatform.crypto.envelope.ValueCipher method int keyVersion[java.lang.String]
 com.documentplatform.crypto.envelope.ValueCipher method java.lang.String openText[com.documentplatform.crypto.CustomerId, java.lang.String, java.lang.String]
+com.documentplatform.crypto.envelope.ValueCipher method java.lang.String openText[com.documentplatform.crypto.KeyScope, java.lang.String, java.lang.String]
 com.documentplatform.crypto.envelope.ValueCipher method java.lang.String rewrap[com.documentplatform.crypto.CustomerId, java.lang.String]
+com.documentplatform.crypto.envelope.ValueCipher method java.lang.String rewrap[com.documentplatform.crypto.KeyScope, java.lang.String]
 com.documentplatform.crypto.envelope.ValueCipher method java.lang.String seal[com.documentplatform.crypto.CustomerId, java.lang.String, byte[]]
 com.documentplatform.crypto.envelope.ValueCipher method java.lang.String seal[com.documentplatform.crypto.CustomerId, java.lang.String, java.lang.String]
+com.documentplatform.crypto.envelope.ValueCipher method java.lang.String seal[com.documentplatform.crypto.KeyScope, java.lang.String, byte[]]
+com.documentplatform.crypto.envelope.ValueCipher method java.lang.String seal[com.documentplatform.crypto.KeyScope, java.lang.String, java.lang.String]
 com.documentplatform.crypto.envelope.ValueCipher method static com.documentplatform.crypto.CustomerId customerOf[java.lang.String]
+com.documentplatform.crypto.envelope.ValueCipher method static com.documentplatform.crypto.KeyScope keyOf[java.lang.String]
 com.documentplatform.crypto.envelope.ValueCipher new [com.documentplatform.crypto.KeyService]
 com.documentplatform.crypto.envelope.ValueCipher type class final extends java.lang.Object implements []
 com.documentplatform.crypto.fingerprint.Fingerprinter method com.documentplatform.crypto.fingerprint.Fingerprinter$Fingerprint fingerprint[com.documentplatform.crypto.CustomerId, java.lang.String, java.lang.String]
@@ -242,12 +301,17 @@ com.documentplatform.crypto.spring.CryptoAutoConfiguration new []
 com.documentplatform.crypto.spring.CryptoAutoConfiguration type class extends java.lang.Object implements []
 com.documentplatform.crypto.spring.CryptoProperties field static java.lang.String PREFIX
 com.documentplatform.crypto.spring.CryptoProperties method boolean isEnabled[]
+com.documentplatform.crypto.spring.CryptoProperties method com.documentplatform.crypto.spring.CryptoProperties$EntityKeys getEntityKeys[]
 com.documentplatform.crypto.spring.CryptoProperties method com.documentplatform.crypto.spring.CryptoProperties$Vault getVault[]
 com.documentplatform.crypto.spring.CryptoProperties method java.lang.String getTenantId[]
 com.documentplatform.crypto.spring.CryptoProperties method void setEnabled[boolean]
 com.documentplatform.crypto.spring.CryptoProperties method void setTenantId[java.lang.String]
 com.documentplatform.crypto.spring.CryptoProperties new []
 com.documentplatform.crypto.spring.CryptoProperties type class extends java.lang.Object implements []
+com.documentplatform.crypto.spring.CryptoProperties$EntityKeys method boolean isEnabled[]
+com.documentplatform.crypto.spring.CryptoProperties$EntityKeys method void setEnabled[boolean]
+com.documentplatform.crypto.spring.CryptoProperties$EntityKeys new []
+com.documentplatform.crypto.spring.CryptoProperties$EntityKeys type class extends java.lang.Object implements []
 com.documentplatform.crypto.spring.CryptoProperties$Login field static com.documentplatform.crypto.spring.CryptoProperties$Login APPROLE
 com.documentplatform.crypto.spring.CryptoProperties$Login field static com.documentplatform.crypto.spring.CryptoProperties$Login TOKEN
 com.documentplatform.crypto.spring.CryptoProperties$Login field static com.documentplatform.crypto.spring.CryptoProperties$Login TOKEN_FILE
@@ -301,7 +365,9 @@ com.documentplatform.crypto.testkit.InMemoryKeyService method java.lang.String r
 com.documentplatform.crypto.testkit.InMemoryKeyService method java.lang.String toString[]
 com.documentplatform.crypto.testkit.InMemoryKeyService method java.util.List<byte[]> fingerprints[com.documentplatform.crypto.CustomerId, int, java.util.List<byte[]>]
 com.documentplatform.crypto.testkit.InMemoryKeyService method java.util.List<com.documentplatform.crypto.Unwrapped> unwrapAll[com.documentplatform.crypto.CustomerId, java.util.List<java.lang.String>]
+com.documentplatform.crypto.testkit.InMemoryKeyService method java.util.Optional<com.documentplatform.crypto.KeyService$EntityKeys> entityKeys[]
 com.documentplatform.crypto.testkit.InMemoryKeyService method void createKeys[com.documentplatform.crypto.CustomerId]
+com.documentplatform.crypto.testkit.InMemoryKeyService method void raiseLowestUsable[com.documentplatform.crypto.KeyScope, int]
 com.documentplatform.crypto.testkit.InMemoryKeyService method void setLowestUsable[com.documentplatform.crypto.CustomerId, int]
 com.documentplatform.crypto.testkit.InMemoryKeyService new []
 com.documentplatform.crypto.testkit.InMemoryKeyService type class final extends java.lang.Object implements [com.documentplatform.crypto.KeyService]
@@ -355,6 +421,7 @@ com.documentplatform.crypto.vault.VaultEnvironment$Connection new [com.documentp
 com.documentplatform.crypto.vault.VaultEnvironment$Connection type record extends java.lang.Record implements [java.lang.AutoCloseable]
 com.documentplatform.crypto.vault.VaultKeyService field static java.lang.String DEFAULT_MOUNT
 com.documentplatform.crypto.vault.VaultKeyService field static java.lang.String DEFAULT_PREFIX
+com.documentplatform.crypto.vault.VaultKeyService field static java.lang.String ENTITY_INFIX
 com.documentplatform.crypto.vault.VaultKeyService field static java.lang.String FINGERPRINT_SUFFIX
 com.documentplatform.crypto.vault.VaultKeyService field static java.lang.String ID
 com.documentplatform.crypto.vault.VaultKeyService method byte[] fingerprint[com.documentplatform.crypto.CustomerId, int, byte[]]
@@ -371,12 +438,150 @@ com.documentplatform.crypto.vault.VaultKeyService method java.lang.String id[]
 com.documentplatform.crypto.vault.VaultKeyService method java.lang.String rewrap[com.documentplatform.crypto.CustomerId, java.lang.String]
 com.documentplatform.crypto.vault.VaultKeyService method java.lang.String toString[]
 com.documentplatform.crypto.vault.VaultKeyService method java.lang.String wrappingKeyName[com.documentplatform.crypto.CustomerId]
+com.documentplatform.crypto.vault.VaultKeyService method java.lang.String wrappingKeyName[com.documentplatform.crypto.KeyScope]
 com.documentplatform.crypto.vault.VaultKeyService method java.util.List<byte[]> fingerprints[com.documentplatform.crypto.CustomerId, int, java.util.List<byte[]>]
 com.documentplatform.crypto.vault.VaultKeyService method java.util.List<com.documentplatform.crypto.Unwrapped> unwrapAll[com.documentplatform.crypto.CustomerId, java.util.List<java.lang.String>]
+com.documentplatform.crypto.vault.VaultKeyService method java.util.Optional<com.documentplatform.crypto.KeyService$EntityKeys> entityKeys[]
 com.documentplatform.crypto.vault.VaultKeyService method void createKeys[com.documentplatform.crypto.CustomerId]
+com.documentplatform.crypto.vault.VaultKeyService method void raiseLowestUsable[com.documentplatform.crypto.KeyScope, int]
 com.documentplatform.crypto.vault.VaultKeyService new [com.documentplatform.crypto.vault.VaultClient, java.lang.String, java.lang.String]
 com.documentplatform.crypto.vault.VaultKeyService new [com.documentplatform.crypto.vault.VaultClient]
 com.documentplatform.crypto.vault.VaultKeyService type class final extends java.lang.Object implements [com.documentplatform.crypto.KeyService]
+com.documentplatform.crypto.versions.KeyVersionAudit method com.documentplatform.crypto.versions.KeyVersionAudit$Result run[]
+com.documentplatform.crypto.versions.KeyVersionAudit new [com.documentplatform.crypto.KeyService, java.util.List<com.documentplatform.crypto.versions.KeyVersionsInUse>]
+com.documentplatform.crypto.versions.KeyVersionAudit type class final extends java.lang.Object implements []
+com.documentplatform.crypto.versions.KeyVersionAudit$Finding method boolean equals[java.lang.Object]
+com.documentplatform.crypto.versions.KeyVersionAudit$Finding method com.documentplatform.crypto.CryptoError code[]
+com.documentplatform.crypto.versions.KeyVersionAudit$Finding method int hashCode[]
+com.documentplatform.crypto.versions.KeyVersionAudit$Finding method java.lang.String store[]
+com.documentplatform.crypto.versions.KeyVersionAudit$Finding method java.lang.String text[]
+com.documentplatform.crypto.versions.KeyVersionAudit$Finding method java.lang.String toString[]
+com.documentplatform.crypto.versions.KeyVersionAudit$Finding new [com.documentplatform.crypto.CryptoError, java.lang.String, java.lang.String]
+com.documentplatform.crypto.versions.KeyVersionAudit$Finding type record extends java.lang.Record implements []
+com.documentplatform.crypto.versions.KeyVersionAudit$Result method boolean equals[java.lang.Object]
+com.documentplatform.crypto.versions.KeyVersionAudit$Result method int hashCode[]
+com.documentplatform.crypto.versions.KeyVersionAudit$Result method java.lang.String toString[]
+com.documentplatform.crypto.versions.KeyVersionAudit$Result method java.util.List<com.documentplatform.crypto.versions.KeyVersionAudit$Finding> findings[]
+com.documentplatform.crypto.versions.KeyVersionAudit$Result method java.util.Optional<com.documentplatform.crypto.CryptoError> worst[]
+com.documentplatform.crypto.versions.KeyVersionAudit$Result new [java.util.List<com.documentplatform.crypto.versions.KeyVersionAudit$Finding>]
+com.documentplatform.crypto.versions.KeyVersionAudit$Result type record extends java.lang.Record implements []
+com.documentplatform.crypto.versions.KeyVersionRaise field static int MAX_RETENTION_DAYS
+com.documentplatform.crypto.versions.KeyVersionRaise field static int MIN_RETENTION_DAYS
+com.documentplatform.crypto.versions.KeyVersionRaise method com.documentplatform.crypto.versions.KeyVersionRaise$Plan plan[com.documentplatform.crypto.KeyScope, int, java.time.LocalDate, int]
+com.documentplatform.crypto.versions.KeyVersionRaise method void apply[com.documentplatform.crypto.versions.KeyVersionRaise$Plan, java.time.LocalDate, int]
+com.documentplatform.crypto.versions.KeyVersionRaise method void apply[com.documentplatform.crypto.versions.KeyVersionRaise$Plan]
+com.documentplatform.crypto.versions.KeyVersionRaise new [com.documentplatform.crypto.KeyService, java.util.List<com.documentplatform.crypto.versions.KeyVersionsInUse>, java.time.Clock]
+com.documentplatform.crypto.versions.KeyVersionRaise type class final extends java.lang.Object implements []
+com.documentplatform.crypto.versions.KeyVersionRaise$Plan method com.documentplatform.crypto.KeyScope key[]
+com.documentplatform.crypto.versions.KeyVersionRaise$Plan method int from[]
+com.documentplatform.crypto.versions.KeyVersionRaise$Plan method int to[]
+com.documentplatform.crypto.versions.KeyVersionRaise$Plan method java.lang.String toString[]
+com.documentplatform.crypto.versions.KeyVersionRaise$Plan method java.util.List<com.documentplatform.crypto.CryptoError> codes[]
+com.documentplatform.crypto.versions.KeyVersionRaise$Plan method java.util.List<java.lang.String> refusals[]
+com.documentplatform.crypto.versions.KeyVersionRaise$Plan type class final extends java.lang.Object implements []
+com.documentplatform.crypto.versions.KeyVersionRaise$Refusal method boolean equals[java.lang.Object]
+com.documentplatform.crypto.versions.KeyVersionRaise$Refusal method com.documentplatform.crypto.CryptoError code[]
+com.documentplatform.crypto.versions.KeyVersionRaise$Refusal method int hashCode[]
+com.documentplatform.crypto.versions.KeyVersionRaise$Refusal method java.lang.String reason[]
+com.documentplatform.crypto.versions.KeyVersionRaise$Refusal method java.lang.String toString[]
+com.documentplatform.crypto.versions.KeyVersionRaise$Refusal new [com.documentplatform.crypto.CryptoError, java.lang.String]
+com.documentplatform.crypto.versions.KeyVersionRaise$Refusal type record extends java.lang.Record implements []
+com.documentplatform.crypto.versions.KeyVersionsInUse method abstract com.documentplatform.crypto.versions.KeyVersionsInUse$Report report[]
+com.documentplatform.crypto.versions.KeyVersionsInUse method abstract java.lang.String name[]
+com.documentplatform.crypto.versions.KeyVersionsInUse type interface extends - implements []
+com.documentplatform.crypto.versions.KeyVersionsInUse$InUse method boolean equals[java.lang.Object]
+com.documentplatform.crypto.versions.KeyVersionsInUse$InUse method com.documentplatform.crypto.KeyScope key[]
+com.documentplatform.crypto.versions.KeyVersionsInUse$InUse method int hashCode[]
+com.documentplatform.crypto.versions.KeyVersionsInUse$InUse method int oldestVersion[]
+com.documentplatform.crypto.versions.KeyVersionsInUse$InUse method java.lang.String toString[]
+com.documentplatform.crypto.versions.KeyVersionsInUse$InUse method long count[]
+com.documentplatform.crypto.versions.KeyVersionsInUse$InUse new [com.documentplatform.crypto.KeyScope, int, long]
+com.documentplatform.crypto.versions.KeyVersionsInUse$InUse type record extends java.lang.Record implements []
+com.documentplatform.crypto.versions.KeyVersionsInUse$Report method boolean equals[java.lang.Object]
+com.documentplatform.crypto.versions.KeyVersionsInUse$Report method int hashCode[]
+com.documentplatform.crypto.versions.KeyVersionsInUse$Report method java.lang.String toString[]
+com.documentplatform.crypto.versions.KeyVersionsInUse$Report method java.util.List<com.documentplatform.crypto.versions.KeyVersionsInUse$InUse> keys[]
+com.documentplatform.crypto.versions.KeyVersionsInUse$Report method long unknown[]
+com.documentplatform.crypto.versions.KeyVersionsInUse$Report method static com.documentplatform.crypto.versions.KeyVersionsInUse$Report empty[]
+com.documentplatform.crypto.versions.KeyVersionsInUse$Report new [java.util.List<com.documentplatform.crypto.versions.KeyVersionsInUse$InUse>, long]
+com.documentplatform.crypto.versions.KeyVersionsInUse$Report type record extends java.lang.Record implements []
+com.documentplatform.database.DatabaseAddress method static java.util.Optional<com.documentplatform.database.DatabaseRefusedException> problem[java.lang.String]
+com.documentplatform.database.DatabaseAddress method static void checkDriverProperties[java.util.Set<java.lang.String>]
+com.documentplatform.database.DatabaseAddress method static void check[java.lang.String]
+com.documentplatform.database.DatabaseAddress type class final extends java.lang.Object implements []
+com.documentplatform.database.DatabaseCode field static com.documentplatform.database.DatabaseCode DATABASE_HOST_IN_PARAMETERS
+com.documentplatform.database.DatabaseCode field static com.documentplatform.database.DatabaseCode DATABASE_NOT_POSTGRESQL
+com.documentplatform.database.DatabaseCode field static com.documentplatform.database.DatabaseCode DATABASE_PARAMETER_MISSPELT
+com.documentplatform.database.DatabaseCode field static com.documentplatform.database.DatabaseCode DATABASE_POOL_ADDRESS_UNKNOWN
+com.documentplatform.database.DatabaseCode field static com.documentplatform.database.DatabaseCode DATABASE_POOL_STARTED
+com.documentplatform.database.DatabaseCode field static com.documentplatform.database.DatabaseCode DATABASE_SERVER_CHECK_REPLACED
+com.documentplatform.database.DatabaseCode field static com.documentplatform.database.DatabaseCode DATABASE_TIME_LIMITS_OUT_OF_ORDER
+com.documentplatform.database.DatabaseCode field static com.documentplatform.database.DatabaseCode DATABASE_TIME_LIMITS_REPLACED
+com.documentplatform.database.DatabaseCode field static com.documentplatform.database.DatabaseCode DATABASE_TIME_LIMIT_INVALID
+com.documentplatform.database.DatabaseCode field static com.documentplatform.database.DatabaseCode DATABASE_TLS_REQUIRED
+com.documentplatform.database.DatabaseCode method static com.documentplatform.database.DatabaseCode valueOf[java.lang.String]
+com.documentplatform.database.DatabaseCode method static com.documentplatform.database.DatabaseCode[] values[]
+com.documentplatform.database.DatabaseCode type enum extends java.lang.Enum implements [com.documentplatform.errors.PlatformCode]
+com.documentplatform.database.DatabaseRefusedException method com.documentplatform.errors.PlatformCode platformCode[]
+com.documentplatform.database.DatabaseRefusedException method java.util.Map<java.lang.String, java.lang.String> details[]
+com.documentplatform.database.DatabaseRefusedException new [com.documentplatform.database.DatabaseCode, java.util.Map<java.lang.String, java.lang.String>]
+com.documentplatform.database.DatabaseRefusedException type class final extends java.lang.IllegalStateException implements [com.documentplatform.errors.HasPlatformCode]
+com.documentplatform.database.DatabaseTimeLimits field static com.documentplatform.database.DatabaseTimeLimits PLATFORM
+com.documentplatform.database.DatabaseTimeLimits field static java.util.Set<java.lang.String> DRIVER_PROPERTIES
+com.documentplatform.database.DatabaseTimeLimits method boolean equals[java.lang.Object]
+com.documentplatform.database.DatabaseTimeLimits method int hashCode[]
+com.documentplatform.database.DatabaseTimeLimits method java.lang.String toString[]
+com.documentplatform.database.DatabaseTimeLimits method java.time.Duration idleInTransaction[]
+com.documentplatform.database.DatabaseTimeLimits method java.time.Duration socket[]
+com.documentplatform.database.DatabaseTimeLimits method java.time.Duration statement[]
+com.documentplatform.database.DatabaseTimeLimits method java.util.Map<java.lang.String, java.lang.String> driverProperties[]
+com.documentplatform.database.DatabaseTimeLimits method static void checkAddress[java.lang.String]
+com.documentplatform.database.DatabaseTimeLimits new [java.time.Duration, java.time.Duration, java.time.Duration]
+com.documentplatform.database.DatabaseTimeLimits type record extends java.lang.Record implements []
+com.documentplatform.database.schema.SchemaCheck method com.documentplatform.database.schema.SchemaCheck dmlOnly[]
+com.documentplatform.database.schema.SchemaCheck method com.documentplatform.database.schema.SchemaCheck function[java.lang.String, java.lang.String]
+com.documentplatform.database.schema.SchemaCheck method com.documentplatform.database.schema.SchemaCheck grants[java.lang.String]
+com.documentplatform.database.schema.SchemaCheck method com.documentplatform.database.schema.SchemaCheck optionalIndex[java.lang.String]
+com.documentplatform.database.schema.SchemaCheck method com.documentplatform.database.schema.SchemaCheck runStep[java.lang.String]
+com.documentplatform.database.schema.SchemaCheck method com.documentplatform.database.schema.SchemaCheck table[java.lang.String, java.lang.String[]]
+com.documentplatform.database.schema.SchemaCheck method com.documentplatform.database.schema.SchemaCheck$Result verify[javax.sql.DataSource]
+com.documentplatform.database.schema.SchemaCheck method static com.documentplatform.database.schema.SchemaCheck of[java.lang.String, java.lang.String, int, com.documentplatform.database.schema.SchemaCheck$Codes]
+com.documentplatform.database.schema.SchemaCheck type class final extends java.lang.Object implements []
+com.documentplatform.database.schema.SchemaCheck$Codes method boolean equals[java.lang.Object]
+com.documentplatform.database.schema.SchemaCheck$Codes method com.documentplatform.errors.PlatformCode checkFailed[]
+com.documentplatform.database.schema.SchemaCheck$Codes method com.documentplatform.errors.PlatformCode privilegesMissing[]
+com.documentplatform.database.schema.SchemaCheck$Codes method com.documentplatform.errors.PlatformCode tablesIncomplete[]
+com.documentplatform.database.schema.SchemaCheck$Codes method com.documentplatform.errors.PlatformCode tablesMissing[]
+com.documentplatform.database.schema.SchemaCheck$Codes method com.documentplatform.errors.PlatformCode versionNewer[]
+com.documentplatform.database.schema.SchemaCheck$Codes method com.documentplatform.errors.PlatformCode versionOlder[]
+com.documentplatform.database.schema.SchemaCheck$Codes method com.documentplatform.errors.PlatformCode versionUnknown[]
+com.documentplatform.database.schema.SchemaCheck$Codes method int hashCode[]
+com.documentplatform.database.schema.SchemaCheck$Codes method java.lang.String toString[]
+com.documentplatform.database.schema.SchemaCheck$Codes new [com.documentplatform.errors.PlatformCode, com.documentplatform.errors.PlatformCode, com.documentplatform.errors.PlatformCode, com.documentplatform.errors.PlatformCode, com.documentplatform.errors.PlatformCode, com.documentplatform.errors.PlatformCode, com.documentplatform.errors.PlatformCode]
+com.documentplatform.database.schema.SchemaCheck$Codes type record extends java.lang.Record implements []
+com.documentplatform.database.schema.SchemaCheck$Failed method com.documentplatform.errors.PlatformCode code[]
+com.documentplatform.database.schema.SchemaCheck$Failed method com.documentplatform.errors.PlatformCode platformCode[]
+com.documentplatform.database.schema.SchemaCheck$Failed type class final extends java.lang.RuntimeException implements [com.documentplatform.errors.HasPlatformCode]
+com.documentplatform.database.schema.SchemaCheck$Result method boolean equals[java.lang.Object]
+com.documentplatform.database.schema.SchemaCheck$Result method boolean mayCreateInSchema[]
+com.documentplatform.database.schema.SchemaCheck$Result method boolean userTooPowerful[]
+com.documentplatform.database.schema.SchemaCheck$Result method int hashCode[]
+com.documentplatform.database.schema.SchemaCheck$Result method java.lang.String toString[]
+com.documentplatform.database.schema.SchemaCheck$Result method java.util.List<java.lang.String> missingOptionalIndexes[]
+com.documentplatform.database.schema.SchemaCheck$Result method java.util.List<java.lang.String> ownedTables[]
+com.documentplatform.database.schema.SchemaCheck$Result new [java.util.List<java.lang.String>, java.util.List<java.lang.String>, boolean]
+com.documentplatform.database.schema.SchemaCheck$Result type record extends java.lang.Record implements []
+com.documentplatform.database.spring.DatabaseAutoConfiguration new []
+com.documentplatform.database.spring.DatabaseAutoConfiguration type class extends java.lang.Object implements []
+com.documentplatform.database.spring.DatabaseProperties field static java.lang.String PREFIX
+com.documentplatform.database.spring.DatabaseProperties method java.time.Duration getIdleInTransactionTimeout[]
+com.documentplatform.database.spring.DatabaseProperties method java.time.Duration getSocketTimeout[]
+com.documentplatform.database.spring.DatabaseProperties method java.time.Duration getStatementTimeout[]
+com.documentplatform.database.spring.DatabaseProperties method void setIdleInTransactionTimeout[java.time.Duration]
+com.documentplatform.database.spring.DatabaseProperties method void setSocketTimeout[java.time.Duration]
+com.documentplatform.database.spring.DatabaseProperties method void setStatementTimeout[java.time.Duration]
+com.documentplatform.database.spring.DatabaseProperties new []
+com.documentplatform.database.spring.DatabaseProperties type class extends java.lang.Object implements []
 com.documentplatform.eraselog.ChainKey method abstract byte[] mac[int, byte[]]
 com.documentplatform.eraselog.ChainKey method abstract int version[]
 com.documentplatform.eraselog.ChainKey type interface extends - implements []
@@ -826,7 +1031,9 @@ com.documentplatform.errors.FailureLog method static java.lang.String record[com
 com.documentplatform.errors.FailureLog method static java.lang.String record[com.documentplatform.errors.PlatformCode]
 com.documentplatform.errors.FailureLog method static java.util.List<com.documentplatform.errors.PlatformError> recent[int]
 com.documentplatform.errors.FailureLog type class final extends java.lang.Object implements []
+com.documentplatform.errors.HasPlatformCode field static int MAX_CAUSE_DEPTH
 com.documentplatform.errors.HasPlatformCode method abstract com.documentplatform.errors.PlatformCode platformCode[]
+com.documentplatform.errors.HasPlatformCode method static java.util.Optional<com.documentplatform.errors.PlatformCode> codeOf[java.lang.Throwable]
 com.documentplatform.errors.HasPlatformCode type interface extends - implements []
 com.documentplatform.errors.PlatformCode method abstract java.lang.String name[]
 com.documentplatform.errors.PlatformCode method com.documentplatform.errors.PlatformCode$Kind kind[]
@@ -865,10 +1072,13 @@ com.documentplatform.errors.ReferenceId method static java.lang.String next[]
 com.documentplatform.errors.ReferenceId method static void setCurrent[java.lang.String]
 com.documentplatform.errors.ReferenceId type class final extends java.lang.Object implements []
 com.documentplatform.errors.SafeText field static java.lang.String REMOVED
+com.documentplatform.errors.SafeText field static java.lang.String UNREADABLE_URL
 com.documentplatform.errors.SafeText method static boolean secretName[java.lang.String]
 com.documentplatform.errors.SafeText method static java.lang.String forName[java.lang.String, java.lang.String]
 com.documentplatform.errors.SafeText method static java.lang.String oneLine[java.lang.String]
 com.documentplatform.errors.SafeText method static java.lang.String scrub[java.lang.String]
+com.documentplatform.errors.SafeText method static java.lang.String url[java.lang.String]
+com.documentplatform.errors.SafeText method static java.lang.String url[java.net.URI]
 com.documentplatform.errors.SafeText type class final extends java.lang.Object implements []
 com.documentplatform.fields.FieldChange method boolean equals[java.lang.Object]
 com.documentplatform.fields.FieldChange method com.documentplatform.fields.FieldSpec next[]
@@ -1369,9 +1579,11 @@ com.documentplatform.fields.inmemory.InMemoryValueStore method com.documentplatf
 com.documentplatform.fields.inmemory.InMemoryValueStore method java.lang.String toString[]
 com.documentplatform.fields.inmemory.InMemoryValueStore method java.util.List<com.documentplatform.fields.values.RecordRef> search[java.util.UUID, com.documentplatform.fields.FieldScope, java.lang.String, com.documentplatform.fields.FieldKey, com.documentplatform.fields.values.SearchMatch, int]
 com.documentplatform.fields.inmemory.InMemoryValueStore method java.util.List<com.documentplatform.fields.values.StoredRecord> all[]
+com.documentplatform.fields.inmemory.InMemoryValueStore method java.util.List<com.documentplatform.fields.values.ValueStore$WrapCount> wrapCounts[java.util.UUID]
 com.documentplatform.fields.inmemory.InMemoryValueStore method java.util.Optional<com.documentplatform.fields.values.StoredRecord> findByIdentity[com.documentplatform.fields.FieldScope, java.lang.String, java.util.Collection<java.lang.String>]
 com.documentplatform.fields.inmemory.InMemoryValueStore method java.util.Optional<com.documentplatform.fields.values.StoredRecord> find[com.documentplatform.fields.values.RecordRef]
 com.documentplatform.fields.inmemory.InMemoryValueStore method void delete[com.documentplatform.fields.values.StoredRecord, com.documentplatform.fields.values.EraseTicket]
+com.documentplatform.fields.inmemory.InMemoryValueStore method void forgetKeyColumns[com.documentplatform.fields.values.RecordRef]
 com.documentplatform.fields.inmemory.InMemoryValueStore new []
 com.documentplatform.fields.inmemory.InMemoryValueStore type class final extends java.lang.Object implements [com.documentplatform.fields.values.ValueStore]
 com.documentplatform.fields.inmemory.TestValuesCheck method boolean valuesExist[com.documentplatform.fields.FieldScope, com.documentplatform.fields.FieldKey]
@@ -1428,6 +1640,7 @@ com.documentplatform.fields.jdbc.PostgresValueStore method com.documentplatform.
 com.documentplatform.fields.jdbc.PostgresValueStore method com.documentplatform.fields.values.ValueStore joined[java.sql.Connection]
 com.documentplatform.fields.jdbc.PostgresValueStore method com.documentplatform.fields.values.ValueStore$Inserted insert[com.documentplatform.fields.values.StoredRecord]
 com.documentplatform.fields.jdbc.PostgresValueStore method java.util.List<com.documentplatform.fields.values.RecordRef> search[java.util.UUID, com.documentplatform.fields.FieldScope, java.lang.String, com.documentplatform.fields.FieldKey, com.documentplatform.fields.values.SearchMatch, int]
+com.documentplatform.fields.jdbc.PostgresValueStore method java.util.List<com.documentplatform.fields.values.ValueStore$WrapCount> wrapCounts[java.util.UUID]
 com.documentplatform.fields.jdbc.PostgresValueStore method java.util.Map<com.documentplatform.fields.values.RecordRef, com.documentplatform.fields.values.StoredRecord> findAll[java.util.Collection<com.documentplatform.fields.values.RecordRef>]
 com.documentplatform.fields.jdbc.PostgresValueStore method java.util.Optional<com.documentplatform.fields.values.StoredRecord> findByIdentity[com.documentplatform.fields.FieldScope, java.lang.String, java.util.Collection<java.lang.String>]
 com.documentplatform.fields.jdbc.PostgresValueStore method java.util.Optional<com.documentplatform.fields.values.StoredRecord> find[com.documentplatform.fields.values.RecordRef]
@@ -1440,8 +1653,10 @@ com.documentplatform.fields.values.EraseTicket method static void check[com.docu
 com.documentplatform.fields.values.EraseTicket type class final extends java.lang.Object implements []
 com.documentplatform.fields.values.FieldValues field static java.lang.String ERASE_LOG_HANDLER
 com.documentplatform.fields.values.FieldValues method boolean rewrap[com.documentplatform.fields.values.RecordRef]
+com.documentplatform.fields.values.FieldValues method com.documentplatform.crypto.versions.KeyVersionsInUse keyVersionsInUse[]
 com.documentplatform.fields.values.FieldValues method com.documentplatform.fields.FieldValuesCheck valuesCheck[]
 com.documentplatform.fields.values.FieldValues method com.documentplatform.fields.values.FieldValues in[java.sql.Connection]
+com.documentplatform.fields.values.FieldValues method com.documentplatform.fields.values.FieldValues withKeyScopes[com.documentplatform.crypto.KeyScopes]
 com.documentplatform.fields.values.FieldValues method com.documentplatform.fields.values.FieldValues$Claim claim[com.documentplatform.fields.values.RecordRef, java.util.Map<java.lang.String, ? extends java.util.List<? extends com.documentplatform.fields.FieldValue>>]
 com.documentplatform.fields.values.FieldValues method com.documentplatform.fields.values.FieldValues$Erased erase[com.documentplatform.fields.values.RecordRef]
 com.documentplatform.fields.values.FieldValues method com.documentplatform.fields.values.FieldValues$SearchStatus searchStatus[]
@@ -1592,9 +1807,11 @@ com.documentplatform.fields.values.SensitiveRead type class final extends java.l
 com.documentplatform.fields.values.StoredRecord method boolean equals[java.lang.Object]
 com.documentplatform.fields.values.StoredRecord method com.documentplatform.fields.values.RecordRef ref[]
 com.documentplatform.fields.values.StoredRecord method com.documentplatform.fields.values.StoredRecord next[]
+com.documentplatform.fields.values.StoredRecord method com.documentplatform.fields.values.StoredRecord withWrapKey[java.util.UUID, int]
 com.documentplatform.fields.values.StoredRecord method com.documentplatform.fields.values.StoredRecord with[java.lang.String, java.lang.String, java.time.Instant, java.util.List<com.documentplatform.fields.values.StoredValue>]
 com.documentplatform.fields.values.StoredRecord method int hashCode[]
 com.documentplatform.fields.values.StoredRecord method int version[]
+com.documentplatform.fields.values.StoredRecord method int wrapVersion[]
 com.documentplatform.fields.values.StoredRecord method java.lang.String envelope[]
 com.documentplatform.fields.values.StoredRecord method java.lang.String identity[]
 com.documentplatform.fields.values.StoredRecord method java.lang.String toString[]
@@ -1603,6 +1820,8 @@ com.documentplatform.fields.values.StoredRecord method java.time.Instant updated
 com.documentplatform.fields.values.StoredRecord method java.util.List<com.documentplatform.fields.values.StoredValue> values[]
 com.documentplatform.fields.values.StoredRecord method java.util.UUID customer[]
 com.documentplatform.fields.values.StoredRecord method java.util.UUID id[]
+com.documentplatform.fields.values.StoredRecord method java.util.UUID wrapEntity[]
+com.documentplatform.fields.values.StoredRecord new [java.util.UUID, java.util.UUID, com.documentplatform.fields.values.RecordRef, java.lang.String, java.lang.String, int, java.time.Instant, java.time.Instant, java.util.List<com.documentplatform.fields.values.StoredValue>, java.util.UUID, int]
 com.documentplatform.fields.values.StoredRecord new [java.util.UUID, java.util.UUID, com.documentplatform.fields.values.RecordRef, java.lang.String, java.lang.String, int, java.time.Instant, java.time.Instant, java.util.List<com.documentplatform.fields.values.StoredValue>]
 com.documentplatform.fields.values.StoredRecord type record extends java.lang.Record implements []
 com.documentplatform.fields.values.StoredValue method boolean equals[java.lang.Object]
@@ -1626,6 +1845,7 @@ com.documentplatform.fields.values.ValueStore method abstract java.util.Optional
 com.documentplatform.fields.values.ValueStore method abstract java.util.Optional<com.documentplatform.fields.values.StoredRecord> find[com.documentplatform.fields.values.RecordRef]
 com.documentplatform.fields.values.ValueStore method abstract void delete[com.documentplatform.fields.values.StoredRecord, com.documentplatform.fields.values.EraseTicket]
 com.documentplatform.fields.values.ValueStore method com.documentplatform.fields.values.ValueStore joined[java.sql.Connection]
+com.documentplatform.fields.values.ValueStore method java.util.List<com.documentplatform.fields.values.ValueStore$WrapCount> wrapCounts[java.util.UUID]
 com.documentplatform.fields.values.ValueStore method java.util.Map<com.documentplatform.fields.values.RecordRef, com.documentplatform.fields.values.StoredRecord> findAll[java.util.Collection<com.documentplatform.fields.values.RecordRef>]
 com.documentplatform.fields.values.ValueStore type interface extends - implements [com.documentplatform.fields.FieldValuesCheck]
 com.documentplatform.fields.values.ValueStore$Inserted method boolean created[]
@@ -1635,6 +1855,14 @@ com.documentplatform.fields.values.ValueStore$Inserted method int hashCode[]
 com.documentplatform.fields.values.ValueStore$Inserted method java.lang.String toString[]
 com.documentplatform.fields.values.ValueStore$Inserted new [com.documentplatform.fields.values.StoredRecord, boolean]
 com.documentplatform.fields.values.ValueStore$Inserted type record extends java.lang.Record implements []
+com.documentplatform.fields.values.ValueStore$WrapCount method boolean equals[java.lang.Object]
+com.documentplatform.fields.values.ValueStore$WrapCount method int hashCode[]
+com.documentplatform.fields.values.ValueStore$WrapCount method int version[]
+com.documentplatform.fields.values.ValueStore$WrapCount method java.lang.String toString[]
+com.documentplatform.fields.values.ValueStore$WrapCount method java.util.UUID entity[]
+com.documentplatform.fields.values.ValueStore$WrapCount method long count[]
+com.documentplatform.fields.values.ValueStore$WrapCount new [java.util.UUID, int, long]
+com.documentplatform.fields.values.ValueStore$WrapCount type record extends java.lang.Record implements []
 com.documentplatform.identity.AuthenticatedIdentity method boolean equals[java.lang.Object]
 com.documentplatform.identity.AuthenticatedIdentity method int hashCode[]
 com.documentplatform.identity.AuthenticatedIdentity method java.lang.String displayName[]
@@ -2347,13 +2575,16 @@ com.documentplatform.identity.store.ActivationOutcome method com.documentplatfor
 com.documentplatform.identity.store.ActivationOutcome method com.documentplatform.identity.store.EntityRecord entity[]
 com.documentplatform.identity.store.ActivationOutcome method int hashCode[]
 com.documentplatform.identity.store.ActivationOutcome method java.lang.String message[]
+com.documentplatform.identity.store.ActivationOutcome method java.lang.String reason[]
 com.documentplatform.identity.store.ActivationOutcome method java.lang.String slotId[]
 com.documentplatform.identity.store.ActivationOutcome method java.lang.String toString[]
+com.documentplatform.identity.store.ActivationOutcome new [com.documentplatform.identity.store.ActivationOutcome$Result, java.lang.String, com.documentplatform.identity.store.EntityRecord, java.lang.String]
 com.documentplatform.identity.store.ActivationOutcome new [com.documentplatform.identity.store.ActivationOutcome$Result, java.lang.String, com.documentplatform.identity.store.EntityRecord]
 com.documentplatform.identity.store.ActivationOutcome type record extends java.lang.Record implements []
 com.documentplatform.identity.store.ActivationOutcome$Result field static com.documentplatform.identity.store.ActivationOutcome$Result ACTIVATED
 com.documentplatform.identity.store.ActivationOutcome$Result field static com.documentplatform.identity.store.ActivationOutcome$Result ALREADY_ACTIVATED
 com.documentplatform.identity.store.ActivationOutcome$Result field static com.documentplatform.identity.store.ActivationOutcome$Result ALREADY_SUSPENDED
+com.documentplatform.identity.store.ActivationOutcome$Result field static com.documentplatform.identity.store.ActivationOutcome$Result ENTITY_NOT_READY
 com.documentplatform.identity.store.ActivationOutcome$Result field static com.documentplatform.identity.store.ActivationOutcome$Result LICENCE_EXPIRED
 com.documentplatform.identity.store.ActivationOutcome$Result field static com.documentplatform.identity.store.ActivationOutcome$Result LICENCE_NOT_STARTED
 com.documentplatform.identity.store.ActivationOutcome$Result field static com.documentplatform.identity.store.ActivationOutcome$Result NAME_INVALID
@@ -2435,6 +2666,9 @@ com.documentplatform.identity.store.ConnectionValues method static boolean same[
 com.documentplatform.identity.store.ConnectionValues method static com.documentplatform.identity.store.ConnectionValues of[com.documentplatform.identity.store.LoginConnection]
 com.documentplatform.identity.store.ConnectionValues new [java.lang.String, com.documentplatform.identity.IdentityProviderType, java.net.URI, java.lang.String, java.lang.String, java.lang.String]
 com.documentplatform.identity.store.ConnectionValues type record extends java.lang.Record implements []
+com.documentplatform.identity.store.EntityReadiness field static com.documentplatform.identity.store.EntityReadiness ALWAYS
+com.documentplatform.identity.store.EntityReadiness method abstract java.util.Optional<java.lang.String> notReady[java.util.UUID]
+com.documentplatform.identity.store.EntityReadiness type interface extends - implements []
 com.documentplatform.identity.store.EntityRecord method boolean equals[java.lang.Object]
 com.documentplatform.identity.store.EntityRecord method com.documentplatform.identity.admission.EntityId entity[]
 com.documentplatform.identity.store.EntityRecord method com.documentplatform.identity.store.EntityStatus status[]
@@ -2694,6 +2928,7 @@ com.documentplatform.identity.store.SlotActivation method com.documentplatform.i
 com.documentplatform.identity.store.SlotActivation method com.documentplatform.identity.store.ActivationOutcome resume[java.lang.String, java.lang.String]
 com.documentplatform.identity.store.SlotActivation method com.documentplatform.identity.store.ActivationOutcome suspend[java.lang.String, java.lang.String]
 com.documentplatform.identity.store.SlotActivation method static java.util.Optional<java.lang.String> cleanName[java.lang.String]
+com.documentplatform.identity.store.SlotActivation new [com.documentplatform.identity.store.EntityStore, com.documentplatform.identity.store.LicensedSlots, java.time.Clock, com.documentplatform.identity.store.EntityReadiness]
 com.documentplatform.identity.store.SlotActivation new [com.documentplatform.identity.store.EntityStore, com.documentplatform.identity.store.LicensedSlots, java.time.Clock]
 com.documentplatform.identity.store.SlotActivation type class final extends java.lang.Object implements []
 com.documentplatform.identity.store.SlotSync method boolean changed[]
@@ -2748,6 +2983,166 @@ com.documentplatform.identity.testkit.MockIssuer method static com.documentplatf
 com.documentplatform.identity.testkit.MockIssuer method static com.documentplatform.identity.testkit.MockIssuer start[java.time.Clock]
 com.documentplatform.identity.testkit.MockIssuer method void close[]
 com.documentplatform.identity.testkit.MockIssuer type class final extends java.lang.Object implements [java.lang.AutoCloseable]
+com.documentplatform.images.Format field static com.documentplatform.images.Format JPEG
+com.documentplatform.images.Format field static com.documentplatform.images.Format PNG
+com.documentplatform.images.Format field static com.documentplatform.images.Format TIFF
+com.documentplatform.images.Format method static com.documentplatform.images.Format valueOf[java.lang.String]
+com.documentplatform.images.Format method static com.documentplatform.images.Format[] values[]
+com.documentplatform.images.Format type enum extends java.lang.Enum implements []
+com.documentplatform.images.ImageCode field static com.documentplatform.images.ImageCode IMG_DAMAGED
+com.documentplatform.images.ImageCode field static com.documentplatform.images.ImageCode IMG_EMPTY
+com.documentplatform.images.ImageCode field static com.documentplatform.images.ImageCode IMG_FORMAT_UNSUPPORTED
+com.documentplatform.images.ImageCode field static com.documentplatform.images.ImageCode IMG_INPUT_FAILED
+com.documentplatform.images.ImageCode field static com.documentplatform.images.ImageCode IMG_INTERRUPTED
+com.documentplatform.images.ImageCode field static com.documentplatform.images.ImageCode IMG_LIMITS_INVALID
+com.documentplatform.images.ImageCode field static com.documentplatform.images.ImageCode IMG_OUTPUT_FAILED
+com.documentplatform.images.ImageCode field static com.documentplatform.images.ImageCode IMG_PAGE_TOO_LARGE
+com.documentplatform.images.ImageCode field static com.documentplatform.images.ImageCode IMG_TOO_LARGE
+com.documentplatform.images.ImageCode field static com.documentplatform.images.ImageCode IMG_TOO_MANY_INPUTS
+com.documentplatform.images.ImageCode field static com.documentplatform.images.ImageCode IMG_TOO_MANY_PAGES
+com.documentplatform.images.ImageCode method static com.documentplatform.images.ImageCode valueOf[java.lang.String]
+com.documentplatform.images.ImageCode method static com.documentplatform.images.ImageCode[] values[]
+com.documentplatform.images.ImageCode type enum extends java.lang.Enum implements [com.documentplatform.errors.PlatformCode]
+com.documentplatform.images.ImageException method com.documentplatform.errors.PlatformCode platformCode[]
+com.documentplatform.images.ImageException method int input[]
+com.documentplatform.images.ImageException method int page[]
+com.documentplatform.images.ImageException method java.lang.String what[]
+com.documentplatform.images.ImageException type class final extends java.lang.RuntimeException implements [com.documentplatform.errors.HasPlatformCode]
+com.documentplatform.images.ImageInput method static com.documentplatform.images.ImageInput of[byte[]]
+com.documentplatform.images.ImageInput method static com.documentplatform.images.ImageInput of[java.io.InputStream]
+com.documentplatform.images.ImageInput method static com.documentplatform.images.ImageInput of[java.nio.file.Path]
+com.documentplatform.images.ImageInput type class final extends java.lang.Object implements []
+com.documentplatform.images.ImageLimits method boolean equals[java.lang.Object]
+com.documentplatform.images.ImageLimits method boolean pdfA[]
+com.documentplatform.images.ImageLimits method com.documentplatform.images.ImageLimits withMaxInputBytes[long]
+com.documentplatform.images.ImageLimits method com.documentplatform.images.ImageLimits withMaxInputs[int]
+com.documentplatform.images.ImageLimits method com.documentplatform.images.ImageLimits withMaxPageBytes[long]
+com.documentplatform.images.ImageLimits method com.documentplatform.images.ImageLimits withMaxPagePixels[long]
+com.documentplatform.images.ImageLimits method com.documentplatform.images.ImageLimits withMaxPages[int]
+com.documentplatform.images.ImageLimits method com.documentplatform.images.ImageLimits withMaxSide[int]
+com.documentplatform.images.ImageLimits method com.documentplatform.images.ImageLimits withPageSize[com.documentplatform.images.PageSize]
+com.documentplatform.images.ImageLimits method com.documentplatform.images.ImageLimits withPdfA[boolean]
+com.documentplatform.images.ImageLimits method com.documentplatform.images.ImageLimits withTempFolder[java.nio.file.Path]
+com.documentplatform.images.ImageLimits method com.documentplatform.images.PageSize pageSize[]
+com.documentplatform.images.ImageLimits method int hashCode[]
+com.documentplatform.images.ImageLimits method int maxInputs[]
+com.documentplatform.images.ImageLimits method int maxPages[]
+com.documentplatform.images.ImageLimits method int maxSide[]
+com.documentplatform.images.ImageLimits method java.lang.String toString[]
+com.documentplatform.images.ImageLimits method java.nio.file.Path tempFolder[]
+com.documentplatform.images.ImageLimits method long maxInputBytes[]
+com.documentplatform.images.ImageLimits method long maxPageBytes[]
+com.documentplatform.images.ImageLimits method long maxPagePixels[]
+com.documentplatform.images.ImageLimits method static com.documentplatform.images.ImageLimits defaults[]
+com.documentplatform.images.ImageLimits new [long, int, int, long, int, long, com.documentplatform.images.PageSize, boolean, java.nio.file.Path]
+com.documentplatform.images.ImageLimits type record extends java.lang.Record implements []
+com.documentplatform.images.ImagesToPdf method com.documentplatform.images.PdfResult convert[java.util.List<com.documentplatform.images.ImageInput>, java.io.OutputStream]
+com.documentplatform.images.ImagesToPdf method static com.documentplatform.images.Format detect[java.io.InputStream] throws [java.io.IOException]
+com.documentplatform.images.ImagesToPdf new [com.documentplatform.images.ImageLimits]
+com.documentplatform.images.ImagesToPdf type class final extends java.lang.Object implements []
+com.documentplatform.images.PageSize field static com.documentplatform.images.PageSize A4
+com.documentplatform.images.PageSize field static com.documentplatform.images.PageSize FROM_RESOLUTION
+com.documentplatform.images.PageSize field static com.documentplatform.images.PageSize LETTER
+com.documentplatform.images.PageSize method boolean equals[java.lang.Object]
+com.documentplatform.images.PageSize method boolean fromResolution[]
+com.documentplatform.images.PageSize method float height[]
+com.documentplatform.images.PageSize method float margin[]
+com.documentplatform.images.PageSize method float width[]
+com.documentplatform.images.PageSize method int hashCode[]
+com.documentplatform.images.PageSize method java.lang.String toString[]
+com.documentplatform.images.PageSize method static com.documentplatform.images.PageSize fit[float, float, float]
+com.documentplatform.images.PageSize new [boolean, float, float, float]
+com.documentplatform.images.PageSize type record extends java.lang.Record implements []
+com.documentplatform.images.PdfResult method boolean equals[java.lang.Object]
+com.documentplatform.images.PdfResult method boolean pdfA[]
+com.documentplatform.images.PdfResult method int hashCode[]
+com.documentplatform.images.PdfResult method int pages[]
+com.documentplatform.images.PdfResult method java.lang.String toString[]
+com.documentplatform.images.PdfResult method java.util.List<com.documentplatform.images.PdfResult$Input> inputs[]
+com.documentplatform.images.PdfResult new [int, java.util.List<com.documentplatform.images.PdfResult$Input>, boolean]
+com.documentplatform.images.PdfResult type record extends java.lang.Record implements []
+com.documentplatform.images.PdfResult$Input method boolean equals[java.lang.Object]
+com.documentplatform.images.PdfResult$Input method com.documentplatform.images.Format format[]
+com.documentplatform.images.PdfResult$Input method int hashCode[]
+com.documentplatform.images.PdfResult$Input method java.lang.String toString[]
+com.documentplatform.images.PdfResult$Input method java.util.List<com.documentplatform.images.PdfResult$Pixels> pages[]
+com.documentplatform.images.PdfResult$Input new [com.documentplatform.images.Format, java.util.List<com.documentplatform.images.PdfResult$Pixels>]
+com.documentplatform.images.PdfResult$Input type record extends java.lang.Record implements []
+com.documentplatform.images.PdfResult$Pixels method boolean equals[java.lang.Object]
+com.documentplatform.images.PdfResult$Pixels method int hashCode[]
+com.documentplatform.images.PdfResult$Pixels method int height[]
+com.documentplatform.images.PdfResult$Pixels method int width[]
+com.documentplatform.images.PdfResult$Pixels method java.lang.String toString[]
+com.documentplatform.images.PdfResult$Pixels new [int, int]
+com.documentplatform.images.PdfResult$Pixels type record extends java.lang.Record implements []
+com.documentplatform.images.testkit.Damaged method static byte[] apng[byte[]]
+com.documentplatform.images.testkit.Damaged method static byte[] bigTiff[]
+com.documentplatform.images.testkit.Damaged method static byte[] jpegArithmetic[byte[]]
+com.documentplatform.images.testkit.Damaged method static byte[] jpegClaimingSize[byte[], int, int]
+com.documentplatform.images.testkit.Damaged method static byte[] jpegGarbledScan[byte[]]
+com.documentplatform.images.testkit.Damaged method static byte[] jpegLossless[byte[]]
+com.documentplatform.images.testkit.Damaged method static byte[] jpegWithoutEnd[byte[]]
+com.documentplatform.images.testkit.Damaged method static byte[] notAnImage[]
+com.documentplatform.images.testkit.Damaged method static byte[] pngBadCrc[byte[]]
+com.documentplatform.images.testkit.Damaged method static byte[] pngClaimingSize[byte[], int, int]
+com.documentplatform.images.testkit.Damaged method static byte[] pngTrailing[byte[]]
+com.documentplatform.images.testkit.Damaged method static byte[] tiffBits[byte[], int]
+com.documentplatform.images.testkit.Damaged method static byte[] tiffClaimingSize[byte[], long, long]
+com.documentplatform.images.testkit.Damaged method static byte[] tiffClaimingTile[byte[], long, long]
+com.documentplatform.images.testkit.Damaged method static byte[] tiffCompression[byte[], int]
+com.documentplatform.images.testkit.Damaged method static byte[] tiffFloatSamples[byte[]]
+com.documentplatform.images.testkit.Damaged method static byte[] tiffIfdLoop[byte[]]
+com.documentplatform.images.testkit.Damaged method static byte[] tiffOffsetBeyondEnd[byte[]]
+com.documentplatform.images.testkit.Damaged method static byte[] tiffStripBeyondEnd[byte[]]
+com.documentplatform.images.testkit.Damaged method static byte[] tiffZeroStrip[byte[]]
+com.documentplatform.images.testkit.Damaged method static byte[] truncated[byte[], int]
+com.documentplatform.images.testkit.Damaged type class final extends java.lang.Object implements []
+com.documentplatform.images.testkit.Orientations method static java.awt.image.BufferedImage show[java.awt.image.BufferedImage, int]
+com.documentplatform.images.testkit.Orientations method static java.awt.image.BufferedImage stored[java.awt.image.BufferedImage, int]
+com.documentplatform.images.testkit.Orientations type class final extends java.lang.Object implements []
+com.documentplatform.images.testkit.TestImages field static int DPI
+com.documentplatform.images.testkit.TestImages field static int HEIGHT
+com.documentplatform.images.testkit.TestImages field static int WIDTH
+com.documentplatform.images.testkit.TestImages method static byte[] cmykJpeg[]
+com.documentplatform.images.testkit.TestImages method static byte[] jpegOriented[int]
+com.documentplatform.images.testkit.TestImages method static byte[] jpegWithMetadata[java.lang.String]
+com.documentplatform.images.testkit.TestImages method static byte[] jpeg[]
+com.documentplatform.images.testkit.TestImages method static byte[] jpeg[java.awt.image.BufferedImage, int]
+com.documentplatform.images.testkit.TestImages method static byte[] png[com.documentplatform.images.testkit.TestImages$PngKind, int, int, int, java.lang.String]
+com.documentplatform.images.testkit.TestImages method static byte[] png[com.documentplatform.images.testkit.TestImages$PngKind]
+com.documentplatform.images.testkit.TestImages method static byte[] tiff[com.documentplatform.images.testkit.TestImages$TiffCompression, com.documentplatform.images.testkit.TestImages$Colour, int, int, int, int, int, int]
+com.documentplatform.images.testkit.TestImages method static byte[] tiff[com.documentplatform.images.testkit.TestImages$TiffCompression, com.documentplatform.images.testkit.TestImages$Colour, int, int, int, int, int]
+com.documentplatform.images.testkit.TestImages method static byte[] tiff[com.documentplatform.images.testkit.TestImages$TiffCompression, com.documentplatform.images.testkit.TestImages$Colour, int]
+com.documentplatform.images.testkit.TestImages method static java.awt.image.BufferedImage page[com.documentplatform.images.testkit.TestImages$Colour, int, int]
+com.documentplatform.images.testkit.TestImages type class final extends java.lang.Object implements []
+com.documentplatform.images.testkit.TestImages$Colour field static com.documentplatform.images.testkit.TestImages$Colour BILEVEL
+com.documentplatform.images.testkit.TestImages$Colour field static com.documentplatform.images.testkit.TestImages$Colour GREY
+com.documentplatform.images.testkit.TestImages$Colour field static com.documentplatform.images.testkit.TestImages$Colour RGB
+com.documentplatform.images.testkit.TestImages$Colour method static com.documentplatform.images.testkit.TestImages$Colour valueOf[java.lang.String]
+com.documentplatform.images.testkit.TestImages$Colour method static com.documentplatform.images.testkit.TestImages$Colour[] values[]
+com.documentplatform.images.testkit.TestImages$Colour type enum extends java.lang.Enum implements []
+com.documentplatform.images.testkit.TestImages$PngKind field static com.documentplatform.images.testkit.TestImages$PngKind BILEVEL
+com.documentplatform.images.testkit.TestImages$PngKind field static com.documentplatform.images.testkit.TestImages$PngKind GREY
+com.documentplatform.images.testkit.TestImages$PngKind field static com.documentplatform.images.testkit.TestImages$PngKind GREY_16
+com.documentplatform.images.testkit.TestImages$PngKind field static com.documentplatform.images.testkit.TestImages$PngKind PALETTE
+com.documentplatform.images.testkit.TestImages$PngKind field static com.documentplatform.images.testkit.TestImages$PngKind RGB
+com.documentplatform.images.testkit.TestImages$PngKind field static com.documentplatform.images.testkit.TestImages$PngKind RGB_16
+com.documentplatform.images.testkit.TestImages$PngKind field static com.documentplatform.images.testkit.TestImages$PngKind RGB_ALPHA
+com.documentplatform.images.testkit.TestImages$PngKind method static com.documentplatform.images.testkit.TestImages$PngKind valueOf[java.lang.String]
+com.documentplatform.images.testkit.TestImages$PngKind method static com.documentplatform.images.testkit.TestImages$PngKind[] values[]
+com.documentplatform.images.testkit.TestImages$PngKind type enum extends java.lang.Enum implements []
+com.documentplatform.images.testkit.TestImages$TiffCompression field static com.documentplatform.images.testkit.TestImages$TiffCompression CCITT_RLE
+com.documentplatform.images.testkit.TestImages$TiffCompression field static com.documentplatform.images.testkit.TestImages$TiffCompression CCITT_T4
+com.documentplatform.images.testkit.TestImages$TiffCompression field static com.documentplatform.images.testkit.TestImages$TiffCompression CCITT_T6
+com.documentplatform.images.testkit.TestImages$TiffCompression field static com.documentplatform.images.testkit.TestImages$TiffCompression DEFLATE
+com.documentplatform.images.testkit.TestImages$TiffCompression field static com.documentplatform.images.testkit.TestImages$TiffCompression JPEG
+com.documentplatform.images.testkit.TestImages$TiffCompression field static com.documentplatform.images.testkit.TestImages$TiffCompression LZW
+com.documentplatform.images.testkit.TestImages$TiffCompression field static com.documentplatform.images.testkit.TestImages$TiffCompression NONE
+com.documentplatform.images.testkit.TestImages$TiffCompression field static com.documentplatform.images.testkit.TestImages$TiffCompression PACKBITS
+com.documentplatform.images.testkit.TestImages$TiffCompression method boolean bilevelOnly[]
+com.documentplatform.images.testkit.TestImages$TiffCompression method static com.documentplatform.images.testkit.TestImages$TiffCompression valueOf[java.lang.String]
+com.documentplatform.images.testkit.TestImages$TiffCompression method static com.documentplatform.images.testkit.TestImages$TiffCompression[] values[]
+com.documentplatform.images.testkit.TestImages$TiffCompression type enum extends java.lang.Enum implements []
 com.documentplatform.integration.IntegrationCode field static com.documentplatform.integration.IntegrationCode INT_ACCEPTED
 com.documentplatform.integration.IntegrationCode field static com.documentplatform.integration.IntegrationCode INT_ADDRESS_BLOCKED
 com.documentplatform.integration.IntegrationCode field static com.documentplatform.integration.IntegrationCode INT_ADDRESS_NOT_FOUND
@@ -2785,6 +3180,7 @@ com.documentplatform.integration.IntegrationCode field static com.documentplatfo
 com.documentplatform.integration.IntegrationCode field static com.documentplatform.integration.IntegrationCode INT_CONFIG_SECRET_SCOPE
 com.documentplatform.integration.IntegrationCode field static com.documentplatform.integration.IntegrationCode INT_CONFIG_SENSITIVE_FIELD_NOT_ALLOWED
 com.documentplatform.integration.IntegrationCode field static com.documentplatform.integration.IntegrationCode INT_CONFIG_SETTING_INVALID
+com.documentplatform.integration.IntegrationCode field static com.documentplatform.integration.IntegrationCode INT_CONFIG_SFTP_INVALID
 com.documentplatform.integration.IntegrationCode field static com.documentplatform.integration.IntegrationCode INT_CONFIG_SIGN_IN_NONE_HOSTED
 com.documentplatform.integration.IntegrationCode field static com.documentplatform.integration.IntegrationCode INT_CONFIG_SIGN_IN_NONE_OFF
 com.documentplatform.integration.IntegrationCode field static com.documentplatform.integration.IntegrationCode INT_CONFIG_SIGN_IN_NONE_WARNING
@@ -2858,6 +3254,11 @@ com.documentplatform.integration.IntegrationCode field static com.documentplatfo
 com.documentplatform.integration.IntegrationCode field static com.documentplatform.integration.IntegrationCode INT_SECRET_UNAVAILABLE
 com.documentplatform.integration.IntegrationCode field static com.documentplatform.integration.IntegrationCode INT_SENSITIVE_FIELD_NOT_ALLOWED
 com.documentplatform.integration.IntegrationCode field static com.documentplatform.integration.IntegrationCode INT_SENT
+com.documentplatform.integration.IntegrationCode field static com.documentplatform.integration.IntegrationCode INT_SFTP_HOST_KEY_MISMATCH
+com.documentplatform.integration.IntegrationCode field static com.documentplatform.integration.IntegrationCode INT_SFTP_KEY_INVALID
+com.documentplatform.integration.IntegrationCode field static com.documentplatform.integration.IntegrationCode INT_SFTP_NOT_INSTALLED
+com.documentplatform.integration.IntegrationCode field static com.documentplatform.integration.IntegrationCode INT_SFTP_NO_SFTP
+com.documentplatform.integration.IntegrationCode field static com.documentplatform.integration.IntegrationCode INT_SFTP_NO_SHARED_ALGORITHM
 com.documentplatform.integration.IntegrationCode field static com.documentplatform.integration.IntegrationCode INT_SIGN_IN_NONE_NOT_ALLOWED
 com.documentplatform.integration.IntegrationCode field static com.documentplatform.integration.IntegrationCode INT_SIGN_IN_REFUSED
 com.documentplatform.integration.IntegrationCode field static com.documentplatform.integration.IntegrationCode INT_STATUS_FAILED
@@ -3183,6 +3584,7 @@ com.documentplatform.integration.config.IntegrationConfig method com.documentpla
 com.documentplatform.integration.config.IntegrationConfig method com.documentplatform.integration.config.IntegrationConfig withSendCorrelationId[boolean]
 com.documentplatform.integration.config.IntegrationConfig method com.documentplatform.integration.config.IntegrationConfig withSetting[java.lang.String, java.lang.String]
 com.documentplatform.integration.config.IntegrationConfig method com.documentplatform.integration.config.IntegrationConfig withSettings[java.util.Map<java.lang.String, java.lang.String>]
+com.documentplatform.integration.config.IntegrationConfig method com.documentplatform.integration.config.IntegrationConfig withSftp[com.documentplatform.integration.config.SftpServer]
 com.documentplatform.integration.config.IntegrationConfig method com.documentplatform.integration.config.IntegrationConfig withSignIn[com.documentplatform.integration.config.SignIn]
 com.documentplatform.integration.config.IntegrationConfig method com.documentplatform.integration.config.IntegrationConfig withSteps[java.util.List<com.documentplatform.integration.config.CallStep>]
 com.documentplatform.integration.config.IntegrationConfig method com.documentplatform.integration.config.IntegrationConfig withTestMode[com.documentplatform.integration.config.IntegrationConfig$TestMode]
@@ -3191,6 +3593,7 @@ com.documentplatform.integration.config.IntegrationConfig method com.documentpla
 com.documentplatform.integration.config.IntegrationConfig method com.documentplatform.integration.config.Kind kind[]
 com.documentplatform.integration.config.IntegrationConfig method com.documentplatform.integration.config.Limits limits[]
 com.documentplatform.integration.config.IntegrationConfig method com.documentplatform.integration.config.PollSource poll[]
+com.documentplatform.integration.config.IntegrationConfig method com.documentplatform.integration.config.SftpServer sftp[]
 com.documentplatform.integration.config.IntegrationConfig method com.documentplatform.integration.config.SignIn signIn[]
 com.documentplatform.integration.config.IntegrationConfig method com.documentplatform.integration.config.WatchSource watch[]
 com.documentplatform.integration.config.IntegrationConfig method int hashCode[]
@@ -3211,6 +3614,7 @@ com.documentplatform.integration.config.IntegrationConfig method static com.docu
 com.documentplatform.integration.config.IntegrationConfig method static com.documentplatform.integration.config.IntegrationConfig callback[java.util.UUID, java.lang.String, java.lang.String, com.documentplatform.integration.config.Endpoint, com.documentplatform.integration.config.SignIn, com.documentplatform.notifications.secret.SecretRef]
 com.documentplatform.integration.config.IntegrationConfig method static com.documentplatform.integration.config.IntegrationConfig folderExport[java.util.UUID, java.lang.String, java.lang.String, com.documentplatform.integration.config.FolderTarget]
 com.documentplatform.integration.config.IntegrationConfig method static com.documentplatform.integration.config.IntegrationConfig watchedFolder[java.util.UUID, java.lang.String, java.lang.String, com.documentplatform.integration.config.WatchSource]
+com.documentplatform.integration.config.IntegrationConfig new [java.util.UUID, java.util.UUID, java.lang.String, com.documentplatform.integration.config.Kind, java.lang.String, boolean, com.documentplatform.integration.config.Endpoint, com.documentplatform.integration.config.SignIn, com.documentplatform.integration.config.Limits, java.util.List<com.documentplatform.integration.config.CallStep>, java.lang.String, java.util.List<com.documentplatform.integration.config.Rule>, com.documentplatform.integration.config.HealthCheck, com.documentplatform.integration.config.IntegrationConfig$TestMode, boolean, java.lang.String, java.util.Set<java.lang.String>, java.util.Map<java.lang.String, java.lang.String>, com.documentplatform.integration.config.FolderTarget, com.documentplatform.integration.config.CallbackTarget, com.documentplatform.integration.config.PollSource, com.documentplatform.integration.config.WatchSource, com.documentplatform.integration.config.SftpServer]
 com.documentplatform.integration.config.IntegrationConfig new [java.util.UUID, java.util.UUID, java.lang.String, com.documentplatform.integration.config.Kind, java.lang.String, boolean, com.documentplatform.integration.config.Endpoint, com.documentplatform.integration.config.SignIn, com.documentplatform.integration.config.Limits, java.util.List<com.documentplatform.integration.config.CallStep>, java.lang.String, java.util.List<com.documentplatform.integration.config.Rule>, com.documentplatform.integration.config.HealthCheck, com.documentplatform.integration.config.IntegrationConfig$TestMode, boolean, java.lang.String, java.util.Set<java.lang.String>, java.util.Map<java.lang.String, java.lang.String>, com.documentplatform.integration.config.FolderTarget, com.documentplatform.integration.config.CallbackTarget, com.documentplatform.integration.config.PollSource, com.documentplatform.integration.config.WatchSource]
 com.documentplatform.integration.config.IntegrationConfig new [java.util.UUID, java.util.UUID, java.lang.String, com.documentplatform.integration.config.Kind, java.lang.String, boolean, com.documentplatform.integration.config.Endpoint, com.documentplatform.integration.config.SignIn, com.documentplatform.integration.config.Limits, java.util.List<com.documentplatform.integration.config.CallStep>, java.lang.String, java.util.List<com.documentplatform.integration.config.Rule>, com.documentplatform.integration.config.HealthCheck, com.documentplatform.integration.config.IntegrationConfig$TestMode, boolean, java.lang.String, java.util.Set<java.lang.String>, java.util.Map<java.lang.String, java.lang.String>, com.documentplatform.integration.config.FolderTarget, com.documentplatform.integration.config.CallbackTarget]
 com.documentplatform.integration.config.IntegrationConfig new [java.util.UUID, java.util.UUID, java.lang.String, com.documentplatform.integration.config.Kind, java.lang.String, boolean, com.documentplatform.integration.config.Endpoint, com.documentplatform.integration.config.SignIn, com.documentplatform.integration.config.Limits, java.util.List<com.documentplatform.integration.config.CallStep>, java.lang.String, java.util.List<com.documentplatform.integration.config.Rule>, com.documentplatform.integration.config.HealthCheck, com.documentplatform.integration.config.IntegrationConfig$TestMode, boolean, java.lang.String, java.util.Set<java.lang.String>, java.util.Map<java.lang.String, java.lang.String>, com.documentplatform.integration.config.FolderTarget]
@@ -3347,6 +3751,47 @@ com.documentplatform.integration.config.SecretScope method static com.documentpl
 com.documentplatform.integration.config.SecretScope method static java.util.List<java.lang.String> outOfScope[com.documentplatform.integration.config.IntegrationConfig]
 com.documentplatform.integration.config.SecretScope method static java.util.Map<java.lang.String, com.documentplatform.notifications.secret.SecretRef> references[com.documentplatform.integration.config.IntegrationConfig]
 com.documentplatform.integration.config.SecretScope type class final extends java.lang.Object implements []
+com.documentplatform.integration.config.SftpServer field static int DEFAULT_PORT
+com.documentplatform.integration.config.SftpServer field static int MAX_HOST_KEYS
+com.documentplatform.integration.config.SftpServer field static java.time.Duration DEFAULT_CONNECT_TIMEOUT
+com.documentplatform.integration.config.SftpServer field static java.time.Duration DEFAULT_OPERATION_TIMEOUT
+com.documentplatform.integration.config.SftpServer field static java.time.Duration DEFAULT_SIGN_IN_TIMEOUT
+com.documentplatform.integration.config.SftpServer field static java.time.Duration MAX_TIMEOUT
+com.documentplatform.integration.config.SftpServer method boolean equals[java.lang.Object]
+com.documentplatform.integration.config.SftpServer method com.documentplatform.integration.config.SftpServer withHostKeys[java.util.List<java.lang.String>]
+com.documentplatform.integration.config.SftpServer method com.documentplatform.integration.config.SftpServer withPort[int]
+com.documentplatform.integration.config.SftpServer method com.documentplatform.integration.config.SftpServer withTimeouts[java.time.Duration, java.time.Duration, java.time.Duration]
+com.documentplatform.integration.config.SftpServer method com.documentplatform.integration.config.SftpServer$Login signIn[]
+com.documentplatform.integration.config.SftpServer method int hashCode[]
+com.documentplatform.integration.config.SftpServer method int port[]
+com.documentplatform.integration.config.SftpServer method java.lang.String host[]
+com.documentplatform.integration.config.SftpServer method java.lang.String toString[]
+com.documentplatform.integration.config.SftpServer method java.lang.String user[]
+com.documentplatform.integration.config.SftpServer method java.time.Duration connectTimeout[]
+com.documentplatform.integration.config.SftpServer method java.time.Duration operationTimeout[]
+com.documentplatform.integration.config.SftpServer method java.time.Duration signInTimeout[]
+com.documentplatform.integration.config.SftpServer method java.util.List<java.lang.String> hostKeys[]
+com.documentplatform.integration.config.SftpServer method static boolean validFingerprint[java.lang.String]
+com.documentplatform.integration.config.SftpServer method static boolean validHost[java.lang.String]
+com.documentplatform.integration.config.SftpServer method static boolean validPath[java.lang.String]
+com.documentplatform.integration.config.SftpServer method static boolean validUser[java.lang.String]
+com.documentplatform.integration.config.SftpServer method static com.documentplatform.integration.config.SftpServer of[java.lang.String, java.lang.String, com.documentplatform.integration.config.SftpServer$Login, java.util.List<java.lang.String>]
+com.documentplatform.integration.config.SftpServer new [java.lang.String, int, java.lang.String, com.documentplatform.integration.config.SftpServer$Login, java.util.List<java.lang.String>, java.time.Duration, java.time.Duration, java.time.Duration]
+com.documentplatform.integration.config.SftpServer type record extends java.lang.Record implements []
+com.documentplatform.integration.config.SftpServer$Key method boolean equals[java.lang.Object]
+com.documentplatform.integration.config.SftpServer$Key method com.documentplatform.notifications.secret.SecretRef passphrase[]
+com.documentplatform.integration.config.SftpServer$Key method com.documentplatform.notifications.secret.SecretRef privateKey[]
+com.documentplatform.integration.config.SftpServer$Key method int hashCode[]
+com.documentplatform.integration.config.SftpServer$Key method java.lang.String toString[]
+com.documentplatform.integration.config.SftpServer$Key new [com.documentplatform.notifications.secret.SecretRef, com.documentplatform.notifications.secret.SecretRef]
+com.documentplatform.integration.config.SftpServer$Key type record extends java.lang.Record implements [com.documentplatform.integration.config.SftpServer$Login]
+com.documentplatform.integration.config.SftpServer$Login type interface extends - implements []
+com.documentplatform.integration.config.SftpServer$Password method boolean equals[java.lang.Object]
+com.documentplatform.integration.config.SftpServer$Password method com.documentplatform.notifications.secret.SecretRef password[]
+com.documentplatform.integration.config.SftpServer$Password method int hashCode[]
+com.documentplatform.integration.config.SftpServer$Password method java.lang.String toString[]
+com.documentplatform.integration.config.SftpServer$Password new [com.documentplatform.notifications.secret.SecretRef]
+com.documentplatform.integration.config.SftpServer$Password type record extends java.lang.Record implements [com.documentplatform.integration.config.SftpServer$Login]
 com.documentplatform.integration.config.SignIn field static java.util.regex.Pattern HEADER_NAME
 com.documentplatform.integration.config.SignIn method abstract java.lang.String type[]
 com.documentplatform.integration.config.SignIn method static com.documentplatform.integration.config.SignIn headerSignIn[com.documentplatform.integration.config.SignIn]
@@ -3561,6 +4006,10 @@ com.documentplatform.integration.credential.CredentialExpiry$Warning method java
 com.documentplatform.integration.credential.CredentialExpiry$Warning method long daysLeft[]
 com.documentplatform.integration.credential.CredentialExpiry$Warning new [java.util.UUID, java.util.UUID, java.lang.String, java.util.UUID, com.documentplatform.integration.credential.CredentialState, com.documentplatform.outbound.CertificateInfo, int, long, boolean]
 com.documentplatform.integration.credential.CredentialExpiry$Warning type record extends java.lang.Record implements []
+com.documentplatform.integration.credential.CredentialKeyVersions method com.documentplatform.crypto.versions.KeyVersionsInUse$Report report[]
+com.documentplatform.integration.credential.CredentialKeyVersions method java.lang.String name[]
+com.documentplatform.integration.credential.CredentialKeyVersions new [com.documentplatform.integration.credential.CredentialStore, com.documentplatform.crypto.envelope.ValueCipher]
+com.documentplatform.integration.credential.CredentialKeyVersions type class final extends java.lang.Object implements [com.documentplatform.crypto.versions.KeyVersionsInUse]
 com.documentplatform.integration.credential.CredentialSource field static com.documentplatform.integration.credential.CredentialSource KEYSTORE
 com.documentplatform.integration.credential.CredentialSource field static com.documentplatform.integration.credential.CredentialSource UPLOADED
 com.documentplatform.integration.credential.CredentialSource method static com.documentplatform.integration.credential.CredentialSource valueOf[java.lang.String]
@@ -3740,6 +4189,7 @@ com.documentplatform.integration.folder.ExportFiles method abstract void createD
 com.documentplatform.integration.folder.ExportFiles method abstract void delete[java.nio.file.Path] throws [java.io.IOException]
 com.documentplatform.integration.folder.ExportFiles method abstract void rename[java.nio.file.Path, java.nio.file.Path] throws [java.io.IOException]
 com.documentplatform.integration.folder.ExportFiles method boolean link[java.nio.file.Path]
+com.documentplatform.integration.folder.ExportFiles method com.documentplatform.integration.folder.FileLocations$Unavailable placeFailure[java.io.IOException]
 com.documentplatform.integration.folder.ExportFiles type interface extends - implements []
 com.documentplatform.integration.folder.ExportInfo field static int MAX_APP_SECTION
 com.documentplatform.integration.folder.ExportInfo method boolean equals[java.lang.Object]
@@ -3750,12 +4200,26 @@ com.documentplatform.integration.folder.ExportInfo method java.lang.String toStr
 com.documentplatform.integration.folder.ExportInfo method static com.documentplatform.integration.folder.ExportInfo of[java.lang.String]
 com.documentplatform.integration.folder.ExportInfo new [java.lang.String, java.lang.String]
 com.documentplatform.integration.folder.ExportInfo type record extends java.lang.Record implements []
+com.documentplatform.integration.folder.FileLocations method abstract com.documentplatform.integration.folder.FileLocations$Opened<com.documentplatform.integration.folder.ExportFiles> forExport[com.documentplatform.integration.config.IntegrationConfig] throws [com.documentplatform.integration.folder.FileLocations$Unavailable]
+com.documentplatform.integration.folder.FileLocations method abstract com.documentplatform.integration.folder.FileLocations$Opened<com.documentplatform.integration.watch.WatchFiles> forWatch[com.documentplatform.integration.config.IntegrationConfig] throws [com.documentplatform.integration.folder.FileLocations$Unavailable]
+com.documentplatform.integration.folder.FileLocations method static com.documentplatform.integration.folder.FileLocations local[]
+com.documentplatform.integration.folder.FileLocations method static com.documentplatform.integration.folder.FileLocations only[com.documentplatform.integration.folder.ExportFiles]
+com.documentplatform.integration.folder.FileLocations type interface extends - implements []
+com.documentplatform.integration.folder.FileLocations$Opened method abstract F files[]
+com.documentplatform.integration.folder.FileLocations$Opened method abstract void close[]
+com.documentplatform.integration.folder.FileLocations$Opened type interface extends - implements [java.lang.AutoCloseable]
+com.documentplatform.integration.folder.FileLocations$Unavailable method com.documentplatform.errors.PlatformCode platformCode[]
+com.documentplatform.integration.folder.FileLocations$Unavailable method com.documentplatform.integration.IntegrationCode code[]
+com.documentplatform.integration.folder.FileLocations$Unavailable method com.documentplatform.integration.result.Outcome outcome[]
+com.documentplatform.integration.folder.FileLocations$Unavailable new [com.documentplatform.integration.result.Outcome, com.documentplatform.integration.IntegrationCode]
+com.documentplatform.integration.folder.FileLocations$Unavailable type class final extends java.lang.Exception implements [com.documentplatform.errors.HasPlatformCode]
 com.documentplatform.integration.folder.FolderExport field static java.lang.String FOLDER_NAME_VALUE
 com.documentplatform.integration.folder.FolderExport field static java.lang.String TEST_SLOT_ID
 com.documentplatform.integration.folder.FolderExport method com.documentplatform.integration.result.AttemptResult attempt[com.documentplatform.integration.store.StoredIntegration, com.documentplatform.integration.engine.Delivery, com.documentplatform.integration.folder.ExportInfo]
 com.documentplatform.integration.folder.FolderExport method com.documentplatform.integration.result.AttemptResult test[com.documentplatform.integration.store.StoredIntegration, com.documentplatform.integration.engine.Delivery]
 com.documentplatform.integration.folder.FolderExport method com.documentplatform.integration.result.HealthResult health[com.documentplatform.integration.store.StoredIntegration]
 com.documentplatform.integration.folder.FolderExport new [com.documentplatform.outbound.Installation, com.documentplatform.integration.folder.ExportFiles, java.time.Clock]
+com.documentplatform.integration.folder.FolderExport new [com.documentplatform.outbound.Installation, com.documentplatform.integration.folder.FileLocations, java.time.Clock]
 com.documentplatform.integration.folder.FolderExport new [com.documentplatform.outbound.Installation]
 com.documentplatform.integration.folder.FolderExport type class final extends java.lang.Object implements []
 com.documentplatform.integration.folder.LinkRefusedException new [java.lang.String]
@@ -4920,8 +5384,212 @@ com.documentplatform.integration.watch.WatchedFolder field static java.lang.Stri
 com.documentplatform.integration.watch.WatchedFolder field static java.lang.String PROBLEM_FORMAT
 com.documentplatform.integration.watch.WatchedFolder method com.documentplatform.integration.result.HealthResult health[com.documentplatform.integration.store.StoredIntegration]
 com.documentplatform.integration.watch.WatchedFolder method com.documentplatform.integration.watch.WatchResult pass[com.documentplatform.integration.store.StoredIntegration, com.documentplatform.integration.intake.IntakeHandler<com.documentplatform.integration.watch.Drop>]
+com.documentplatform.integration.watch.WatchedFolder new [com.documentplatform.integration.folder.FileLocations, com.documentplatform.outbound.Installation, com.documentplatform.integration.scan.Scanning, java.time.Clock]
 com.documentplatform.integration.watch.WatchedFolder new [com.documentplatform.integration.watch.WatchFiles, com.documentplatform.outbound.Installation, com.documentplatform.integration.scan.Scanning, java.time.Clock]
 com.documentplatform.integration.watch.WatchedFolder type class final extends java.lang.Object implements []
+com.documentplatform.jobs.Job method abstract java.lang.String name[]
+com.documentplatform.jobs.Job method abstract java.time.Duration every[]
+com.documentplatform.jobs.Job method abstract void run[com.documentplatform.jobs.JobContext] throws [java.lang.Exception]
+com.documentplatform.jobs.Job method com.documentplatform.jobs.Job$Scope scope[]
+com.documentplatform.jobs.Job method java.util.Set<java.lang.String> gatedBy[]
+com.documentplatform.jobs.Job type interface extends - implements []
+com.documentplatform.jobs.Job$Scope field static com.documentplatform.jobs.Job$Scope EVERY_INSTANCE
+com.documentplatform.jobs.Job$Scope field static com.documentplatform.jobs.Job$Scope ONE_INSTANCE
+com.documentplatform.jobs.Job$Scope method static com.documentplatform.jobs.Job$Scope valueOf[java.lang.String]
+com.documentplatform.jobs.Job$Scope method static com.documentplatform.jobs.Job$Scope[] values[]
+com.documentplatform.jobs.Job$Scope type enum extends java.lang.Enum implements []
+com.documentplatform.jobs.JobCode field static com.documentplatform.jobs.JobCode JOB_CHECK_FAILED
+com.documentplatform.jobs.JobCode field static com.documentplatform.jobs.JobCode JOB_FAILED
+com.documentplatform.jobs.JobCode field static com.documentplatform.jobs.JobCode JOB_GATE_CLOSED
+com.documentplatform.jobs.JobCode field static com.documentplatform.jobs.JobCode JOB_GATE_OPEN
+com.documentplatform.jobs.JobCode field static com.documentplatform.jobs.JobCode JOB_LEASE_LOST
+com.documentplatform.jobs.JobCode field static com.documentplatform.jobs.JobCode JOB_NAME_INVALID
+com.documentplatform.jobs.JobCode field static com.documentplatform.jobs.JobCode JOB_OVERDUE
+com.documentplatform.jobs.JobCode field static com.documentplatform.jobs.JobCode JOB_PRIVILEGES_MISSING
+com.documentplatform.jobs.JobCode field static com.documentplatform.jobs.JobCode JOB_SETTINGS_INVALID
+com.documentplatform.jobs.JobCode field static com.documentplatform.jobs.JobCode JOB_STORE_FAILED
+com.documentplatform.jobs.JobCode field static com.documentplatform.jobs.JobCode JOB_TABLES_INCOMPLETE
+com.documentplatform.jobs.JobCode field static com.documentplatform.jobs.JobCode JOB_TABLES_MISSING
+com.documentplatform.jobs.JobCode field static com.documentplatform.jobs.JobCode JOB_VERSION_NEWER
+com.documentplatform.jobs.JobCode field static com.documentplatform.jobs.JobCode JOB_VERSION_OLDER
+com.documentplatform.jobs.JobCode field static com.documentplatform.jobs.JobCode JOB_VERSION_UNKNOWN
+com.documentplatform.jobs.JobCode method static com.documentplatform.jobs.JobCode valueOf[java.lang.String]
+com.documentplatform.jobs.JobCode method static com.documentplatform.jobs.JobCode[] values[]
+com.documentplatform.jobs.JobCode type enum extends java.lang.Enum implements [com.documentplatform.errors.PlatformCode]
+com.documentplatform.jobs.JobContext method boolean stillHeld[]
+com.documentplatform.jobs.JobContext method com.documentplatform.jobs.WorkGate gate[]
+com.documentplatform.jobs.JobContext method java.lang.String name[]
+com.documentplatform.jobs.JobContext method long fence[]
+com.documentplatform.jobs.JobContext type class final extends java.lang.Object implements []
+com.documentplatform.jobs.JobException method com.documentplatform.errors.PlatformCode platformCode[]
+com.documentplatform.jobs.JobException method com.documentplatform.jobs.JobCode code[]
+com.documentplatform.jobs.JobException new [com.documentplatform.jobs.JobCode, java.lang.String]
+com.documentplatform.jobs.JobException type class final extends java.lang.RuntimeException implements [com.documentplatform.errors.HasPlatformCode]
+com.documentplatform.jobs.JobLeases method abstract boolean finish[java.lang.String, java.lang.String, long, com.documentplatform.jobs.Outcome, java.lang.String, java.time.Duration]
+com.documentplatform.jobs.JobLeases method abstract boolean renew[java.lang.String, java.lang.String, long, java.time.Duration]
+com.documentplatform.jobs.JobLeases method abstract java.util.Optional<com.documentplatform.jobs.JobState> read[java.lang.String]
+com.documentplatform.jobs.JobLeases method abstract java.util.OptionalLong claim[java.lang.String, java.lang.String, java.time.Duration]
+com.documentplatform.jobs.JobLeases method abstract void release[java.lang.String, java.lang.String, long]
+com.documentplatform.jobs.JobLeases type interface extends - implements []
+com.documentplatform.jobs.JobRunner method java.time.Duration every[java.lang.String]
+com.documentplatform.jobs.JobRunner method java.util.List<com.documentplatform.jobs.Job> jobs[]
+com.documentplatform.jobs.JobRunner method java.util.Optional<com.documentplatform.jobs.JobState> state[java.lang.String]
+com.documentplatform.jobs.JobRunner method void close[]
+com.documentplatform.jobs.JobRunner method void onRun[com.documentplatform.jobs.JobRunner$RunListener]
+com.documentplatform.jobs.JobRunner method void start[]
+com.documentplatform.jobs.JobRunner method void stop[]
+com.documentplatform.jobs.JobRunner new [java.util.List<? extends com.documentplatform.jobs.Job>, com.documentplatform.jobs.JobLeases, com.documentplatform.jobs.WorkGate, com.documentplatform.jobs.JobRunner$Settings, java.time.Clock]
+com.documentplatform.jobs.JobRunner type class final extends java.lang.Object implements [java.lang.AutoCloseable]
+com.documentplatform.jobs.JobRunner$RunListener method abstract void ran[java.lang.String, com.documentplatform.jobs.Outcome, java.time.Duration]
+com.documentplatform.jobs.JobRunner$RunListener type interface extends - implements []
+com.documentplatform.jobs.JobRunner$Settings method boolean equals[java.lang.Object]
+com.documentplatform.jobs.JobRunner$Settings method int hashCode[]
+com.documentplatform.jobs.JobRunner$Settings method java.lang.String instanceId[]
+com.documentplatform.jobs.JobRunner$Settings method java.lang.String toString[]
+com.documentplatform.jobs.JobRunner$Settings method java.time.Duration lease[]
+com.documentplatform.jobs.JobRunner$Settings method java.time.Duration stopGrace[]
+com.documentplatform.jobs.JobRunner$Settings method static com.documentplatform.jobs.JobRunner$Settings of[java.lang.String]
+com.documentplatform.jobs.JobRunner$Settings new [java.lang.String, java.time.Duration, java.time.Duration]
+com.documentplatform.jobs.JobRunner$Settings type record extends java.lang.Record implements []
+com.documentplatform.jobs.JobState method boolean equals[java.lang.Object]
+com.documentplatform.jobs.JobState method com.documentplatform.jobs.Outcome lastOutcome[]
+com.documentplatform.jobs.JobState method int hashCode[]
+com.documentplatform.jobs.JobState method java.lang.String holder[]
+com.documentplatform.jobs.JobState method java.lang.String job[]
+com.documentplatform.jobs.JobState method java.lang.String lastCode[]
+com.documentplatform.jobs.JobState method java.lang.String toString[]
+com.documentplatform.jobs.JobState method java.time.Instant lastFinished[]
+com.documentplatform.jobs.JobState method java.time.Instant lastStarted[]
+com.documentplatform.jobs.JobState method java.time.Instant leaseUntil[]
+com.documentplatform.jobs.JobState method java.time.Instant nextDue[]
+com.documentplatform.jobs.JobState method java.time.Instant now[]
+com.documentplatform.jobs.JobState method long fence[]
+com.documentplatform.jobs.JobState new [java.lang.String, java.lang.String, long, java.time.Instant, java.time.Instant, java.time.Instant, java.time.Instant, com.documentplatform.jobs.Outcome, java.lang.String, java.time.Instant]
+com.documentplatform.jobs.JobState type record extends java.lang.Record implements []
+com.documentplatform.jobs.Outcome field static com.documentplatform.jobs.Outcome FAILED
+com.documentplatform.jobs.Outcome field static com.documentplatform.jobs.Outcome LEASE_LOST
+com.documentplatform.jobs.Outcome field static com.documentplatform.jobs.Outcome OK
+com.documentplatform.jobs.Outcome field static com.documentplatform.jobs.Outcome SKIPPED_GATE
+com.documentplatform.jobs.Outcome field static com.documentplatform.jobs.Outcome STORE_FAILED
+com.documentplatform.jobs.Outcome method static com.documentplatform.jobs.Outcome valueOf[java.lang.String]
+com.documentplatform.jobs.Outcome method static com.documentplatform.jobs.Outcome[] values[]
+com.documentplatform.jobs.Outcome type enum extends java.lang.Enum implements []
+com.documentplatform.jobs.WorkGate field static com.documentplatform.jobs.WorkGate OPEN
+com.documentplatform.jobs.WorkGate field static java.util.Set<java.lang.String> ALL
+com.documentplatform.jobs.WorkGate method abstract com.documentplatform.jobs.WorkGate only[java.util.Set<java.lang.String>]
+com.documentplatform.jobs.WorkGate method abstract com.documentplatform.jobs.WorkGate$Decision check[]
+com.documentplatform.jobs.WorkGate method abstract com.documentplatform.jobs.WorkGate$Decision check[java.util.UUID]
+com.documentplatform.jobs.WorkGate method abstract java.util.Set<java.lang.String> conditions[]
+com.documentplatform.jobs.WorkGate method static com.documentplatform.jobs.WorkGate of[java.util.List<? extends com.documentplatform.jobs.WorkGate$Condition>, java.util.List<? extends com.documentplatform.jobs.WorkGate$EntityCondition>, java.time.Duration, java.time.Clock]
+com.documentplatform.jobs.WorkGate type interface extends - implements []
+com.documentplatform.jobs.WorkGate$Condition method abstract com.documentplatform.jobs.WorkGate$Decision check[] throws [java.lang.Exception]
+com.documentplatform.jobs.WorkGate$Condition method abstract java.lang.String name[]
+com.documentplatform.jobs.WorkGate$Condition type interface extends - implements []
+com.documentplatform.jobs.WorkGate$Decision field static com.documentplatform.jobs.WorkGate$Decision OPEN
+com.documentplatform.jobs.WorkGate$Decision method boolean equals[java.lang.Object]
+com.documentplatform.jobs.WorkGate$Decision method boolean open[]
+com.documentplatform.jobs.WorkGate$Decision method com.documentplatform.errors.PlatformCode code[]
+com.documentplatform.jobs.WorkGate$Decision method int hashCode[]
+com.documentplatform.jobs.WorkGate$Decision method java.lang.String condition[]
+com.documentplatform.jobs.WorkGate$Decision method java.lang.String reason[]
+com.documentplatform.jobs.WorkGate$Decision method java.lang.String toString[]
+com.documentplatform.jobs.WorkGate$Decision method static com.documentplatform.jobs.WorkGate$Decision closed[com.documentplatform.errors.PlatformCode, java.lang.String]
+com.documentplatform.jobs.WorkGate$Decision new [boolean, java.lang.String, com.documentplatform.errors.PlatformCode, java.lang.String]
+com.documentplatform.jobs.WorkGate$Decision type record extends java.lang.Record implements []
+com.documentplatform.jobs.WorkGate$EntityCondition method abstract com.documentplatform.jobs.WorkGate$Decision check[java.util.UUID] throws [java.lang.Exception]
+com.documentplatform.jobs.WorkGate$EntityCondition method abstract java.lang.String name[]
+com.documentplatform.jobs.WorkGate$EntityCondition type interface extends - implements []
+com.documentplatform.jobs.jdbc.JobSchema field static int VERSION
+com.documentplatform.jobs.jdbc.JobSchema field static java.lang.String HISTORY_TABLE
+com.documentplatform.jobs.jdbc.JobSchema field static java.lang.String LOCATION
+com.documentplatform.jobs.jdbc.JobSchema field static java.lang.String VERSION_TABLE
+com.documentplatform.jobs.jdbc.JobSchema field static java.util.List<java.lang.String> TABLES
+com.documentplatform.jobs.jdbc.JobSchema field static java.util.Map<java.lang.String, java.util.List<java.lang.String>> RIGHTS
+com.documentplatform.jobs.jdbc.JobSchema method static java.lang.String script[java.lang.String]
+com.documentplatform.jobs.jdbc.JobSchema method static java.util.List<java.lang.String> scripts[]
+com.documentplatform.jobs.jdbc.JobSchema method static void verify[javax.sql.DataSource]
+com.documentplatform.jobs.jdbc.JobSchema type class final extends java.lang.Object implements []
+com.documentplatform.jobs.jdbc.JobSchemaException method com.documentplatform.errors.PlatformCode platformCode[]
+com.documentplatform.jobs.jdbc.JobSchemaException method com.documentplatform.jobs.JobCode code[]
+com.documentplatform.jobs.jdbc.JobSchemaException type class final extends java.lang.RuntimeException implements [com.documentplatform.errors.HasPlatformCode]
+com.documentplatform.jobs.jdbc.PostgresJobLeases method boolean finish[java.lang.String, java.lang.String, long, com.documentplatform.jobs.Outcome, java.lang.String, java.time.Duration]
+com.documentplatform.jobs.jdbc.PostgresJobLeases method boolean renew[java.lang.String, java.lang.String, long, java.time.Duration]
+com.documentplatform.jobs.jdbc.PostgresJobLeases method java.util.Optional<com.documentplatform.jobs.JobState> read[java.lang.String]
+com.documentplatform.jobs.jdbc.PostgresJobLeases method java.util.OptionalLong claim[java.lang.String, java.lang.String, java.time.Duration]
+com.documentplatform.jobs.jdbc.PostgresJobLeases method void release[java.lang.String, java.lang.String, long]
+com.documentplatform.jobs.jdbc.PostgresJobLeases new [javax.sql.DataSource]
+com.documentplatform.jobs.jdbc.PostgresJobLeases type class final extends java.lang.Object implements [com.documentplatform.jobs.JobLeases]
+com.documentplatform.jobs.monitoring.JobChecks method static com.documentplatform.monitoring.DependencyCheck of[com.documentplatform.jobs.JobRunner, java.lang.String]
+com.documentplatform.jobs.monitoring.JobChecks method static java.util.List<com.documentplatform.monitoring.DependencyCheck> of[com.documentplatform.jobs.JobRunner]
+com.documentplatform.jobs.monitoring.JobChecks type class final extends java.lang.Object implements []
+com.documentplatform.jobs.spring.JobMeters method void bindTo[io.micrometer.core.instrument.MeterRegistry]
+com.documentplatform.jobs.spring.JobMeters new [com.documentplatform.jobs.JobRunner]
+com.documentplatform.jobs.spring.JobMeters type class final extends java.lang.Object implements [io.micrometer.core.instrument.binder.MeterBinder]
+com.documentplatform.jobs.spring.JobsAutoConfiguration new []
+com.documentplatform.jobs.spring.JobsAutoConfiguration type class extends java.lang.Object implements []
+com.documentplatform.jobs.spring.JobsConfigException method com.documentplatform.errors.PlatformCode platformCode[]
+com.documentplatform.jobs.spring.JobsConfigException method java.util.List<java.lang.String> problems[]
+com.documentplatform.jobs.spring.JobsConfigException type class final extends java.lang.RuntimeException implements [com.documentplatform.errors.HasPlatformCode]
+com.documentplatform.jobs.spring.JobsProperties field static java.lang.String PREFIX
+com.documentplatform.jobs.spring.JobsProperties method boolean isEnabled[]
+com.documentplatform.jobs.spring.JobsProperties method java.lang.String getInstanceId[]
+com.documentplatform.jobs.spring.JobsProperties method java.time.Duration getGateCache[]
+com.documentplatform.jobs.spring.JobsProperties method java.time.Duration getLease[]
+com.documentplatform.jobs.spring.JobsProperties method java.time.Duration getStopGrace[]
+com.documentplatform.jobs.spring.JobsProperties method java.util.Map<java.lang.String, com.documentplatform.jobs.spring.JobsProperties$PerJob> getJobs[]
+com.documentplatform.jobs.spring.JobsProperties method void setEnabled[boolean]
+com.documentplatform.jobs.spring.JobsProperties method void setGateCache[java.time.Duration]
+com.documentplatform.jobs.spring.JobsProperties method void setInstanceId[java.lang.String]
+com.documentplatform.jobs.spring.JobsProperties method void setJobs[java.util.Map<java.lang.String, com.documentplatform.jobs.spring.JobsProperties$PerJob>]
+com.documentplatform.jobs.spring.JobsProperties method void setLease[java.time.Duration]
+com.documentplatform.jobs.spring.JobsProperties method void setStopGrace[java.time.Duration]
+com.documentplatform.jobs.spring.JobsProperties new []
+com.documentplatform.jobs.spring.JobsProperties type class extends java.lang.Object implements []
+com.documentplatform.jobs.spring.JobsProperties$PerJob method boolean isEnabled[]
+com.documentplatform.jobs.spring.JobsProperties$PerJob method java.time.Duration getEvery[]
+com.documentplatform.jobs.spring.JobsProperties$PerJob method void setEnabled[boolean]
+com.documentplatform.jobs.spring.JobsProperties$PerJob method void setEvery[java.time.Duration]
+com.documentplatform.jobs.spring.JobsProperties$PerJob new []
+com.documentplatform.jobs.spring.JobsProperties$PerJob type class extends java.lang.Object implements []
+com.documentplatform.jobs.testkit.InMemoryJobLeases method boolean finish[java.lang.String, java.lang.String, long, com.documentplatform.jobs.Outcome, java.lang.String, java.time.Duration]
+com.documentplatform.jobs.testkit.InMemoryJobLeases method boolean renew[java.lang.String, java.lang.String, long, java.time.Duration]
+com.documentplatform.jobs.testkit.InMemoryJobLeases method java.time.Instant now[]
+com.documentplatform.jobs.testkit.InMemoryJobLeases method java.util.Optional<com.documentplatform.jobs.JobState> read[java.lang.String]
+com.documentplatform.jobs.testkit.InMemoryJobLeases method java.util.OptionalLong claim[java.lang.String, java.lang.String, java.time.Duration]
+com.documentplatform.jobs.testkit.InMemoryJobLeases method static com.documentplatform.jobs.testkit.InMemoryJobLeases at[java.time.Instant]
+com.documentplatform.jobs.testkit.InMemoryJobLeases method void advance[java.time.Duration]
+com.documentplatform.jobs.testkit.InMemoryJobLeases method void down[boolean]
+com.documentplatform.jobs.testkit.InMemoryJobLeases method void expire[java.lang.String]
+com.documentplatform.jobs.testkit.InMemoryJobLeases method void release[java.lang.String, java.lang.String, long]
+com.documentplatform.jobs.testkit.InMemoryJobLeases new []
+com.documentplatform.jobs.testkit.InMemoryJobLeases type class final extends java.lang.Object implements [com.documentplatform.jobs.JobLeases]
+com.documentplatform.jobs.testkit.ManualGate method com.documentplatform.jobs.WorkGate$Decision check[]
+com.documentplatform.jobs.testkit.ManualGate method com.documentplatform.jobs.WorkGate$Decision check[java.util.UUID]
+com.documentplatform.jobs.testkit.ManualGate method int calls[]
+com.documentplatform.jobs.testkit.ManualGate method java.lang.String name[]
+com.documentplatform.jobs.testkit.ManualGate method void closeFor[java.util.UUID]
+com.documentplatform.jobs.testkit.ManualGate method void close[com.documentplatform.errors.PlatformCode, java.lang.String]
+com.documentplatform.jobs.testkit.ManualGate method void failWith[java.lang.RuntimeException]
+com.documentplatform.jobs.testkit.ManualGate method void open[]
+com.documentplatform.jobs.testkit.ManualGate new [java.lang.String]
+com.documentplatform.jobs.testkit.ManualGate type class final extends java.lang.Object implements [com.documentplatform.jobs.WorkGate$Condition, com.documentplatform.jobs.WorkGate$EntityCondition]
+com.documentplatform.jobs.testkit.RecordingJob method boolean awaitStart[java.time.Duration] throws [java.lang.InterruptedException]
+com.documentplatform.jobs.testkit.RecordingJob method com.documentplatform.jobs.Job$Scope scope[]
+com.documentplatform.jobs.testkit.RecordingJob method com.documentplatform.jobs.testkit.RecordingJob failWith[java.lang.Exception]
+com.documentplatform.jobs.testkit.RecordingJob method com.documentplatform.jobs.testkit.RecordingJob holdEach[]
+com.documentplatform.jobs.testkit.RecordingJob method com.documentplatform.jobs.testkit.RecordingJob takes[java.time.Duration]
+com.documentplatform.jobs.testkit.RecordingJob method int runs[]
+com.documentplatform.jobs.testkit.RecordingJob method java.lang.String name[]
+com.documentplatform.jobs.testkit.RecordingJob method java.time.Duration every[]
+com.documentplatform.jobs.testkit.RecordingJob method java.util.List<com.documentplatform.jobs.JobContext> seen[]
+com.documentplatform.jobs.testkit.RecordingJob method java.util.List<java.lang.Boolean> heldAtEnd[]
+com.documentplatform.jobs.testkit.RecordingJob method java.util.Set<java.lang.String> gatedBy[]
+com.documentplatform.jobs.testkit.RecordingJob method static com.documentplatform.jobs.testkit.RecordingJob everyInstance[java.lang.String, java.time.Duration]
+com.documentplatform.jobs.testkit.RecordingJob method static com.documentplatform.jobs.testkit.RecordingJob oneInstance[java.lang.String, java.time.Duration]
+com.documentplatform.jobs.testkit.RecordingJob method void release[]
+com.documentplatform.jobs.testkit.RecordingJob method void run[com.documentplatform.jobs.JobContext] throws [java.lang.Exception]
+com.documentplatform.jobs.testkit.RecordingJob new [java.lang.String, java.time.Duration, com.documentplatform.jobs.Job$Scope, java.util.Set<java.lang.String>]
+com.documentplatform.jobs.testkit.RecordingJob type class final extends java.lang.Object implements [com.documentplatform.jobs.Job]
 com.documentplatform.licensing.Allowance method boolean equals[java.lang.Object]
 com.documentplatform.licensing.Allowance method com.documentplatform.licensing.AllowanceType type[]
 com.documentplatform.licensing.Allowance method int hashCode[]
@@ -6359,9 +7027,11 @@ com.documentplatform.monitoring.DiagnosticBundle$Inputs method int hashCode[]
 com.documentplatform.monitoring.DiagnosticBundle$Inputs method java.lang.String toString[]
 com.documentplatform.monitoring.DiagnosticBundle$Inputs method java.util.List<com.documentplatform.errors.PlatformError> failures[]
 com.documentplatform.monitoring.DiagnosticBundle$Inputs method java.util.List<com.documentplatform.monitoring.CheckResult> checks[]
+com.documentplatform.monitoring.DiagnosticBundle$Inputs method java.util.List<java.lang.String> leftOutSources[]
 com.documentplatform.monitoring.DiagnosticBundle$Inputs method java.util.Map<java.lang.String, java.lang.String> appVersions[]
 com.documentplatform.monitoring.DiagnosticBundle$Inputs method java.util.Map<java.lang.String, java.lang.String> configuration[]
 com.documentplatform.monitoring.DiagnosticBundle$Inputs method java.util.Map<java.lang.String, java.lang.String> schemaVersions[]
+com.documentplatform.monitoring.DiagnosticBundle$Inputs new [java.util.Map<java.lang.String, java.lang.String>, java.util.Map<java.lang.String, java.lang.String>, java.util.List<com.documentplatform.monitoring.CheckResult>, java.util.List<com.documentplatform.errors.PlatformError>, java.util.Map<java.lang.String, java.lang.String>, java.util.List<java.lang.String>]
 com.documentplatform.monitoring.DiagnosticBundle$Inputs new [java.util.Map<java.lang.String, java.lang.String>, java.util.Map<java.lang.String, java.lang.String>, java.util.List<com.documentplatform.monitoring.CheckResult>, java.util.List<com.documentplatform.errors.PlatformError>, java.util.Map<java.lang.String, java.lang.String>]
 com.documentplatform.monitoring.DiagnosticBundle$Inputs type record extends java.lang.Record implements []
 com.documentplatform.monitoring.DiagnosticBundle$Written method boolean equals[java.lang.Object]
@@ -6374,6 +7044,7 @@ com.documentplatform.monitoring.DiagnosticBundle$Written new [java.util.List<jav
 com.documentplatform.monitoring.DiagnosticBundle$Written type record extends java.lang.Record implements []
 com.documentplatform.monitoring.MonitoringCode field static com.documentplatform.monitoring.MonitoringCode MON_BUNDLE_TOO_LARGE
 com.documentplatform.monitoring.MonitoringCode field static com.documentplatform.monitoring.MonitoringCode MON_CHANNEL_ADDRESS_INVALID
+com.documentplatform.monitoring.MonitoringCode field static com.documentplatform.monitoring.MonitoringCode MON_CHANNEL_OUTBOUND_REFUSED
 com.documentplatform.monitoring.MonitoringCode field static com.documentplatform.monitoring.MonitoringCode MON_CHANNEL_SETTINGS_INCOMPLETE
 com.documentplatform.monitoring.MonitoringCode field static com.documentplatform.monitoring.MonitoringCode MON_CHANNEL_UNREACHABLE
 com.documentplatform.monitoring.MonitoringCode field static com.documentplatform.monitoring.MonitoringCode MON_CHECK_FAILED
@@ -6437,9 +7108,15 @@ com.documentplatform.monitoring.Verdict type record extends java.lang.Record imp
 com.documentplatform.monitoring.checks.ChannelCheck method com.documentplatform.monitoring.Verdict check[]
 com.documentplatform.monitoring.checks.ChannelCheck method java.lang.String group[]
 com.documentplatform.monitoring.checks.ChannelCheck method java.lang.String name[]
+com.documentplatform.monitoring.checks.ChannelCheck method static com.documentplatform.monitoring.checks.ChannelCheck mail[java.lang.String, java.util.Map<java.lang.String, java.lang.String>, java.lang.String, int, com.documentplatform.monitoring.checks.ChannelCheck$Connector]
 com.documentplatform.monitoring.checks.ChannelCheck method static com.documentplatform.monitoring.checks.ChannelCheck mail[java.lang.String, java.util.Map<java.lang.String, java.lang.String>, java.lang.String, int]
 com.documentplatform.monitoring.checks.ChannelCheck method static com.documentplatform.monitoring.checks.ChannelCheck webhook[java.lang.String, java.net.URI]
 com.documentplatform.monitoring.checks.ChannelCheck type class final extends java.lang.Object implements [com.documentplatform.monitoring.DependencyCheck]
+com.documentplatform.monitoring.checks.ChannelCheck$Connector method abstract java.net.Socket open[java.lang.String, int, java.time.Duration] throws [java.lang.Exception]
+com.documentplatform.monitoring.checks.ChannelCheck$Connector type interface extends - implements []
+com.documentplatform.monitoring.checks.ChannelCheck$Refused method java.lang.String reason[]
+com.documentplatform.monitoring.checks.ChannelCheck$Refused new [java.lang.String]
+com.documentplatform.monitoring.checks.ChannelCheck$Refused type class final extends java.lang.Exception implements []
 com.documentplatform.monitoring.checks.DatabaseCheck method boolean requiredAtStartup[]
 com.documentplatform.monitoring.checks.DatabaseCheck method com.documentplatform.monitoring.Verdict check[]
 com.documentplatform.monitoring.checks.DatabaseCheck method java.lang.String name[]
@@ -6500,6 +7177,31 @@ com.documentplatform.monitoring.spring.AppVersions type interface extends - impl
 com.documentplatform.monitoring.spring.DiagnosticBundles field static int FAILURES
 com.documentplatform.monitoring.spring.DiagnosticBundles method com.documentplatform.monitoring.DiagnosticBundle$Written write[java.io.OutputStream] throws [java.io.IOException]
 com.documentplatform.monitoring.spring.DiagnosticBundles type class final extends java.lang.Object implements []
+com.documentplatform.monitoring.spring.MetricsCode field static com.documentplatform.monitoring.spring.MetricsCode MON_METRICS_ON_APP_PORT
+com.documentplatform.monitoring.spring.MetricsCode field static com.documentplatform.monitoring.spring.MetricsCode MON_METRICS_PUSH_FAILED
+com.documentplatform.monitoring.spring.MetricsCode field static com.documentplatform.monitoring.spring.MetricsCode MON_METRIC_TAGS_LIMITED
+com.documentplatform.monitoring.spring.MetricsCode field static com.documentplatform.monitoring.spring.MetricsCode MON_METRIC_TAG_DENIED
+com.documentplatform.monitoring.spring.MetricsCode field static com.documentplatform.monitoring.spring.MetricsCode MON_METRIC_TAG_INVALID
+com.documentplatform.monitoring.spring.MetricsCode method static com.documentplatform.monitoring.spring.MetricsCode valueOf[java.lang.String]
+com.documentplatform.monitoring.spring.MetricsCode method static com.documentplatform.monitoring.spring.MetricsCode[] values[]
+com.documentplatform.monitoring.spring.MetricsCode type enum extends java.lang.Enum implements [com.documentplatform.errors.PlatformCode]
+com.documentplatform.monitoring.spring.MetricsExportAutoConfiguration new []
+com.documentplatform.monitoring.spring.MetricsExportAutoConfiguration type class extends java.lang.Object implements []
+com.documentplatform.monitoring.spring.MetricsProperties field static java.lang.String PREFIX
+com.documentplatform.monitoring.spring.MetricsProperties method com.documentplatform.monitoring.spring.MetricsProperties$Otlp getOtlp[]
+com.documentplatform.monitoring.spring.MetricsProperties method int getMaxTagValues[]
+com.documentplatform.monitoring.spring.MetricsProperties method java.util.List<java.lang.String> getDeniedTags[]
+com.documentplatform.monitoring.spring.MetricsProperties method java.util.Map<java.lang.String, java.lang.String> getCommonTags[]
+com.documentplatform.monitoring.spring.MetricsProperties method void setCommonTags[java.util.Map<java.lang.String, java.lang.String>]
+com.documentplatform.monitoring.spring.MetricsProperties method void setDeniedTags[java.util.List<java.lang.String>]
+com.documentplatform.monitoring.spring.MetricsProperties method void setMaxTagValues[int]
+com.documentplatform.monitoring.spring.MetricsProperties method void setOtlp[com.documentplatform.monitoring.spring.MetricsProperties$Otlp]
+com.documentplatform.monitoring.spring.MetricsProperties new []
+com.documentplatform.monitoring.spring.MetricsProperties type class extends java.lang.Object implements []
+com.documentplatform.monitoring.spring.MetricsProperties$Otlp method boolean isViaOutbound[]
+com.documentplatform.monitoring.spring.MetricsProperties$Otlp method void setViaOutbound[boolean]
+com.documentplatform.monitoring.spring.MetricsProperties$Otlp new []
+com.documentplatform.monitoring.spring.MetricsProperties$Otlp type class extends java.lang.Object implements []
 com.documentplatform.monitoring.spring.MonitoringAutoConfiguration new []
 com.documentplatform.monitoring.spring.MonitoringAutoConfiguration type class extends java.lang.Object implements []
 com.documentplatform.monitoring.spring.MonitoringConfigException method com.documentplatform.errors.PlatformCode platformCode[]
@@ -6516,6 +7218,7 @@ com.documentplatform.monitoring.spring.MonitoringProperties field static java.la
 com.documentplatform.monitoring.spring.MonitoringProperties method boolean isCustomerKeysRequired[]
 com.documentplatform.monitoring.spring.MonitoringProperties method boolean isEnabled[]
 com.documentplatform.monitoring.spring.MonitoringProperties method boolean isStartupChecks[]
+com.documentplatform.monitoring.spring.MonitoringProperties method com.documentplatform.monitoring.spring.MonitoringProperties$SupportBundle getSupportBundle[]
 com.documentplatform.monitoring.spring.MonitoringProperties method java.lang.String getProductCode[]
 com.documentplatform.monitoring.spring.MonitoringProperties method java.lang.String getTenantId[]
 com.documentplatform.monitoring.spring.MonitoringProperties method java.time.Duration getEvery[]
@@ -6533,6 +7236,7 @@ com.documentplatform.monitoring.spring.MonitoringProperties method void setProdu
 com.documentplatform.monitoring.spring.MonitoringProperties method void setSecrets[java.util.List<java.lang.String>]
 com.documentplatform.monitoring.spring.MonitoringProperties method void setServices[java.util.Map<java.lang.String, com.documentplatform.monitoring.spring.MonitoringProperties$Service>]
 com.documentplatform.monitoring.spring.MonitoringProperties method void setStartupChecks[boolean]
+com.documentplatform.monitoring.spring.MonitoringProperties method void setSupportBundle[com.documentplatform.monitoring.spring.MonitoringProperties$SupportBundle]
 com.documentplatform.monitoring.spring.MonitoringProperties method void setTenantId[java.lang.String]
 com.documentplatform.monitoring.spring.MonitoringProperties method void setTick[java.time.Duration]
 com.documentplatform.monitoring.spring.MonitoringProperties new []
@@ -6559,6 +7263,10 @@ com.documentplatform.monitoring.spring.MonitoringProperties$Service method void 
 com.documentplatform.monitoring.spring.MonitoringProperties$Service method void setUrl[java.net.URI]
 com.documentplatform.monitoring.spring.MonitoringProperties$Service new []
 com.documentplatform.monitoring.spring.MonitoringProperties$Service type class extends java.lang.Object implements []
+com.documentplatform.monitoring.spring.MonitoringProperties$SupportBundle method java.util.List<java.lang.String> getIncludeImports[]
+com.documentplatform.monitoring.spring.MonitoringProperties$SupportBundle method void setIncludeImports[java.util.List<java.lang.String>]
+com.documentplatform.monitoring.spring.MonitoringProperties$SupportBundle new []
+com.documentplatform.monitoring.spring.MonitoringProperties$SupportBundle type class extends java.lang.Object implements []
 com.documentplatform.monitoring.spring.MonitoringSettingsCode field static com.documentplatform.monitoring.spring.MonitoringSettingsCode MON_SETTINGS_INVALID
 com.documentplatform.monitoring.spring.MonitoringSettingsCode method static com.documentplatform.monitoring.spring.MonitoringSettingsCode valueOf[java.lang.String]
 com.documentplatform.monitoring.spring.MonitoringSettingsCode method static com.documentplatform.monitoring.spring.MonitoringSettingsCode[] values[]
@@ -7357,6 +8065,7 @@ com.documentplatform.notifications.approval.SignedInPerson new [com.documentplat
 com.documentplatform.notifications.approval.SignedInPerson type record extends java.lang.Record implements []
 com.documentplatform.notifications.email.EmailChannel method com.documentplatform.notifications.ChannelKind kind[]
 com.documentplatform.notifications.email.EmailChannel method com.documentplatform.notifications.SendResult send[com.documentplatform.notifications.OutgoingMessage]
+com.documentplatform.notifications.email.EmailChannel new [com.documentplatform.notifications.email.MailServerDirectory, com.documentplatform.notifications.secret.SecretResolver, javax.net.ssl.SSLSocketFactory, com.documentplatform.notifications.email.MicrosoftTokens, java.util.function.Function<com.documentplatform.notifications.email.MailServer, com.documentplatform.notifications.transport.SocketTransport>]
 com.documentplatform.notifications.email.EmailChannel new [com.documentplatform.notifications.email.MailServerDirectory, com.documentplatform.notifications.secret.SecretResolver, javax.net.ssl.SSLSocketFactory, com.documentplatform.notifications.email.MicrosoftTokens]
 com.documentplatform.notifications.email.EmailChannel new [com.documentplatform.notifications.email.MailServerDirectory, com.documentplatform.notifications.secret.SecretResolver, javax.net.ssl.SSLSocketFactory]
 com.documentplatform.notifications.email.EmailChannel new [com.documentplatform.notifications.email.MailServerDirectory, com.documentplatform.notifications.secret.SecretResolver]
@@ -7632,12 +8341,15 @@ com.documentplatform.notifications.spring.NotificationsProperties method void se
 com.documentplatform.notifications.spring.NotificationsProperties method void setTickInterval[java.time.Duration]
 com.documentplatform.notifications.spring.NotificationsProperties new []
 com.documentplatform.notifications.spring.NotificationsProperties type class extends java.lang.Object implements []
+com.documentplatform.notifications.spring.NotificationsProperties$Approvals method boolean isRecipientsAreApprovers[]
 com.documentplatform.notifications.spring.NotificationsProperties$Approvals method java.lang.String getLinkKeySecret[]
 com.documentplatform.notifications.spring.NotificationsProperties$Approvals method java.lang.String getLinkPath[]
 com.documentplatform.notifications.spring.NotificationsProperties$Approvals method void setLinkKeySecret[java.lang.String]
 com.documentplatform.notifications.spring.NotificationsProperties$Approvals method void setLinkPath[java.lang.String]
+com.documentplatform.notifications.spring.NotificationsProperties$Approvals method void setRecipientsAreApprovers[boolean]
 com.documentplatform.notifications.spring.NotificationsProperties$Approvals new []
 com.documentplatform.notifications.spring.NotificationsProperties$Approvals type class extends java.lang.Object implements []
+com.documentplatform.notifications.spring.NotificationsProperties$Mail method boolean isAllowPort25[]
 com.documentplatform.notifications.spring.NotificationsProperties$Mail method boolean isViaOutbound[]
 com.documentplatform.notifications.spring.NotificationsProperties$Mail method com.documentplatform.notifications.spring.NotificationsProperties$Oauth getOauth[]
 com.documentplatform.notifications.spring.NotificationsProperties$Mail method java.lang.Integer getPort[]
@@ -7650,6 +8362,7 @@ com.documentplatform.notifications.spring.NotificationsProperties$Mail method ja
 com.documentplatform.notifications.spring.NotificationsProperties$Mail method java.lang.String getUsername[]
 com.documentplatform.notifications.spring.NotificationsProperties$Mail method java.time.Duration getConnectTimeout[]
 com.documentplatform.notifications.spring.NotificationsProperties$Mail method java.time.Duration getReadTimeout[]
+com.documentplatform.notifications.spring.NotificationsProperties$Mail method void setAllowPort25[boolean]
 com.documentplatform.notifications.spring.NotificationsProperties$Mail method void setAuth[java.lang.String]
 com.documentplatform.notifications.spring.NotificationsProperties$Mail method void setConnectTimeout[java.time.Duration]
 com.documentplatform.notifications.spring.NotificationsProperties$Mail method void setFromAddress[java.lang.String]
@@ -7705,6 +8418,7 @@ com.documentplatform.notifications.spring.NotificationsProperties$Webhook method
 com.documentplatform.notifications.spring.NotificationsProperties$Webhook method void setViaOutbound[boolean]
 com.documentplatform.notifications.spring.NotificationsProperties$Webhook new []
 com.documentplatform.notifications.spring.NotificationsProperties$Webhook type class extends java.lang.Object implements []
+com.documentplatform.notifications.spring.NotificationsSettingsCode field static com.documentplatform.notifications.spring.NotificationsSettingsCode NOTIF_APPROVER_CHECK_MISSING
 com.documentplatform.notifications.spring.NotificationsSettingsCode field static com.documentplatform.notifications.spring.NotificationsSettingsCode NOTIF_SETTINGS_INVALID
 com.documentplatform.notifications.spring.NotificationsSettingsCode method static com.documentplatform.notifications.spring.NotificationsSettingsCode valueOf[java.lang.String]
 com.documentplatform.notifications.spring.NotificationsSettingsCode method static com.documentplatform.notifications.spring.NotificationsSettingsCode[] values[]
@@ -7737,6 +8451,9 @@ com.documentplatform.notifications.transport.HttpTransport$Reply method java.lan
 com.documentplatform.notifications.transport.HttpTransport$Reply method java.lang.String toString[]
 com.documentplatform.notifications.transport.HttpTransport$Reply new [int, byte[], java.lang.String]
 com.documentplatform.notifications.transport.HttpTransport$Reply type record extends java.lang.Record implements []
+com.documentplatform.notifications.transport.SocketTransport method abstract java.net.Socket open[java.lang.String, int, java.time.Duration] throws [com.documentplatform.notifications.transport.HttpTransport$Failed]
+com.documentplatform.notifications.transport.SocketTransport method javax.net.ssl.SSLSocketFactory tls[]
+com.documentplatform.notifications.transport.SocketTransport type interface extends - implements []
 com.documentplatform.notifications.webhook.WebhookDirectory method abstract java.util.Optional<com.documentplatform.notifications.secret.SecretRef> find[com.documentplatform.notifications.TenantId, com.documentplatform.notifications.DestinationId]
 com.documentplatform.notifications.webhook.WebhookDirectory method static com.documentplatform.notifications.webhook.WebhookDirectory of[java.util.Map<com.documentplatform.notifications.DestinationId, com.documentplatform.notifications.secret.SecretRef>]
 com.documentplatform.notifications.webhook.WebhookDirectory type interface extends - implements []
@@ -7754,6 +8471,8 @@ com.documentplatform.outbound.AddressGuard method com.documentplatform.outbound.
 com.documentplatform.outbound.AddressGuard method java.util.Optional<com.documentplatform.outbound.OutboundCode> check[java.lang.String, boolean]
 com.documentplatform.outbound.AddressGuard method static boolean alwaysBlocked[java.net.InetAddress]
 com.documentplatform.outbound.AddressGuard method static boolean internal[java.net.InetAddress]
+com.documentplatform.outbound.AddressGuard method static com.documentplatform.outbound.AddressGuard forInstallation[com.documentplatform.outbound.Installation, java.util.Collection<java.lang.String>, com.documentplatform.outbound.AddressGuard$Resolver]
+com.documentplatform.outbound.AddressGuard method static com.documentplatform.outbound.AddressGuard forInstallation[com.documentplatform.outbound.Installation, java.util.Collection<java.lang.String>]
 com.documentplatform.outbound.AddressGuard method static java.lang.String normalise[java.lang.String]
 com.documentplatform.outbound.AddressGuard new [boolean, com.documentplatform.outbound.AddressGuard$Resolver]
 com.documentplatform.outbound.AddressGuard new [boolean]
@@ -7878,7 +8597,11 @@ com.documentplatform.outbound.ProxySettings method static com.documentplatform.o
 com.documentplatform.outbound.ProxySettings new [java.lang.String, int, java.util.List<java.lang.String>, java.lang.String, com.documentplatform.notifications.secret.SecretRef]
 com.documentplatform.outbound.ProxySettings new [java.lang.String, int, java.util.List<java.lang.String>]
 com.documentplatform.outbound.ProxySettings type record extends java.lang.Record implements []
+com.documentplatform.outbound.ProxyTunnel method static java.net.Socket open[com.documentplatform.outbound.Installation, com.documentplatform.notifications.secret.SecretResolver, java.lang.String, int, java.time.Duration] throws [com.documentplatform.outbound.Outbound$Failure]
+com.documentplatform.outbound.ProxyTunnel method static java.net.Socket open[com.documentplatform.outbound.Installation, com.documentplatform.outbound.AddressGuard, com.documentplatform.notifications.secret.SecretResolver, java.lang.String, int, java.time.Duration] throws [com.documentplatform.outbound.Outbound$Failure]
+com.documentplatform.outbound.ProxyTunnel type class final extends java.lang.Object implements []
 com.documentplatform.outbound.RetryAfter method static java.time.Duration parse[java.lang.String, java.time.Instant]
+com.documentplatform.outbound.RetryAfter method static java.util.Optional<java.time.Duration> waitFor[java.lang.String, java.time.Instant, java.time.Duration]
 com.documentplatform.outbound.RetryAfter type class final extends java.lang.Object implements []
 com.documentplatform.outbound.TrustBundle method static javax.net.ssl.SSLContext context[java.util.List<java.security.cert.X509Certificate>]
 com.documentplatform.outbound.TrustBundle method static javax.net.ssl.X509TrustManager trustManager[java.util.List<java.security.cert.X509Certificate>]
@@ -7939,6 +8662,7 @@ com.documentplatform.setup.SetupRefusal field static com.documentplatform.setup.
 com.documentplatform.setup.SetupRefusal field static com.documentplatform.setup.SetupRefusal SETUP_CONFIG_NOT_WRITTEN
 com.documentplatform.setup.SetupRefusal field static com.documentplatform.setup.SetupRefusal SETUP_CONFIG_OTHER_TENANT
 com.documentplatform.setup.SetupRefusal field static com.documentplatform.setup.SetupRefusal SETUP_CUSTOMER_KEYS_REQUIRED
+com.documentplatform.setup.SetupRefusal field static com.documentplatform.setup.SetupRefusal SETUP_DB_ADDRESS_REFUSED
 com.documentplatform.setup.SetupRefusal field static com.documentplatform.setup.SetupRefusal SETUP_DB_SETTINGS_MISSING
 com.documentplatform.setup.SetupRefusal field static com.documentplatform.setup.SetupRefusal SETUP_DB_UNREACHABLE
 com.documentplatform.setup.SetupRefusal field static com.documentplatform.setup.SetupRefusal SETUP_ENTITY_ROLE_PLATFORM_WIDE
@@ -7971,3 +8695,366 @@ com.documentplatform.setup.SetupRefusal method java.lang.String action[]
 com.documentplatform.setup.SetupRefusal method static com.documentplatform.setup.SetupRefusal valueOf[java.lang.String]
 com.documentplatform.setup.SetupRefusal method static com.documentplatform.setup.SetupRefusal[] values[]
 com.documentplatform.setup.SetupRefusal type enum extends java.lang.Enum implements [com.documentplatform.errors.PlatformCode]
+com.documentplatform.sftp.SftpFileLocations method com.documentplatform.integration.folder.FileLocations$Opened<com.documentplatform.integration.folder.ExportFiles> forExport[com.documentplatform.integration.config.IntegrationConfig] throws [com.documentplatform.integration.folder.FileLocations$Unavailable]
+com.documentplatform.sftp.SftpFileLocations method com.documentplatform.integration.folder.FileLocations$Opened<com.documentplatform.integration.watch.WatchFiles> forWatch[com.documentplatform.integration.config.IntegrationConfig] throws [com.documentplatform.integration.folder.FileLocations$Unavailable]
+com.documentplatform.sftp.SftpFileLocations method com.documentplatform.sftp.SftpFileLocations$PresentedKey presentedHostKey[com.documentplatform.integration.config.IntegrationConfig] throws [com.documentplatform.integration.folder.FileLocations$Unavailable]
+com.documentplatform.sftp.SftpFileLocations new [com.documentplatform.outbound.Installation, com.documentplatform.notifications.secret.SecretResolver, com.documentplatform.integration.folder.FileLocations]
+com.documentplatform.sftp.SftpFileLocations new [com.documentplatform.outbound.Installation, com.documentplatform.notifications.secret.SecretResolver]
+com.documentplatform.sftp.SftpFileLocations type class final extends java.lang.Object implements [com.documentplatform.integration.folder.FileLocations]
+com.documentplatform.sftp.SftpFileLocations$PresentedKey method boolean equals[java.lang.Object]
+com.documentplatform.sftp.SftpFileLocations$PresentedKey method boolean pinned[]
+com.documentplatform.sftp.SftpFileLocations$PresentedKey method int hashCode[]
+com.documentplatform.sftp.SftpFileLocations$PresentedKey method java.lang.String algorithm[]
+com.documentplatform.sftp.SftpFileLocations$PresentedKey method java.lang.String fingerprint[]
+com.documentplatform.sftp.SftpFileLocations$PresentedKey method java.lang.String toString[]
+com.documentplatform.sftp.SftpFileLocations$PresentedKey new [java.lang.String, java.lang.String, boolean]
+com.documentplatform.sftp.SftpFileLocations$PresentedKey type record extends java.lang.Record implements []
+com.documentplatform.sftp.testkit.MockSftpServer method com.documentplatform.sftp.testkit.MockSftpServer changeHostKey[]
+com.documentplatform.sftp.testkit.MockSftpServer method com.documentplatform.sftp.testkit.MockSftpServer corruptReads[boolean]
+com.documentplatform.sftp.testkit.MockSftpServer method com.documentplatform.sftp.testkit.MockSftpServer down[]
+com.documentplatform.sftp.testkit.MockSftpServer method com.documentplatform.sftp.testkit.MockSftpServer dropAfter[long]
+com.documentplatform.sftp.testkit.MockSftpServer method com.documentplatform.sftp.testkit.MockSftpServer fullAfter[long]
+com.documentplatform.sftp.testkit.MockSftpServer method com.documentplatform.sftp.testkit.MockSftpServer oldAlgorithmsOnly[]
+com.documentplatform.sftp.testkit.MockSftpServer method com.documentplatform.sftp.testkit.MockSftpServer refuseSignIn[boolean]
+com.documentplatform.sftp.testkit.MockSftpServer method com.documentplatform.sftp.testkit.MockSftpServer slow[java.time.Duration]
+com.documentplatform.sftp.testkit.MockSftpServer method com.documentplatform.sftp.testkit.MockSftpServer up[]
+com.documentplatform.sftp.testkit.MockSftpServer method com.documentplatform.sftp.testkit.MockSftpServer withPassword[java.lang.String, java.lang.String]
+com.documentplatform.sftp.testkit.MockSftpServer method com.documentplatform.sftp.testkit.MockSftpServer withoutSftp[]
+com.documentplatform.sftp.testkit.MockSftpServer method int port[]
+com.documentplatform.sftp.testkit.MockSftpServer method int signIns[]
+com.documentplatform.sftp.testkit.MockSftpServer method java.lang.String hostKeyFingerprint[]
+com.documentplatform.sftp.testkit.MockSftpServer method java.lang.String host[]
+com.documentplatform.sftp.testkit.MockSftpServer method java.lang.String withKey[java.lang.String, java.lang.String]
+com.documentplatform.sftp.testkit.MockSftpServer method java.nio.file.Path folder[java.lang.String]
+com.documentplatform.sftp.testkit.MockSftpServer method java.nio.file.Path root[]
+com.documentplatform.sftp.testkit.MockSftpServer method static com.documentplatform.sftp.testkit.MockSftpServer start[java.nio.file.Path]
+com.documentplatform.sftp.testkit.MockSftpServer method void close[]
+com.documentplatform.sftp.testkit.MockSftpServer type class final extends java.lang.Object implements [java.lang.AutoCloseable]
+com.documentplatform.syslog.Destination method boolean allowPlain[]
+com.documentplatform.syslog.Destination method boolean equals[java.lang.Object]
+com.documentplatform.syslog.Destination method boolean required[]
+com.documentplatform.syslog.Destination method com.documentplatform.outbound.ClientCertificate clientCertificate[]
+com.documentplatform.syslog.Destination method com.documentplatform.syslog.Destination withAllowPlain[boolean]
+com.documentplatform.syslog.Destination method com.documentplatform.syslog.Destination withBufferEvents[int]
+com.documentplatform.syslog.Destination method com.documentplatform.syslog.Destination withClientCertificate[com.documentplatform.outbound.ClientCertificate]
+com.documentplatform.syslog.Destination method com.documentplatform.syslog.Destination withConnectTimeout[java.time.Duration]
+com.documentplatform.syslog.Destination method com.documentplatform.syslog.Destination withDrainOnStop[java.time.Duration]
+com.documentplatform.syslog.Destination method com.documentplatform.syslog.Destination withFraming[com.documentplatform.syslog.Framing]
+com.documentplatform.syslog.Destination method com.documentplatform.syslog.Destination withReconnect[java.time.Duration, java.time.Duration]
+com.documentplatform.syslog.Destination method com.documentplatform.syslog.Destination withRequired[boolean]
+com.documentplatform.syslog.Destination method com.documentplatform.syslog.Destination withWriteTimeout[java.time.Duration]
+com.documentplatform.syslog.Destination method com.documentplatform.syslog.Framing framing[]
+com.documentplatform.syslog.Destination method com.documentplatform.syslog.Transport transport[]
+com.documentplatform.syslog.Destination method int bufferEvents[]
+com.documentplatform.syslog.Destination method int hashCode[]
+com.documentplatform.syslog.Destination method int port[]
+com.documentplatform.syslog.Destination method java.lang.String host[]
+com.documentplatform.syslog.Destination method java.lang.String name[]
+com.documentplatform.syslog.Destination method java.lang.String toString[]
+com.documentplatform.syslog.Destination method java.time.Duration connectTimeout[]
+com.documentplatform.syslog.Destination method java.time.Duration drainOnStop[]
+com.documentplatform.syslog.Destination method java.time.Duration reconnectMax[]
+com.documentplatform.syslog.Destination method java.time.Duration reconnectMin[]
+com.documentplatform.syslog.Destination method java.time.Duration writeTimeout[]
+com.documentplatform.syslog.Destination method static com.documentplatform.syslog.Destination of[java.lang.String, java.lang.String, int, com.documentplatform.syslog.Transport]
+com.documentplatform.syslog.Destination method static com.documentplatform.syslog.Destination tcp[java.lang.String, java.lang.String, int]
+com.documentplatform.syslog.Destination method static com.documentplatform.syslog.Destination tls[java.lang.String, java.lang.String, int]
+com.documentplatform.syslog.Destination method static com.documentplatform.syslog.Destination udp[java.lang.String, java.lang.String, int]
+com.documentplatform.syslog.Destination new [java.lang.String, java.lang.String, int, com.documentplatform.syslog.Transport, com.documentplatform.syslog.Framing, boolean, com.documentplatform.outbound.ClientCertificate, int, java.time.Duration, java.time.Duration, java.time.Duration, java.time.Duration, java.time.Duration, boolean]
+com.documentplatform.syslog.Destination type record extends java.lang.Record implements []
+com.documentplatform.syslog.DestinationStatus method boolean connected[]
+com.documentplatform.syslog.DestinationStatus method boolean equals[java.lang.Object]
+com.documentplatform.syslog.DestinationStatus method com.documentplatform.syslog.SyslogCode lastCode[]
+com.documentplatform.syslog.DestinationStatus method int buffered[]
+com.documentplatform.syslog.DestinationStatus method int capacity[]
+com.documentplatform.syslog.DestinationStatus method int hashCode[]
+com.documentplatform.syslog.DestinationStatus method java.lang.String name[]
+com.documentplatform.syslog.DestinationStatus method java.lang.String toString[]
+com.documentplatform.syslog.DestinationStatus method java.time.Instant lastDroppedAt[]
+com.documentplatform.syslog.DestinationStatus method long dropped[]
+com.documentplatform.syslog.DestinationStatus method long refused[]
+com.documentplatform.syslog.DestinationStatus method long sent[]
+com.documentplatform.syslog.DestinationStatus new [java.lang.String, boolean, int, int, long, long, long, com.documentplatform.syslog.SyslogCode, java.time.Instant]
+com.documentplatform.syslog.DestinationStatus type record extends java.lang.Record implements []
+com.documentplatform.syslog.Facility field static com.documentplatform.syslog.Facility ALERT
+com.documentplatform.syslog.Facility field static com.documentplatform.syslog.Facility AUDIT
+com.documentplatform.syslog.Facility field static com.documentplatform.syslog.Facility AUTH
+com.documentplatform.syslog.Facility field static com.documentplatform.syslog.Facility AUTHPRIV
+com.documentplatform.syslog.Facility field static com.documentplatform.syslog.Facility CLOCK
+com.documentplatform.syslog.Facility field static com.documentplatform.syslog.Facility CRON
+com.documentplatform.syslog.Facility field static com.documentplatform.syslog.Facility DAEMON
+com.documentplatform.syslog.Facility field static com.documentplatform.syslog.Facility FTP
+com.documentplatform.syslog.Facility field static com.documentplatform.syslog.Facility KERN
+com.documentplatform.syslog.Facility field static com.documentplatform.syslog.Facility LOCAL0
+com.documentplatform.syslog.Facility field static com.documentplatform.syslog.Facility LOCAL1
+com.documentplatform.syslog.Facility field static com.documentplatform.syslog.Facility LOCAL2
+com.documentplatform.syslog.Facility field static com.documentplatform.syslog.Facility LOCAL3
+com.documentplatform.syslog.Facility field static com.documentplatform.syslog.Facility LOCAL4
+com.documentplatform.syslog.Facility field static com.documentplatform.syslog.Facility LOCAL5
+com.documentplatform.syslog.Facility field static com.documentplatform.syslog.Facility LOCAL6
+com.documentplatform.syslog.Facility field static com.documentplatform.syslog.Facility LOCAL7
+com.documentplatform.syslog.Facility field static com.documentplatform.syslog.Facility LPR
+com.documentplatform.syslog.Facility field static com.documentplatform.syslog.Facility MAIL
+com.documentplatform.syslog.Facility field static com.documentplatform.syslog.Facility NEWS
+com.documentplatform.syslog.Facility field static com.documentplatform.syslog.Facility NTP
+com.documentplatform.syslog.Facility field static com.documentplatform.syslog.Facility SYSLOG
+com.documentplatform.syslog.Facility field static com.documentplatform.syslog.Facility USER
+com.documentplatform.syslog.Facility field static com.documentplatform.syslog.Facility UUCP
+com.documentplatform.syslog.Facility method int value[]
+com.documentplatform.syslog.Facility method static com.documentplatform.syslog.Facility named[java.lang.String]
+com.documentplatform.syslog.Facility method static com.documentplatform.syslog.Facility valueOf[java.lang.String]
+com.documentplatform.syslog.Facility method static com.documentplatform.syslog.Facility[] values[]
+com.documentplatform.syslog.Facility type enum extends java.lang.Enum implements []
+com.documentplatform.syslog.Framing field static com.documentplatform.syslog.Framing LF
+com.documentplatform.syslog.Framing field static com.documentplatform.syslog.Framing OCTET_COUNTING
+com.documentplatform.syslog.Framing method static com.documentplatform.syslog.Framing valueOf[java.lang.String]
+com.documentplatform.syslog.Framing method static com.documentplatform.syslog.Framing[] values[]
+com.documentplatform.syslog.Framing type enum extends java.lang.Enum implements []
+com.documentplatform.syslog.Param method boolean equals[java.lang.Object]
+com.documentplatform.syslog.Param method boolean required[]
+com.documentplatform.syslog.Param method com.documentplatform.syslog.Param optional[]
+com.documentplatform.syslog.Param method com.documentplatform.syslog.Param$Kind kind[]
+com.documentplatform.syslog.Param method int hashCode[]
+com.documentplatform.syslog.Param method java.lang.String name[]
+com.documentplatform.syslog.Param method java.lang.String toString[]
+com.documentplatform.syslog.Param method java.util.List<java.lang.String> choices[]
+com.documentplatform.syslog.Param method static com.documentplatform.syslog.Param choice[java.lang.String, java.lang.String[]]
+com.documentplatform.syslog.Param method static com.documentplatform.syslog.Param code[java.lang.String]
+com.documentplatform.syslog.Param method static com.documentplatform.syslog.Param count[java.lang.String]
+com.documentplatform.syslog.Param method static com.documentplatform.syslog.Param id[java.lang.String]
+com.documentplatform.syslog.Param method static com.documentplatform.syslog.Param time[java.lang.String]
+com.documentplatform.syslog.Param new [java.lang.String, com.documentplatform.syslog.Param$Kind, java.util.List<java.lang.String>, boolean]
+com.documentplatform.syslog.Param type record extends java.lang.Record implements []
+com.documentplatform.syslog.Param$Kind field static com.documentplatform.syslog.Param$Kind CHOICE
+com.documentplatform.syslog.Param$Kind field static com.documentplatform.syslog.Param$Kind CODE
+com.documentplatform.syslog.Param$Kind field static com.documentplatform.syslog.Param$Kind COUNT
+com.documentplatform.syslog.Param$Kind field static com.documentplatform.syslog.Param$Kind ID
+com.documentplatform.syslog.Param$Kind field static com.documentplatform.syslog.Param$Kind TIME
+com.documentplatform.syslog.Param$Kind method static com.documentplatform.syslog.Param$Kind valueOf[java.lang.String]
+com.documentplatform.syslog.Param$Kind method static com.documentplatform.syslog.Param$Kind[] values[]
+com.documentplatform.syslog.Param$Kind type enum extends java.lang.Enum implements []
+com.documentplatform.syslog.Severity field static com.documentplatform.syslog.Severity ALERT
+com.documentplatform.syslog.Severity field static com.documentplatform.syslog.Severity CRITICAL
+com.documentplatform.syslog.Severity field static com.documentplatform.syslog.Severity DEBUG
+com.documentplatform.syslog.Severity field static com.documentplatform.syslog.Severity EMERGENCY
+com.documentplatform.syslog.Severity field static com.documentplatform.syslog.Severity ERROR
+com.documentplatform.syslog.Severity field static com.documentplatform.syslog.Severity INFORMATIONAL
+com.documentplatform.syslog.Severity field static com.documentplatform.syslog.Severity NOTICE
+com.documentplatform.syslog.Severity field static com.documentplatform.syslog.Severity WARNING
+com.documentplatform.syslog.Severity method int value[]
+com.documentplatform.syslog.Severity method static com.documentplatform.syslog.Severity valueOf[java.lang.String]
+com.documentplatform.syslog.Severity method static com.documentplatform.syslog.Severity[] values[]
+com.documentplatform.syslog.Severity type enum extends java.lang.Enum implements []
+com.documentplatform.syslog.Syslog field static com.documentplatform.syslog.SyslogEventType DROPPED
+com.documentplatform.syslog.Syslog method java.util.List<com.documentplatform.syslog.Destination> settings[]
+com.documentplatform.syslog.Syslog method java.util.List<com.documentplatform.syslog.DestinationStatus> destinations[]
+com.documentplatform.syslog.Syslog method java.util.Optional<com.documentplatform.syslog.SyslogCode> send[com.documentplatform.syslog.SyslogEvent]
+com.documentplatform.syslog.Syslog method static com.documentplatform.syslog.Syslog start[com.documentplatform.syslog.SyslogSettings, java.util.Collection<com.documentplatform.syslog.SyslogEventType>]
+com.documentplatform.syslog.Syslog method void close[]
+com.documentplatform.syslog.Syslog type class final extends java.lang.Object implements [java.lang.AutoCloseable]
+com.documentplatform.syslog.SyslogCode field static com.documentplatform.syslog.SyslogCode SYSLOG_SETTINGS_INVALID
+com.documentplatform.syslog.SyslogCode field static com.documentplatform.syslog.SyslogCode SYS_ADDRESS_REFUSED
+com.documentplatform.syslog.SyslogCode field static com.documentplatform.syslog.SyslogCode SYS_BUFFER_FILLING
+com.documentplatform.syslog.SyslogCode field static com.documentplatform.syslog.SyslogCode SYS_CATALOGUE_INVALID
+com.documentplatform.syslog.SyslogCode field static com.documentplatform.syslog.SyslogCode SYS_COLLECTOR_UNREACHABLE
+com.documentplatform.syslog.SyslogCode field static com.documentplatform.syslog.SyslogCode SYS_EVENTS_DROPPED
+com.documentplatform.syslog.SyslogCode field static com.documentplatform.syslog.SyslogCode SYS_EVENT_INVALID
+com.documentplatform.syslog.SyslogCode field static com.documentplatform.syslog.SyslogCode SYS_EVENT_TOO_LONG
+com.documentplatform.syslog.SyslogCode field static com.documentplatform.syslog.SyslogCode SYS_PLAIN_NOT_ALLOWED
+com.documentplatform.syslog.SyslogCode field static com.documentplatform.syslog.SyslogCode SYS_STOPPED
+com.documentplatform.syslog.SyslogCode field static com.documentplatform.syslog.SyslogCode SYS_TLS_REFUSED
+com.documentplatform.syslog.SyslogCode field static com.documentplatform.syslog.SyslogCode SYS_WRITE_FAILED
+com.documentplatform.syslog.SyslogCode method static com.documentplatform.syslog.SyslogCode valueOf[java.lang.String]
+com.documentplatform.syslog.SyslogCode method static com.documentplatform.syslog.SyslogCode[] values[]
+com.documentplatform.syslog.SyslogCode type enum extends java.lang.Enum implements [com.documentplatform.errors.PlatformCode]
+com.documentplatform.syslog.SyslogEvent method com.documentplatform.syslog.SyslogEvent with[java.lang.String, java.lang.Object]
+com.documentplatform.syslog.SyslogEvent method com.documentplatform.syslog.SyslogEventType type[]
+com.documentplatform.syslog.SyslogEvent method java.lang.String toString[]
+com.documentplatform.syslog.SyslogEvent method java.util.Optional<com.documentplatform.syslog.SyslogEvent$Problem> problem[]
+com.documentplatform.syslog.SyslogEvent type class final extends java.lang.Object implements []
+com.documentplatform.syslog.SyslogEvent$Problem method boolean equals[java.lang.Object]
+com.documentplatform.syslog.SyslogEvent$Problem method int hashCode[]
+com.documentplatform.syslog.SyslogEvent$Problem method java.lang.String param[]
+com.documentplatform.syslog.SyslogEvent$Problem method java.lang.String toString[]
+com.documentplatform.syslog.SyslogEvent$Problem method static com.documentplatform.syslog.SyslogEvent$Problem of[java.lang.String]
+com.documentplatform.syslog.SyslogEvent$Problem new [java.lang.String]
+com.documentplatform.syslog.SyslogEvent$Problem type record extends java.lang.Record implements []
+com.documentplatform.syslog.SyslogEventType method boolean equals[java.lang.Object]
+com.documentplatform.syslog.SyslogEventType method com.documentplatform.syslog.Severity severity[]
+com.documentplatform.syslog.SyslogEventType method com.documentplatform.syslog.SyslogEvent event[]
+com.documentplatform.syslog.SyslogEventType method int hashCode[]
+com.documentplatform.syslog.SyslogEventType method java.lang.String name[]
+com.documentplatform.syslog.SyslogEventType method java.lang.String text[]
+com.documentplatform.syslog.SyslogEventType method java.lang.String toString[]
+com.documentplatform.syslog.SyslogEventType method java.util.List<com.documentplatform.syslog.Param> params[]
+com.documentplatform.syslog.SyslogEventType method static com.documentplatform.syslog.SyslogEventType of[java.lang.String, com.documentplatform.syslog.Severity, java.lang.String, com.documentplatform.syslog.Param[]]
+com.documentplatform.syslog.SyslogEventType new [java.lang.String, com.documentplatform.syslog.Severity, java.lang.String, java.util.List<com.documentplatform.syslog.Param>]
+com.documentplatform.syslog.SyslogEventType type record extends java.lang.Record implements []
+com.documentplatform.syslog.SyslogException method com.documentplatform.errors.PlatformCode platformCode[]
+com.documentplatform.syslog.SyslogException method java.lang.String what[]
+com.documentplatform.syslog.SyslogException new [com.documentplatform.syslog.SyslogCode, java.lang.String]
+com.documentplatform.syslog.SyslogException type class final extends java.lang.RuntimeException implements [com.documentplatform.errors.HasPlatformCode]
+com.documentplatform.syslog.SyslogSettings field static int MAX_DESTINATIONS
+com.documentplatform.syslog.SyslogSettings field static java.lang.String DEFAULT_SD_ID
+com.documentplatform.syslog.SyslogSettings method boolean equals[java.lang.Object]
+com.documentplatform.syslog.SyslogSettings method com.documentplatform.outbound.Installation installation[]
+com.documentplatform.syslog.SyslogSettings method com.documentplatform.syslog.Facility facility[]
+com.documentplatform.syslog.SyslogSettings method com.documentplatform.syslog.SyslogSettings withFacility[com.documentplatform.syslog.Facility]
+com.documentplatform.syslog.SyslogSettings method com.documentplatform.syslog.SyslogSettings withHostname[java.lang.String]
+com.documentplatform.syslog.SyslogSettings method com.documentplatform.syslog.SyslogSettings withSdId[java.lang.String]
+com.documentplatform.syslog.SyslogSettings method int hashCode[]
+com.documentplatform.syslog.SyslogSettings method java.lang.String appName[]
+com.documentplatform.syslog.SyslogSettings method java.lang.String hostname[]
+com.documentplatform.syslog.SyslogSettings method java.lang.String sdId[]
+com.documentplatform.syslog.SyslogSettings method java.lang.String toString[]
+com.documentplatform.syslog.SyslogSettings method java.util.List<com.documentplatform.syslog.Destination> destinations[]
+com.documentplatform.syslog.SyslogSettings method static com.documentplatform.syslog.SyslogSettings of[java.lang.String, com.documentplatform.outbound.Installation, java.util.List<com.documentplatform.syslog.Destination>]
+com.documentplatform.syslog.SyslogSettings new [java.lang.String, java.lang.String, com.documentplatform.syslog.Facility, java.lang.String, com.documentplatform.outbound.Installation, java.util.List<com.documentplatform.syslog.Destination>]
+com.documentplatform.syslog.SyslogSettings type record extends java.lang.Record implements []
+com.documentplatform.syslog.Transport field static com.documentplatform.syslog.Transport TCP
+com.documentplatform.syslog.Transport field static com.documentplatform.syslog.Transport TLS
+com.documentplatform.syslog.Transport field static com.documentplatform.syslog.Transport UDP
+com.documentplatform.syslog.Transport method boolean plain[]
+com.documentplatform.syslog.Transport method int defaultPort[]
+com.documentplatform.syslog.Transport method static com.documentplatform.syslog.Transport valueOf[java.lang.String]
+com.documentplatform.syslog.Transport method static com.documentplatform.syslog.Transport[] values[]
+com.documentplatform.syslog.Transport type enum extends java.lang.Enum implements []
+com.documentplatform.syslog.monitoring.SyslogChecks method static java.util.List<com.documentplatform.monitoring.DependencyCheck> of[com.documentplatform.syslog.Syslog]
+com.documentplatform.syslog.monitoring.SyslogChecks type class final extends java.lang.Object implements []
+com.documentplatform.syslog.spring.PlatformEvents field static com.documentplatform.syslog.SyslogEventType CHECK_DOWN
+com.documentplatform.syslog.spring.PlatformEvents field static com.documentplatform.syslog.SyslogEventType CHECK_HAVING_PROBLEMS
+com.documentplatform.syslog.spring.PlatformEvents field static com.documentplatform.syslog.SyslogEventType CHECK_RECOVERED
+com.documentplatform.syslog.spring.PlatformEvents field static com.documentplatform.syslog.SyslogEventType PLATFORM_FAILURE
+com.documentplatform.syslog.spring.PlatformEvents type class final extends java.lang.Object implements []
+com.documentplatform.syslog.spring.SyslogAutoConfiguration new []
+com.documentplatform.syslog.spring.SyslogAutoConfiguration type class extends java.lang.Object implements []
+com.documentplatform.syslog.spring.SyslogCatalogue method abstract java.util.List<com.documentplatform.syslog.SyslogEventType> types[]
+com.documentplatform.syslog.spring.SyslogCatalogue type interface extends - implements []
+com.documentplatform.syslog.spring.SyslogConfigException method com.documentplatform.errors.PlatformCode platformCode[]
+com.documentplatform.syslog.spring.SyslogConfigException method java.util.List<java.lang.String> problems[]
+com.documentplatform.syslog.spring.SyslogConfigException new [java.util.List<java.lang.String>]
+com.documentplatform.syslog.spring.SyslogConfigException type class final extends java.lang.RuntimeException implements [com.documentplatform.errors.HasPlatformCode]
+com.documentplatform.syslog.spring.SyslogMeters field static java.lang.String BUFFERED
+com.documentplatform.syslog.spring.SyslogMeters field static java.lang.String CONNECTED
+com.documentplatform.syslog.spring.SyslogMeters field static java.lang.String EVENTS
+com.documentplatform.syslog.spring.SyslogMeters method void bindTo[io.micrometer.core.instrument.MeterRegistry]
+com.documentplatform.syslog.spring.SyslogMeters type class final extends java.lang.Object implements [io.micrometer.core.instrument.binder.MeterBinder]
+com.documentplatform.syslog.spring.SyslogProperties field static java.lang.String PREFIX
+com.documentplatform.syslog.spring.SyslogProperties method boolean isEnabled[]
+com.documentplatform.syslog.spring.SyslogProperties method com.documentplatform.syslog.spring.SyslogProperties$Send getSend[]
+com.documentplatform.syslog.spring.SyslogProperties method java.lang.String getAppName[]
+com.documentplatform.syslog.spring.SyslogProperties method java.lang.String getFacility[]
+com.documentplatform.syslog.spring.SyslogProperties method java.lang.String getHostname[]
+com.documentplatform.syslog.spring.SyslogProperties method java.lang.String getSdId[]
+com.documentplatform.syslog.spring.SyslogProperties method java.util.Map<java.lang.String, com.documentplatform.syslog.spring.SyslogProperties$DestinationProperties> getDestinations[]
+com.documentplatform.syslog.spring.SyslogProperties method void setAppName[java.lang.String]
+com.documentplatform.syslog.spring.SyslogProperties method void setDestinations[java.util.Map<java.lang.String, com.documentplatform.syslog.spring.SyslogProperties$DestinationProperties>]
+com.documentplatform.syslog.spring.SyslogProperties method void setEnabled[boolean]
+com.documentplatform.syslog.spring.SyslogProperties method void setFacility[java.lang.String]
+com.documentplatform.syslog.spring.SyslogProperties method void setHostname[java.lang.String]
+com.documentplatform.syslog.spring.SyslogProperties method void setSdId[java.lang.String]
+com.documentplatform.syslog.spring.SyslogProperties method void setSend[com.documentplatform.syslog.spring.SyslogProperties$Send]
+com.documentplatform.syslog.spring.SyslogProperties new []
+com.documentplatform.syslog.spring.SyslogProperties type class extends java.lang.Object implements []
+com.documentplatform.syslog.spring.SyslogProperties$Buffer method int getEvents[]
+com.documentplatform.syslog.spring.SyslogProperties$Buffer method void setEvents[int]
+com.documentplatform.syslog.spring.SyslogProperties$Buffer new []
+com.documentplatform.syslog.spring.SyslogProperties$Buffer type class extends java.lang.Object implements []
+com.documentplatform.syslog.spring.SyslogProperties$ClientCertificate method java.lang.String getAlias[]
+com.documentplatform.syslog.spring.SyslogProperties$ClientCertificate method java.lang.String getKeystore[]
+com.documentplatform.syslog.spring.SyslogProperties$ClientCertificate method java.lang.String getPasswordSecret[]
+com.documentplatform.syslog.spring.SyslogProperties$ClientCertificate method void setAlias[java.lang.String]
+com.documentplatform.syslog.spring.SyslogProperties$ClientCertificate method void setKeystore[java.lang.String]
+com.documentplatform.syslog.spring.SyslogProperties$ClientCertificate method void setPasswordSecret[java.lang.String]
+com.documentplatform.syslog.spring.SyslogProperties$ClientCertificate new []
+com.documentplatform.syslog.spring.SyslogProperties$ClientCertificate type class extends java.lang.Object implements []
+com.documentplatform.syslog.spring.SyslogProperties$DestinationProperties method boolean isAllowPlain[]
+com.documentplatform.syslog.spring.SyslogProperties$DestinationProperties method boolean isRequired[]
+com.documentplatform.syslog.spring.SyslogProperties$DestinationProperties method com.documentplatform.syslog.spring.SyslogProperties$Buffer getBuffer[]
+com.documentplatform.syslog.spring.SyslogProperties$DestinationProperties method com.documentplatform.syslog.spring.SyslogProperties$ClientCertificate getClientCertificate[]
+com.documentplatform.syslog.spring.SyslogProperties$DestinationProperties method java.lang.Integer getPort[]
+com.documentplatform.syslog.spring.SyslogProperties$DestinationProperties method java.lang.String getFraming[]
+com.documentplatform.syslog.spring.SyslogProperties$DestinationProperties method java.lang.String getHost[]
+com.documentplatform.syslog.spring.SyslogProperties$DestinationProperties method java.lang.String getTransport[]
+com.documentplatform.syslog.spring.SyslogProperties$DestinationProperties method java.time.Duration getConnectTimeout[]
+com.documentplatform.syslog.spring.SyslogProperties$DestinationProperties method java.time.Duration getDrainOnStop[]
+com.documentplatform.syslog.spring.SyslogProperties$DestinationProperties method java.time.Duration getReconnectMax[]
+com.documentplatform.syslog.spring.SyslogProperties$DestinationProperties method java.time.Duration getReconnectMin[]
+com.documentplatform.syslog.spring.SyslogProperties$DestinationProperties method java.time.Duration getWriteTimeout[]
+com.documentplatform.syslog.spring.SyslogProperties$DestinationProperties method void setAllowPlain[boolean]
+com.documentplatform.syslog.spring.SyslogProperties$DestinationProperties method void setBuffer[com.documentplatform.syslog.spring.SyslogProperties$Buffer]
+com.documentplatform.syslog.spring.SyslogProperties$DestinationProperties method void setClientCertificate[com.documentplatform.syslog.spring.SyslogProperties$ClientCertificate]
+com.documentplatform.syslog.spring.SyslogProperties$DestinationProperties method void setConnectTimeout[java.time.Duration]
+com.documentplatform.syslog.spring.SyslogProperties$DestinationProperties method void setDrainOnStop[java.time.Duration]
+com.documentplatform.syslog.spring.SyslogProperties$DestinationProperties method void setFraming[java.lang.String]
+com.documentplatform.syslog.spring.SyslogProperties$DestinationProperties method void setHost[java.lang.String]
+com.documentplatform.syslog.spring.SyslogProperties$DestinationProperties method void setPort[java.lang.Integer]
+com.documentplatform.syslog.spring.SyslogProperties$DestinationProperties method void setReconnectMax[java.time.Duration]
+com.documentplatform.syslog.spring.SyslogProperties$DestinationProperties method void setReconnectMin[java.time.Duration]
+com.documentplatform.syslog.spring.SyslogProperties$DestinationProperties method void setRequired[boolean]
+com.documentplatform.syslog.spring.SyslogProperties$DestinationProperties method void setTransport[java.lang.String]
+com.documentplatform.syslog.spring.SyslogProperties$DestinationProperties method void setWriteTimeout[java.time.Duration]
+com.documentplatform.syslog.spring.SyslogProperties$DestinationProperties new []
+com.documentplatform.syslog.spring.SyslogProperties$DestinationProperties type class extends java.lang.Object implements []
+com.documentplatform.syslog.spring.SyslogProperties$Send method boolean isCheckChanges[]
+com.documentplatform.syslog.spring.SyslogProperties$Send method boolean isFailures[]
+com.documentplatform.syslog.spring.SyslogProperties$Send method void setCheckChanges[boolean]
+com.documentplatform.syslog.spring.SyslogProperties$Send method void setFailures[boolean]
+com.documentplatform.syslog.spring.SyslogProperties$Send new []
+com.documentplatform.syslog.spring.SyslogProperties$Send type class extends java.lang.Object implements []
+com.documentplatform.syslog.testkit.MockCollector method com.documentplatform.syslog.testkit.MockCollector start[] throws [java.io.IOException]
+com.documentplatform.syslog.testkit.MockCollector method int connections[]
+com.documentplatform.syslog.testkit.MockCollector method int port[]
+com.documentplatform.syslog.testkit.MockCollector method java.lang.String toString[]
+com.documentplatform.syslog.testkit.MockCollector method java.util.List<java.lang.String> awaitMessages[int, java.time.Duration] throws [java.lang.InterruptedException]
+com.documentplatform.syslog.testkit.MockCollector method java.util.List<java.lang.String> clientCertificates[]
+com.documentplatform.syslog.testkit.MockCollector method java.util.List<java.lang.String> framingErrors[]
+com.documentplatform.syslog.testkit.MockCollector method java.util.List<java.lang.String> messages[]
+com.documentplatform.syslog.testkit.MockCollector method static com.documentplatform.syslog.testkit.MockCollector tcpLineFeed[]
+com.documentplatform.syslog.testkit.MockCollector method static com.documentplatform.syslog.testkit.MockCollector tcp[]
+com.documentplatform.syslog.testkit.MockCollector method static com.documentplatform.syslog.testkit.MockCollector tlsRequiringClient[javax.net.ssl.SSLContext]
+com.documentplatform.syslog.testkit.MockCollector method static com.documentplatform.syslog.testkit.MockCollector tls[javax.net.ssl.SSLContext]
+com.documentplatform.syslog.testkit.MockCollector method static com.documentplatform.syslog.testkit.MockCollector udp[]
+com.documentplatform.syslog.testkit.MockCollector method void closeConnections[]
+com.documentplatform.syslog.testkit.MockCollector method void close[]
+com.documentplatform.syslog.testkit.MockCollector method void pauseReading[]
+com.documentplatform.syslog.testkit.MockCollector method void restart[] throws [java.io.IOException]
+com.documentplatform.syslog.testkit.MockCollector method void resumeReading[]
+com.documentplatform.syslog.testkit.MockCollector method void stop[]
+com.documentplatform.syslog.testkit.MockCollector type class final extends java.lang.Object implements [java.lang.AutoCloseable]
+com.documentplatform.web.CsvCells method static java.lang.String neutralise[java.lang.String]
+com.documentplatform.web.CsvCells method static java.lang.String quoted[java.lang.String]
+com.documentplatform.web.CsvCells type class final extends java.lang.Object implements []
+com.documentplatform.web.RequestTooLargeException method com.documentplatform.errors.PlatformCode platformCode[]
+com.documentplatform.web.RequestTooLargeException method long limit[]
+com.documentplatform.web.RequestTooLargeException new [long]
+com.documentplatform.web.RequestTooLargeException type class final extends java.io.IOException implements [com.documentplatform.errors.HasPlatformCode]
+com.documentplatform.web.WebCode field static com.documentplatform.web.WebCode WEB_REQUEST_TOO_LARGE
+com.documentplatform.web.WebCode method static com.documentplatform.web.WebCode valueOf[java.lang.String]
+com.documentplatform.web.WebCode method static com.documentplatform.web.WebCode[] values[]
+com.documentplatform.web.WebCode type enum extends java.lang.Enum implements [com.documentplatform.errors.PlatformCode]
+com.documentplatform.web.spring.RequestBodyLimitFilter method java.util.List<java.lang.String> exemptTypes[]
+com.documentplatform.web.spring.RequestBodyLimitFilter method long fileLimit[]
+com.documentplatform.web.spring.RequestBodyLimitFilter method long limit[]
+com.documentplatform.web.spring.RequestBodyLimitFilter method void doFilterInternal[jakarta.servlet.http.HttpServletRequest, jakarta.servlet.http.HttpServletResponse, jakarta.servlet.FilterChain] throws [jakarta.servlet.ServletException, java.io.IOException]
+com.documentplatform.web.spring.RequestBodyLimitFilter new [long, long, java.util.List<java.lang.String>, org.springframework.web.servlet.HandlerExceptionResolver]
+com.documentplatform.web.spring.RequestBodyLimitFilter type class final extends org.springframework.web.filter.OncePerRequestFilter implements []
+com.documentplatform.web.spring.WebAutoConfiguration new []
+com.documentplatform.web.spring.WebAutoConfiguration type class extends java.lang.Object implements []
+com.documentplatform.web.spring.WebConfigException method com.documentplatform.errors.PlatformCode platformCode[]
+com.documentplatform.web.spring.WebConfigException method java.util.List<java.lang.String> problems[]
+com.documentplatform.web.spring.WebConfigException new [java.util.List<java.lang.String>]
+com.documentplatform.web.spring.WebConfigException type class final extends java.lang.RuntimeException implements [com.documentplatform.errors.HasPlatformCode]
+com.documentplatform.web.spring.WebProperties field static java.lang.String PREFIX
+com.documentplatform.web.spring.WebProperties method java.util.List<java.lang.String> getExemptTypes[]
+com.documentplatform.web.spring.WebProperties method org.springframework.util.unit.DataSize getMaxFileBody[]
+com.documentplatform.web.spring.WebProperties method org.springframework.util.unit.DataSize getMaxRequestBody[]
+com.documentplatform.web.spring.WebProperties method void setExemptTypes[java.util.List<java.lang.String>]
+com.documentplatform.web.spring.WebProperties method void setMaxFileBody[org.springframework.util.unit.DataSize]
+com.documentplatform.web.spring.WebProperties method void setMaxRequestBody[org.springframework.util.unit.DataSize]
+com.documentplatform.web.spring.WebProperties new []
+com.documentplatform.web.spring.WebProperties type class extends java.lang.Object implements []
+com.documentplatform.web.spring.WebSettingsCode field static com.documentplatform.web.spring.WebSettingsCode WEB_SETTINGS_INVALID
+com.documentplatform.web.spring.WebSettingsCode method static com.documentplatform.web.spring.WebSettingsCode valueOf[java.lang.String]
+com.documentplatform.web.spring.WebSettingsCode method static com.documentplatform.web.spring.WebSettingsCode[] values[]
+com.documentplatform.web.spring.WebSettingsCode type enum extends java.lang.Enum implements [com.documentplatform.errors.PlatformCode]

@@ -17,11 +17,24 @@ import java.util.UUID;
  * @param createdAt when it was first written
  * @param updatedAt when it was last written
  * @param values    every value row
+ * @param wrapEntity the entity whose own key wraps the envelope, or null for the customer's key (or no envelope)
+ * @param wrapVersion the version of that key, or 0 when there is no envelope or the version is not known (a record
+ *                    written before the store kept it)
  */
 public record StoredRecord(UUID id, UUID customer, RecordRef ref, String identity, String envelope, int version,
-                           Instant createdAt, Instant updatedAt, List<StoredValue> values) {
+                           Instant createdAt, Instant updatedAt, List<StoredValue> values, UUID wrapEntity,
+                           int wrapVersion) {
+
+    /** A record whose envelope's key and version are not known. */
+    public StoredRecord(UUID id, UUID customer, RecordRef ref, String identity, String envelope, int version,
+                        Instant createdAt, Instant updatedAt, List<StoredValue> values) {
+        this(id, customer, ref, identity, envelope, version, createdAt, updatedAt, values, null, 0);
+    }
 
     public StoredRecord {
+        if (wrapVersion < 0 || envelope == null && (wrapVersion != 0 || wrapEntity != null)) {
+            throw new IllegalArgumentException("A record's wrap key and version go with its envelope");
+        }
         Objects.requireNonNull(id, "id");
         Objects.requireNonNull(customer, "customer");
         Objects.requireNonNull(ref, "ref");
@@ -33,14 +46,26 @@ public record StoredRecord(UUID id, UUID customer, RecordRef ref, String identit
         }
     }
 
-    /** The same record (same version) with other contents, for {@link ValueStore#replace}. */
+    /**
+     * The same record (same version) with other contents, for {@link ValueStore#replace}. A new envelope's key and
+     * version are not known until {@link #withWrapKey}; the same envelope keeps them.
+     */
     public StoredRecord with(String identity, String envelope, Instant at, List<StoredValue> values) {
-        return new StoredRecord(id, customer, ref, identity, envelope, version, createdAt, at, values);
+        boolean same = java.util.Objects.equals(envelope, this.envelope);
+        return new StoredRecord(id, customer, ref, identity, envelope, version, createdAt, at, values,
+                same ? wrapEntity : null, same ? wrapVersion : 0);
+    }
+
+    /** The same record with its envelope's key ({@code entity}, null for the customer's) and version. */
+    public StoredRecord withWrapKey(UUID entity, int wrapVersion) {
+        return new StoredRecord(id, customer, ref, identity, envelope, version, createdAt, updatedAt, values, entity,
+                wrapVersion);
     }
 
     /** The record as stored at the next version. */
     public StoredRecord next() {
-        return new StoredRecord(id, customer, ref, identity, envelope, version + 1, createdAt, updatedAt, values);
+        return new StoredRecord(id, customer, ref, identity, envelope, version + 1, createdAt, updatedAt, values,
+                wrapEntity, wrapVersion);
     }
 
     @Override

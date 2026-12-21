@@ -21,6 +21,8 @@ import com.documentplatform.notifications.approval.ApprovalResult;
 import com.documentplatform.notifications.approval.ApprovalStore;
 import com.documentplatform.notifications.approval.ApprovalType;
 import com.documentplatform.notifications.approval.Approvals;
+import com.documentplatform.notifications.approval.ApprovalRefusal;
+import com.documentplatform.notifications.approval.ApproverCheck;
 import com.documentplatform.notifications.approval.NewApprovalRequest;
 import com.documentplatform.notifications.approval.SignedInPerson;
 import com.documentplatform.notifications.jdbc.PostgresApprovalStore;
@@ -30,6 +32,7 @@ import com.documentplatform.notifications.secret.SecretResolver;
 import com.icegreen.greenmail.util.GreenMail;
 import jakarta.mail.internet.MimeMessage;
 import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.boot.autoconfigure.AutoConfigurations;
 import org.springframework.boot.test.context.runner.ApplicationContextRunner;
@@ -66,6 +69,9 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class ApprovalWiringTest {
 
+    static final String RECIPIENTS_ARE_APPROVERS = "platform.notifications.approvals.recipients-are-approvers=true";
+    static final String TREATED_AS_APPROVERS = "the recipient list is treated as the approver list";
+
     static final RoleId APPROVER = RoleId.of("print-approver");
     static final EventTypeId WAITING = EventTypeId.of("approval.print-waiting");
     static final EventTypeId APPROVED = EventTypeId.of("approval.print-approved");
@@ -78,6 +84,44 @@ class ApprovalWiringTest {
 
     private final GreenMail mail = TestApp.startMail();
     private final Db db = Db.migrated();
+
+    /**
+     * The wiring's log records, taken from its logger: the console handler keeps the stream it found first, so what
+     * reaches a captured console depends on which test ran before.
+     */
+    private final List<String> logged = Collections.synchronizedList(new ArrayList<>());
+    private final java.util.logging.Logger wiringLog =
+            java.util.logging.Logger.getLogger(NotificationsAutoConfiguration.class.getName());
+    private final java.util.logging.Handler capture = new java.util.logging.Handler() {
+        @Override
+        public void publish(java.util.logging.LogRecord r) {
+            logged.add(r.getMessage());
+        }
+
+        @Override
+        public void flush() {
+        }
+
+        @Override
+        public void close() {
+        }
+    };
+
+    @BeforeEach
+    void cyHoldsTheRole() {
+        HOLDERS.clear();
+        HOLDERS.add(CY.userId());
+        wiringLog.addHandler(capture);
+    }
+
+    @AfterEach
+    void stopCapturing() {
+        wiringLog.removeHandler(capture);
+    }
+
+    private long warnings() {
+        return logged.stream().filter(m -> m != null && m.contains(TREATED_AS_APPROVERS)).count();
+    }
 
     @AfterEach
     void stop() {
@@ -125,11 +169,23 @@ class ApprovalWiringTest {
         }
     }
 
+    /** An app that registers a request type and forgets to say who holds the approver role. */
     @Configuration(proxyBeanMethods = false)
-    static class App extends AppWithoutApprovalTypes {
+    static class AppWithoutApproverCheck extends AppWithoutApprovalTypes {
         @Bean
         ApprovalType printRequest() {
             return ApprovalType.of("print", WAITING, APPROVED, DECLINED, APPROVER);
+        }
+    }
+
+    /** People who hold the approver role now, as the app's own role store would answer. */
+    static final Set<String> HOLDERS = java.util.concurrent.ConcurrentHashMap.newKeySet();
+
+    @Configuration(proxyBeanMethods = false)
+    static class App extends AppWithoutApproverCheck {
+        @Bean
+        ApproverCheck approverCheck() {
+            return (tenant, entity, role, userId) -> role.equals(APPROVER) && HOLDERS.contains(userId);
         }
     }
 
@@ -156,6 +212,11 @@ class ApprovalWiringTest {
         @Bean
         ApprovalType printRequest() {
             return ApprovalType.of("print", WAITING, APPROVED, DECLINED, APPROVER).whenExpired(EXPIRED);
+        }
+
+        @Bean
+        ApproverCheck approverCheck() {
+            return (tenant, entity, role, userId) -> HOLDERS.contains(userId);
         }
     }
 
@@ -294,6 +355,68 @@ class ApprovalWiringTest {
         });
     }
 
+    /** Being on the recipient list is not holding the role: an app that gives no role check must say so on purpose. */
+    @Test
+    void approvalTypesWithoutAnApproverCheckStopTheApp() {
+        app(AppWithoutApproverCheck.class, "platform.notifications.approvals.link-key-secret=" + KEY_REF).run(ctx -> {
+            NotificationsConfigException e = configFailure(ctx.getStartupFailure());
+            assertEquals("NOTIF_APPROVER_CHECK_MISSING", e.platformCode().code());
+            assertTrue(e.getMessage().contains("NOTIF_APPROVER_CHECK_MISSING"), e.getMessage());
+            assertTrue(e.getMessage().contains("Define an ApproverCheck that checks the approver role"), e.getMessage());
+            assertTrue(e.getMessage().contains(RECIPIENTS_ARE_APPROVERS), e.getMessage());
+        });
+    }
+
+    @Test
+    void theRecipientListIsTheApproverListOnlyWhenTheSettingSaysSo() {
+        app(AppWithoutApproverCheck.class, "platform.notifications.approvals.link-key-secret=" + KEY_REF,
+                RECIPIENTS_ARE_APPROVERS).run(ctx -> {
+            assertNull(ctx.getStartupFailure());
+            HOLDERS.clear();
+            assertInstanceOf(ApprovalResult.Ready.class, openedByCy(ctx.getBean(NotificationSettings.class),
+                    ctx.getBean(Approvals.class)));
+        });
+        assertEquals(1, warnings(), "one warning, at start-up");
+    }
+
+    /** A person still on the recipient list whose role was taken away cannot decide; the app's own check is asked. */
+    @Test
+    void aRecipientWhoLostTheRoleIsRefused() {
+        app(App.class, "platform.notifications.approvals.link-key-secret=" + KEY_REF, RECIPIENTS_ARE_APPROVERS)
+                .run(ctx -> {
+            assertNull(ctx.getStartupFailure());
+            HOLDERS.clear();
+            ApprovalResult.Refused refused = assertInstanceOf(ApprovalResult.Refused.class, openedByCy(
+                    ctx.getBean(NotificationSettings.class), ctx.getBean(Approvals.class)));
+            assertEquals(ApprovalRefusal.NOT_AN_APPROVER, refused.refusal());
+        });
+        assertEquals(0, warnings(), "the app's own check is used, so no warning");
+    }
+
+    @Test
+    void withoutApprovalLinksNothingIsAskedOrWarned() {
+        app(AppWithoutApprovalTypes.class).run(ctx -> assertNull(ctx.getStartupFailure()));
+        app(AppWithoutApproverCheck.class).run(ctx -> assertNull(ctx.getStartupFailure()));
+        assertEquals(0, warnings());
+    }
+
+    /** A new request, its e-mail to Cy, and what Cy sees when they open the Approve link. */
+    private ApprovalResult openedByCy(NotificationSettings settings, Approvals approvals) {
+        settings.connectChannels(TENANT, TestApp.tenant());
+        approvals.create(new NewApprovalRequest("print", TENANT, E1, REQ.userId(), RecordIdentifier.of("PR-9"),
+                AppLink.of("/print-requests/PR-9")));
+        await(Duration.ofSeconds(10), "the approver's e-mail", () -> mail.getReceivedMessages().length == 1);
+        try {
+            String body = ((String) mail.getReceivedMessages()[0].getContent()).replace("\r\n", "\n");
+            Matcher link = Pattern.compile("Approve: https://app\\.customer\\.example/approvals/link/([A-Za-z0-9_.-]+)")
+                    .matcher(body);
+            assertTrue(link.find(), body);
+            return approvals.open(link.group(1), new SignedInPerson(TENANT, CY.userId(), "Cy Lee"));
+        } catch (java.io.IOException | jakarta.mail.MessagingException e) {
+            throw new AssertionError(e);
+        }
+    }
+
     @Test
     void withoutTheKeyThereAreNoApprovalBeans() {
         app(App.class).run(ctx -> {
@@ -326,10 +449,14 @@ class ApprovalWiringTest {
     }
 
     private static String failure(Throwable t) {
+        return configFailure(t).getMessage();
+    }
+
+    private static NotificationsConfigException configFailure(Throwable t) {
         assertNotNull(t, "the app should not start");
         for (Throwable c = t; c != null; c = c.getCause()) {
-            if (c instanceof NotificationsConfigException) {
-                return c.getMessage();
+            if (c instanceof NotificationsConfigException e) {
+                return e;
             }
         }
         throw new AssertionError("not a config failure", t);

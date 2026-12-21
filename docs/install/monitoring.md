@@ -20,7 +20,7 @@ full list of codes, with what to do for each: `docs/errors/platform-error-codes.
 | `secret-store` | each secret named in `platform.monitoring.secrets` is in the secret store (the names only are shown) | no |
 | `login-system` | your login system's addresses (discovery and signing keys) answer, for the active login connection | no |
 | `licence` | the licence is there, signed, yours, started; how many days are left, grace, expired | no |
-| `channel-mail` | the mail settings are complete and the mail server can be reached (nothing is sent); it uses the settings the notifications sender uses (`platform.notifications.mail.*`: the port from the security when none is set, and with Microsoft 365 the default host and the sender mailbox) | no |
+| `channel-mail` | the mail settings are complete and the mail server can be reached (nothing is sent); it uses the settings the notifications sender uses (`platform.notifications.mail.*`: the port from the security when none is set, and with Microsoft 365 the default host and the sender mailbox); a server whose setting says `via-outbound` is reached the way the sender reaches it, through `platform.outbound.*` (address rules, the proxy and its sign-in), and a refusal by those rules is `MON_CHANNEL_OUTBOUND_REFUSED` with the outbound code | no |
 | `folder-<name>` | a folder exists, the app may read and write it, and its disk is not nearly full (warning 90 %, down 95 %) | if you set `required` |
 | `service-<name>` | another service the app uses answers on its health address | if you set `required` |
 | `integration-<id>` | each switched-on integration's other system answers (as on its health check) | **never** |
@@ -72,8 +72,17 @@ operating system, part of the configuration **with every secret removed** (passw
 and addresses stay), the latest check results, the last failures (code, reference, cause, time) and the database table
 versions, with a checksum of each part. It never holds document content, field values, tokens or secrets.
 
-The configuration part is an allow-list. Only application files, the command line and `spring.application.json` are
-read, never mounted secret files (config trees), a vault or config server, the environment or system properties. Only
+The configuration part is an allow-list. Only the app's own `application*.properties`, `.yml` and `.yaml` files in Spring
+Boot's default places (beside the app or in its `config` folder), the command line and `spring.application.json` are read,
+never mounted secret files (config trees), a vault or config server, the environment or system properties.
+
+**Files you import or keep somewhere else** (`spring.config.import`, `spring.config.additional-location`,
+`spring.config.location`) are left out since 1.4.0, because they may hold secrets under names the app does not recognise. To
+include one, give its file name: `platform.monitoring.support-bundle.include-imports=extra.yml,site-*.yml`. A file whose path
+contains `secret` or `vault` is never included. The bundle's `configuration-left-out.txt` lists the names of everything left
+out, so support can ask for a file; it holds no values.
+
+Of the values that are read, the role and secret IDs of a Vault login are removed like passwords. Only
 names starting with `platform.`, `spring.application.`, `server.` or `management.` are included. The app adds its own
 prefixes with `platform.monitoring.bundle-properties` (for example `myapp.`); never list a prefix that holds secrets.
 
@@ -95,3 +104,36 @@ With a metrics system (Micrometer), the app publishes `platform.monitoring.check
 2 down), `platform.monitoring.check.duration` per check, and `platform.integration.attempts` per integration and
 outcome. Each failure is one log line `code=… ref=… cause="…"`; Splunk and Datadog read these key=value fields
 (`docs/design/monitoring.md`).
+
+## 7. Exporting the metrics (Prometheus, OpenTelemetry)
+
+Spring Boot does the exporting; the app adds the registry it needs:
+
+- **Prometheus scrape:** `io.micrometer:micrometer-registry-prometheus` and `management.endpoints.web.exposure.include=health,prometheus`.
+  Put the endpoint on a management port reachable only from the monitoring network (`management.server.port=9090`): the
+  measures hold no values, but they show how busy each integration is. When it is on the app's own port the log says
+  `code=MON_METRICS_ON_APP_PORT`.
+- **OpenTelemetry push (OTLP over HTTP):** `io.micrometer:micrometer-registry-otlp` and
+  `management.otlp.metrics.export.url=https://otel-collector.corp.example:4318/v1/metrics` (Spring Boot's own settings:
+  headers, step, resource attributes). Behind a proxy, or to a collector with a certificate from your private CA, set
+  `platform.monitoring.metrics.otlp.via-outbound=true`: the push then goes through `platform.outbound.*` (proxy,
+  private CA, address rules).
+
+Every platform meter, with its type and tags (tags are names, never values):
+
+| Meter | Prometheus name | Type | Tags |
+|---|---|---|---|
+| `platform.monitoring.check.state` | `platform_monitoring_check_state` | gauge: 0 working, 1 problems, 2 down | `check`, `group` |
+| `platform.monitoring.check.duration` | `platform_monitoring_check_duration_seconds` | timer | `check`, `group` |
+| `platform.integration.attempts` | `platform_integration_attempts_total` | counter | `integration` (its ID), `outcome` |
+
+Rules on every exported meter, the app's own included:
+
+| Setting | Default | Meaning |
+|---|---|---|
+| `platform.monitoring.metrics.denied-tags` | none | More tag names to remove from every meter. `user`, `user.id`, `username`, `user.email`, `email`, `email.address`, `mail`, `principal`, `full.name` and `name.full` are always removed (`MON_METRIC_TAG_DENIED` in the log, once per meter). Names are compared in lower case without `.`, `_` and `-`, so `user_id`, `userId` and `user-id` are the same name. A common tag may not use one of these names. |
+| `platform.monitoring.metrics.common-tags.<name>` | none | A tag on every meter, for example `common-tags.installation=plant-7`; letters, digits and `. _ : -` only. |
+| `platform.monitoring.metrics.max-tag-values` | 500 | The most distinct values one tag of a platform meter takes; beyond that no new series is made (`MON_METRIC_TAGS_LIMITED`). |
+| `platform.monitoring.metrics.otlp.via-outbound` | `false` | The OTLP push through platform-outbound (needs `platform.outbound.installation`). |
+
+A value of a platform meter's tag that is not a plain name is exported as `invalid` (`MON_METRIC_TAG_INVALID`).

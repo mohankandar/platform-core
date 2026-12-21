@@ -25,8 +25,8 @@ public enum FailureCode implements com.documentplatform.errors.PlatformCode {
     MAIL_OAUTH_CREDENTIAL_INVALID("The app credential in the secret store is not a usable certificate with its private key", false),
     MAIL_OAUTH_TOKEN_REFUSED("Microsoft refused to issue a token for sending mail", false),
     MAIL_OAUTH_UNEXPECTED_REPLY("Microsoft sign-in replied in an unexpected way", false),
-    /** P059: the outbound rules (platform.outbound.*) refused the token request. */
-    MAIL_OUTBOUND_REFUSED("The outbound settings refused the call to Microsoft sign-in (address blocked, proxy sign-in refused or TLS failed)", false),
+    /** The outbound rules (platform.outbound.*) refused the mail server's connection or its token request. */
+    MAIL_OUTBOUND_REFUSED("The outbound settings refused the connection to the mail server or to Microsoft sign-in (address blocked, port 25 not allowed, proxy sign-in refused, or TLS to Microsoft sign-in failed)", false),
     MAIL_OAUTH_SEND_AS_NOT_ALLOWED("The app is not allowed to send as the sender mailbox (Exchange permission missing)", false),
     MAIL_SMTP_AUTH_DISABLED("SMTP AUTH is disabled for the sender mailbox", false),
 

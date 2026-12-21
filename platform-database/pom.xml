@@ -1,0 +1,46 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project xmlns="http://maven.apache.org/POM/4.0.0">
+    <modelVersion>4.0.0</modelVersion>
+    <parent>
+        <groupId>com.documentplatform.platform</groupId>
+        <artifactId>platform-core</artifactId>
+        <version>1.4.0</version>
+    </parent>
+    <artifactId>platform-database</artifactId>
+    <description>Safe connections to the app's PostgreSQL database (plain Java, no Spring; package
+        com.documentplatform.database): the address rule (a database on another machine only over TLS that checks the
+        server's certificate and name, sslmode=verify-full; nothing that replaces the driver's own check or names the
+        host in a parameter) and the time limits every connection carries (statement, idle in a transaction, no
+        answer). Used by platform-database-spring for the app's pools and by the setup and licence commands. Failures
+        are DATABASE_ codes; no address ever reaches a message. Also SchemaCheck (package
+        com.documentplatform.database.schema), the start-up check of a module's tables, with the module's own codes.</description>
+    <dependencies>
+        <!-- The common error-code standard: PlatformCode (texts in *.codes.properties next to each code enum). -->
+        <dependency>
+            <groupId>com.documentplatform.platform</groupId>
+            <artifactId>platform-errors</artifactId>
+            <version>${project.version}</version>
+        </dependency>
+
+        <dependency>
+            <groupId>org.junit.jupiter</groupId>
+            <artifactId>junit-jupiter</artifactId>
+            <version>${junit.version}</version>
+            <scope>test</scope>
+        </dependency>
+        <!-- A throwaway PostgreSQL for SchemaCheck's tests. -->
+        <dependency>
+            <groupId>org.testcontainers</groupId>
+            <artifactId>testcontainers-postgresql</artifactId>
+            <version>${testcontainers.version}</version>
+            <scope>test</scope>
+        </dependency>
+        <!-- The driver: to prove the address rule against its own reading of an address, and SchemaCheck's tests. -->
+        <dependency>
+            <groupId>org.postgresql</groupId>
+            <artifactId>postgresql</artifactId>
+            <version>${postgresql.version}</version>
+            <scope>test</scope>
+        </dependency>
+    </dependencies>
+</project>

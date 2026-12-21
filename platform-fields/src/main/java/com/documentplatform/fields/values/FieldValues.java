@@ -2,8 +2,11 @@ package com.documentplatform.fields.values;
 
 import com.documentplatform.crypto.CryptoException;
 import com.documentplatform.crypto.CustomerId;
+import com.documentplatform.crypto.KeyScope;
+import com.documentplatform.crypto.KeyScopes;
 import com.documentplatform.crypto.KeyService;
 import com.documentplatform.crypto.envelope.RecordCipher;
+import com.documentplatform.crypto.versions.KeyVersionsInUse;
 import com.documentplatform.crypto.fingerprint.Fingerprinter;
 import com.documentplatform.fields.FieldKey;
 import com.documentplatform.fields.FieldScope;
@@ -83,6 +86,8 @@ public final class FieldValues {
     private final LegalHolds holds;
     /** In the app's transaction ({@link #in}): erasing is refused. */
     private final boolean bound;
+    /** Which key new sealed values of an entity go under ({@link #withKeyScopes}). */
+    private final KeyScopes scopes;
 
     /** Without legal holds: {@link #erase} is refused for no record. */
     public FieldValues(CustomerId customer, FieldStore definitions, ValueStore store, KeyService keys, Clock clock) {
@@ -92,12 +97,14 @@ public final class FieldValues {
     /** With the app's legal hold check, asked by {@link #erase}. */
     public FieldValues(CustomerId customer, FieldStore definitions, ValueStore store, KeyService keys, Clock clock,
                        LegalHolds holds) {
-        this(customer, definitions, store, clock, holds, Objects.requireNonNull(keys, "keys"), false);
+        this(customer, definitions, store, clock, holds, Objects.requireNonNull(keys, "keys"), false,
+                KeyScopes.customerOnly());
     }
 
     private FieldValues(CustomerId customer, FieldStore definitions, ValueStore store, Clock clock, LegalHolds holds,
-                        KeyService keys, boolean bound) {
+                        KeyService keys, boolean bound, KeyScopes scopes) {
         this.bound = bound;
+        this.scopes = Objects.requireNonNull(scopes, "scopes");
         this.customer = Objects.requireNonNull(customer, "customer");
         this.definitions = Objects.requireNonNull(definitions, "definitions");
         this.store = Objects.requireNonNull(store, "store");
@@ -120,7 +127,8 @@ public final class FieldValues {
     /** {@link #withoutKeyService(CustomerId, FieldStore, ValueStore, Clock)} with the app's legal hold check. */
     public static FieldValues withoutKeyService(CustomerId customer, FieldStore definitions, ValueStore store,
                                                 Clock clock, LegalHolds holds) {
-        return new FieldValues(customer, definitions, store, clock, holds, (KeyService) null, false);
+        return new FieldValues(customer, definitions, store, clock, holds, (KeyService) null, false,
+                KeyScopes.customerOnly());
     }
 
     private KeyService keys() {
@@ -194,7 +202,22 @@ public final class FieldValues {
         } catch (UnsupportedOperationException e) {
             fields = definitions;
         }
-        return new FieldValues(customer, fields, joined, clock, holds, keys, true);
+        return new FieldValues(customer, fields, joined, clock, holds, keys, true, scopes);
+    }
+
+    /**
+     * These field values with new sealed values of each entity under the key {@code scopes} names: with
+     * {@link KeyScopes#perEntity()}, a new record envelope goes under its entity's own key, and {@link #rewrap} moves a
+     * record from the customer's key to its entity's. A record keeps the key it has until it is moved; records under the
+     * customer's key still open. The default is {@link KeyScopes#customerOnly()}, as before entity keys.
+     */
+    public FieldValues withKeyScopes(KeyScopes scopes) {
+        return new FieldValues(customer, definitions, store, clock, holds, keys, bound, scopes);
+    }
+
+    /** The key scope of a record: its entity's when the scopes say so, else the customer's. */
+    private KeyScope scope(RecordRef ref) {
+        return scopes.forEntity(customer, ref.scope().entity());
     }
 
     /** For {@code FieldDefinitions}: values exist for a field once any record holds one. */
@@ -238,7 +261,7 @@ public final class FieldValues {
                 StoredRecord record = new StoredRecord(UUID.randomUUID(), customer.value(), candidate,
                         drafts.identities.isEmpty() ? null : drafts.identities.get(0), sealed.envelope, 1, now, now,
                         sealed.rows);
-                ValueStore.Inserted inserted = store.insert(record);
+                ValueStore.Inserted inserted = store.insert(stamped(record));
                 if (inserted.created()) {
                     return new Claim(candidate, true, true);
                 }
@@ -295,7 +318,8 @@ public final class FieldValues {
             }
             String identity = identityOf(set, sealed.rows);
             try {
-                return store.replace(current.with(identity, sealed.envelope, clock.instant(), sealed.rows)).version();
+                return store.replace(stamped(current.with(identity, sealed.envelope, clock.instant(), sealed.rows)))
+                        .version();
             } catch (FieldValuesException e) {
                 if (e.code() != FieldValuesError.VALUES_CHANGED_MEANWHILE) {
                     throw e;
@@ -307,18 +331,67 @@ public final class FieldValues {
     }
 
     /**
-     * Moves the record's envelope to the latest version of the customer's wrapping key (before an old version is
-     * switched off). The sealed values stay as they are. Returns false if there was nothing to do.
+     * Moves the record's envelope to the latest version of its key (before an old version is switched off), and, with
+     * per-entity key scopes ({@link #withKeyScopes}), from the customer's key to its entity's. The sealed values stay
+     * as they are. Returns false if there was nothing to do.
      */
     public boolean rewrap(RecordRef ref) {
         StoredRecord current = mine(store.find(ref).orElseThrow(() -> unknown(ref)));
-        if (current.envelope() == null
-                || cipher().keyVersion(current.envelope()) == keys().wrappingKey(customer).latest()) {
+        KeyScope target = scope(ref);
+        if (current.envelope() == null) {
             return false;
         }
-        String again = cipher().rewrap(customer, current.envelope());
-        store.replace(current.with(current.identity(), again, clock.instant(), current.values()));
+        if (RecordCipher.keyOf(current.envelope()).equals(target)
+                && cipher().keyVersion(current.envelope()) == keys().wrappingKey(target).latest()) {
+            if (current.wrapVersion() > 0) {
+                return false;
+            }
+            // Written before the store kept the envelope's key and version: record them, so the record counts.
+            store.replace(stamped(current));
+            return true;
+        }
+        String again = cipher().rewrap(target, current.envelope());
+        store.replace(stamped(current.with(current.identity(), again, clock.instant(), current.values())));
         return true;
+    }
+
+    /** The record with its envelope's wrap key and version, as the store keeps them beside the envelope. */
+    private StoredRecord stamped(StoredRecord r) {
+        if (r.envelope() == null) {
+            return r.withWrapKey(null, 0);
+        }
+        return r.withWrapKey(RecordCipher.keyOf(r.envelope()).entity().orElse(null), cipher().keyVersion(r.envelope()));
+    }
+
+    /**
+     * Which key versions this customer's record envelopes still use ({@code case-fields}): the oldest version per key
+     * and how many records use it, and how many records were written before the store kept their key version (a
+     * {@link #rewrap} records it). For the daily key versions check and the raise of a key's lowest version. Counts only.
+     */
+    public KeyVersionsInUse keyVersionsInUse() {
+        return new KeyVersionsInUse() {
+            @Override
+            public String name() {
+                return "case-fields";
+            }
+
+            @Override
+            public Report report() {
+                java.util.Map<KeyScope, ValueStore.WrapCount> oldest = new java.util.LinkedHashMap<>();
+                long unknown = 0;
+                for (ValueStore.WrapCount c : store.wrapCounts(customer.value())) {
+                    if (c.version() == 0) {
+                        unknown += c.count();
+                        continue;
+                    }
+                    KeyScope key = c.entity() == null ? KeyScope.customer(customer)
+                            : KeyScope.entity(customer, c.entity());
+                    oldest.merge(key, c, (a, b) -> a.version() <= b.version() ? a : b);
+                }
+                return new Report(oldest.entrySet().stream()
+                        .map(e -> new InUse(e.getKey(), e.getValue().version(), e.getValue().count())).toList(), unknown);
+            }
+        };
     }
 
     /**
@@ -450,7 +523,7 @@ public final class FieldValues {
                 toOpen.add(new RecordCipher.StoredKey(recordContext(ref), records[i].envelope()));
             }
         }
-        List<RecordCipher.OpenedKey> opened = toOpen.isEmpty() ? List.of() : cipher().openKeys(customer, toOpen);
+        List<RecordCipher.OpenedKey> opened = openKeys(sealed.stream().map(all::get).toList(), toOpen);
         try {
             RecordCipher.OpenedKey[] keyOf = new RecordCipher.OpenedKey[out.length];
             for (int n = 0; n < opened.size(); n++) {
@@ -474,6 +547,41 @@ public final class FieldValues {
             opened.forEach(RecordCipher.OpenedKey::close);
         }
         return List.of(out);
+    }
+
+    /**
+     * The keys of records to open, in the order given: one {@link RecordCipher#openKeys} per key scope among them (one
+     * scope when they all are of one entity, or the scopes are the customer's).
+     */
+    private List<RecordCipher.OpenedKey> openKeys(List<RecordRef> refs, List<RecordCipher.StoredKey> toOpen) {
+        if (toOpen.isEmpty()) {
+            return List.of();
+        }
+        Map<KeyScope, List<Integer>> byScope = new java.util.LinkedHashMap<>();
+        for (int i = 0; i < refs.size(); i++) {
+            byScope.computeIfAbsent(scope(refs.get(i)), k -> new ArrayList<>()).add(i);
+        }
+        RecordCipher.OpenedKey[] out = new RecordCipher.OpenedKey[toOpen.size()];
+        boolean done = false;
+        try {
+            for (Map.Entry<KeyScope, List<Integer>> e : byScope.entrySet()) {
+                List<RecordCipher.OpenedKey> got = cipher().openKeys(e.getKey(),
+                        e.getValue().stream().map(toOpen::get).toList());
+                for (int n = 0; n < got.size(); n++) {
+                    out[e.getValue().get(n)] = got.get(n);
+                }
+            }
+            done = true;
+            return List.of(out);
+        } finally {
+            if (!done) {
+                for (RecordCipher.OpenedKey k : out) {
+                    if (k != null) {
+                        k.close();
+                    }
+                }
+            }
+        }
     }
 
     /**
@@ -678,7 +786,7 @@ public final class FieldValues {
         if (!anySensitive) {
             return new Sealed(envelope, plainRows(drafts));
         }
-        try (RecordCipher.RecordKey key = cipher().newKey(customer, recordContext(ref))) {
+        try (RecordCipher.RecordKey key = cipher().newKey(scope(ref), recordContext(ref))) {
             return new Sealed(key.envelope(), rows(drafts, key));
         }
     }
@@ -694,8 +802,8 @@ public final class FieldValues {
             return new Sealed(current.envelope(), sorted(rows));
         }
         try (RecordCipher.RecordKey key = current.envelope() == null
-                ? cipher().newKey(customer, recordContext(current.ref()))
-                : cipher().openKey(customer, recordContext(current.ref()), current.envelope())) {
+                ? cipher().newKey(scope(current.ref()), recordContext(current.ref()))
+                : cipher().openKey(scope(current.ref()), recordContext(current.ref()), current.envelope())) {
             List<StoredValue> rows = new ArrayList<>(fingerprinted(current.ref().scope(), kept, needFingerprint, key));
             rows.addAll(rows(drafts, key));
             return new Sealed(key.envelope(), sorted(rows));
@@ -775,7 +883,7 @@ public final class FieldValues {
             }
         }
         if (!compareSensitive.isEmpty()) {
-            try (RecordCipher.RecordKey key = cipher().openKey(customer, recordContext(current.ref()),
+            try (RecordCipher.RecordKey key = cipher().openKey(scope(current.ref()), recordContext(current.ref()),
                     current.envelope())) {
                 for (FieldKey k : compareSensitive) {
                     List<String> normalised = new ArrayList<>();
@@ -798,7 +906,8 @@ public final class FieldValues {
             return new Claim(current.ref(), false, false);
         }
         Sealed sealed = sealOnto(set, current, current.values(), added);
-        store.replace(current.with(identityOf(set, sealed.rows), sealed.envelope, clock.instant(), sealed.rows));
+        store.replace(stamped(current.with(identityOf(set, sealed.rows), sealed.envelope, clock.instant(),
+                sealed.rows)));
         return new Claim(current.ref(), false, true);
     }
 
@@ -819,7 +928,7 @@ public final class FieldValues {
         StoredRecord r = mine(store.find(Objects.requireNonNull(ref, "ref")).orElseThrow(() -> unknown(ref)));
         FieldSet set = fields(ref.scope());
         RecordCipher.RecordKey key = open && anySensitive(r)
-                ? cipher().openKey(customer, recordContext(ref), r.envelope()) : null;
+                ? cipher().openKey(scope(ref), recordContext(ref), r.envelope()) : null;
         try {
             return values(r, set, key);
         } finally {

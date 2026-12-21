@@ -107,6 +107,18 @@ class DiagnosticBundleTest {
     }
 
     @Test
+    void theSourcesLeftOutAreListedByNameOnly() throws Exception {
+        ByteArrayOutputStream sink = new ByteArrayOutputStream();
+        DiagnosticBundle.Written w = DiagnosticBundle.build(sink, new DiagnosticBundle.Inputs(Map.of(), Map.of(),
+                List.of(), List.of(), Map.of(), List.of("Config resource 'file [/etc/app/extra.yml]'",
+                "configserver:https://svc:Url-Pw-Planted-9@config.example")));
+        assertTrue(w.entries().contains("configuration-left-out.txt"), w.entries().toString());
+        String left = new String(unzip(sink.toByteArray()).get("configuration-left-out.txt"), StandardCharsets.UTF_8);
+        assertTrue(left.contains("/etc/app/extra.yml"), left);
+        assertFalse(left.contains("Url-Pw-Planted-9"), left);
+    }
+
+    @Test
     void aBundleHasASizeLimit() throws Exception {
         Map<String, String> big = new LinkedHashMap<>();
         for (int i = 0; i < 20_000; i++) big.put("app.setting." + i, "value-" + i);

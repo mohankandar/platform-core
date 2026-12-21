@@ -34,6 +34,8 @@ AWS KMS and Azure Key Vault: only the interface for now (section 5).
 - Each customer has two keys in the key service, never exportable, never in plaintext backups:
   - the **wrapping key** `customer-<32 hex>`: wraps data keys;
   - the **fingerprint key** `customer-<32 hex>-fp`: computes fingerprints.
+  Since 1.4.0 a customer can also have one **wrapping key per entity**, `customer-<32 hex>-e-<32 hex entity>`
+  (`docs/design/entity-keys.md`); the fingerprint key stays one per customer.
   The prefix (`customer-`) is a setting, so one Vault can serve several installations with different prefixes.
 - **Data keys:** a new random 256-bit key for every value, every record envelope and every stream, from the key service
   (`datakey/plaintext`); only its wrapped form is stored. The plaintext data key lives in memory for the one
@@ -175,7 +177,7 @@ WARNING lines when a login token cannot be revoked. Redirects are never followed
 
 ## 7. Vault set-up
 
-Transit at `transit/`, KV version 2 at `secret/` (both are settings), the AppRole method at `approle/`. The two
+Transit at `transit/`, KV version 2 at `secret/` (both are settings), the AppRole method at `approle/`. The four
 policies (the same text is used by the tests, `platform-crypto/src/test/resources/vault/`):
 
 ```hcl
@@ -183,6 +185,7 @@ policies (the same text is used by the tests, `platform-crypto/src/test/resource
 path "transit/datakey/plaintext/customer-*" { capabilities = ["update"] }
 path "transit/decrypt/customer-*"           { capabilities = ["update"] }
 path "transit/rewrap/customer-*"            { capabilities = ["update"] }
+path "transit/encrypt/customer-*"           { capabilities = ["update"] }
 path "transit/hmac/customer-*"              { capabilities = ["update"] }
 path "transit/keys/customer-*"              { capabilities = ["read"] }
 path "secret/data/platform/*"               { capabilities = ["read"] }
@@ -197,9 +200,17 @@ path "transit/keys/+/rotate"                  { capabilities = ["update"] }
 # to the offboarding run; never to the set-up step or the app.
 path "transit/keys/+"                         { capabilities = ["read", "delete"] }
 path "transit/keys/+/config"                  { capabilities = ["update"] }
+path "transit/keys"                           { capabilities = ["list"] }
+
+# platform-crypto-raise: the app's raise command only (KeyVersionRaise, docs/design/entity-keys.md section 7a). Reads
+# the key and may change min_decryption_version and no other setting; never to the app.
+path "transit/keys/+"                         { capabilities = ["read"] }
+path "transit/keys/+/config"                  { capabilities = ["update"]
+                                                allowed_parameters = { "min_decryption_version" = [] } }
 ```
 
-Retiring a version (`transit/keys/<name>/config`, `min_decryption_version`) is an operator action with an admin token.
+Retiring a version (`transit/keys/<name>/config`, `min_decryption_version`) goes through `KeyVersionRaise` with the
+raise policy (since 1.4.0), which refuses while stored data or backups still need the old version.
 App login: AppRole (role with `token_policies = platform-crypto-app`) is recommended for servers; a token file kept up
 to date by Vault Agent or the orchestrator is the alternative; a plain token for local runs. The app builds:
 
@@ -346,7 +357,8 @@ record, value, document and backup of that customer unreadable. The offboarding 
     "keyService": "vault-transit",
     "keys": [
       {"role": "WRAPPING", "name": "customer-<hex>", "versions": "1-3", "state": "DESTROYED"},
-      {"role": "FINGERPRINT", "name": "customer-<hex>-fp", "versions": "1-1", "state": "DESTROYED"}
+      {"role": "FINGERPRINT", "name": "customer-<hex>-fp", "versions": "1-1", "state": "DESTROYED"},
+      {"role": "ENTITY_WRAPPING", "name": "customer-<hex>-e-<entity hex>", "versions": "1-1", "state": "DESTROYED"}
     ],
     "destroyedAt": "2026-11-22T10:15:30Z",
     "liveDataDestroyedOn": "2026-11-22",

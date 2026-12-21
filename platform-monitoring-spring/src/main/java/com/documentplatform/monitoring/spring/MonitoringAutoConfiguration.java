@@ -82,7 +82,7 @@ public class MonitoringAutoConfiguration {
                                                 MonitoringProperties properties) {
         AppVersions none = java.util.Map::of;
         return new DiagnosticBundles(status, env, ds.getIfUnique(), app.getIfAvailable(() -> none),
-                properties.getBundleProperties());
+                properties.getBundleProperties(), properties.getSupportBundle().getIncludeImports());
     }
 
     /** Readiness and the dependency list, with Actuator. */

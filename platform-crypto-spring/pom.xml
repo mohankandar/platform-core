@@ -4,7 +4,7 @@
     <parent>
         <groupId>com.documentplatform.platform</groupId>
         <artifactId>platform-core</artifactId>
-        <version>1.4.0-SNAPSHOT</version>
+        <version>1.4.0</version>
     </parent>
     <artifactId>platform-crypto-spring</artifactId>
     <description>Spring Boot wiring for platform-crypto: validated configuration properties (platform.crypto: Vault
@@ -14,6 +14,12 @@
     <dependencies>
         <dependency>
             <groupId>com.documentplatform.platform</groupId>
+            <artifactId>platform-monitoring</artifactId>
+            <version>${project.version}</version>
+            <optional>true</optional>
+        </dependency>
+        <dependency>
+            <groupId>com.documentplatform.platform</groupId>
             <artifactId>platform-crypto</artifactId>
             <version>${project.version}</version>
         </dependency>
@@ -21,6 +27,19 @@
             <groupId>org.springframework.boot</groupId>
             <artifactId>spring-boot-autoconfigure</artifactId>
             <version>${spring.boot.version}</version>
+        </dependency>
+        <!-- Entity keys: the readiness hook for activation, and the start-up check of the active entities. -->
+        <dependency>
+            <groupId>com.documentplatform.platform</groupId>
+            <artifactId>platform-identity-core</artifactId>
+            <version>${project.version}</version>
+            <optional>true</optional>
+        </dependency>
+        <dependency>
+            <groupId>com.documentplatform.platform</groupId>
+            <artifactId>platform-identity-jdbc</artifactId>
+            <version>${project.version}</version>
+            <optional>true</optional>
         </dependency>
         <!-- Health indicator only when the app uses Actuator. -->
         <dependency>
@@ -33,6 +52,12 @@
         <dependency>
             <groupId>com.documentplatform.platform</groupId>
             <artifactId>platform-crypto-testkit</artifactId>
+            <version>${project.version}</version>
+            <scope>test</scope>
+        </dependency>
+        <dependency>
+            <groupId>com.documentplatform.platform</groupId>
+            <artifactId>platform-identity-testkit</artifactId>
             <version>${project.version}</version>
             <scope>test</scope>
         </dependency>

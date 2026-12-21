@@ -34,6 +34,7 @@ import org.springframework.core.env.Environment;
 @AutoConfiguration
 @ConditionalOnProperty(prefix = CryptoProperties.PREFIX, name = "enabled", havingValue = "true", matchIfMissing = true)
 @EnableConfigurationProperties(CryptoProperties.class)
+@org.springframework.context.annotation.Import(EntityKeysConfiguration.class)
 public class CryptoAutoConfiguration {
 
     /** The Vault side: only when the app has no key service of its own. */

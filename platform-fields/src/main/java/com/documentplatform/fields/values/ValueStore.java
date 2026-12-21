@@ -101,4 +101,18 @@ public interface ValueStore extends FieldValuesCheck {
         throw new UnsupportedOperationException(getClass().getName() + " cannot join the app's transaction: "
                 + "implement ValueStore.joined");
     }
+
+    /**
+     * How many of the customer's records with an envelope use each wrap key and version: one row per key ({@code entity},
+     * null for the customer's own) and version, and one row with version 0 for records whose version is not known.
+     * Counts only; the daily key versions check and the raise of a key's lowest version read it.
+     */
+    default List<WrapCount> wrapCounts(UUID customer) {
+        throw new UnsupportedOperationException(getClass().getName() + " does not say which key versions it uses: "
+                + "implement ValueStore.wrapCounts");
+    }
+
+    /** Records under one wrap key and version; version 0 = not known. */
+    record WrapCount(UUID entity, int version, long count) {
+    }
 }

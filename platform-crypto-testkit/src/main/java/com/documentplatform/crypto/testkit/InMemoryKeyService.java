@@ -4,6 +4,7 @@ import com.documentplatform.crypto.CryptoError;
 import com.documentplatform.crypto.CryptoException;
 import com.documentplatform.crypto.CustomerId;
 import com.documentplatform.crypto.KeyDestruction;
+import com.documentplatform.crypto.KeyScope;
 import com.documentplatform.crypto.KeyService;
 import com.documentplatform.crypto.Unwrapped;
 
@@ -29,7 +30,9 @@ import java.util.regex.Pattern;
  * A key service in memory, for the apps' tests: the same behaviour as the Vault one (per-customer wrapping and
  * fingerprint keys, versions, rotation, a lowest usable version, rewrap) and the same failure codes. The test can
  * make it fail: {@link #down(boolean)} (unreachable), {@link #denied(boolean)} (permission denied). Keys exist only
- * after {@link #createKeys} (or with {@link #createKeysOnDemand()}). Test scope only: its keys live in this JVM.
+ * after {@link #createKeys} (or with {@link #createKeysOnDemand()}). It has keys per entity
+ * ({@link KeyService#entityKeys()}), created with {@link #createKeys(KeyScope)}. Test scope only: its keys live in
+ * this JVM.
  */
 public final class InMemoryKeyService implements KeyService {
 
@@ -40,7 +43,9 @@ public final class InMemoryKeyService implements KeyService {
     private final SecureRandom random = new SecureRandom();
     private final Map<CustomerId, Keys> wrapping = new ConcurrentHashMap<>();
     private final Map<CustomerId, Keys> fingerprinting = new ConcurrentHashMap<>();
+    private final Map<KeyScope, Keys> entityWrapping = new ConcurrentHashMap<>();
     private final java.util.Set<CustomerId> destroyed = ConcurrentHashMap.newKeySet();
+    private final EntityKeys entities = new Entities();
     private volatile boolean down;
     private volatile boolean denied;
     private volatile boolean onDemand;
@@ -81,6 +86,21 @@ public final class InMemoryKeyService implements KeyService {
                 throw new IllegalArgumentException("No such version");
             }
             k.lowestUsable = version;
+        }
+    }
+
+    @Override
+    public void raiseLowestUsable(KeyScope scope, int version) {
+        if (scope.isEntity()) {
+            Keys k = entityKeys(scope.customer(), scope.entity().orElseThrow());
+            synchronized (k) {
+                if (version < 1 || version > k.versions.size()) {
+                    throw new IllegalArgumentException("No such version");
+                }
+                k.lowestUsable = version;
+            }
+        } else {
+            setLowestUsable(scope.customer(), version);
         }
     }
 
@@ -164,7 +184,10 @@ public final class InMemoryKeyService implements KeyService {
     }
 
     private byte[] unwrapped(CustomerId customer, String wrapped) {
-        Keys k = keys(wrapping, customer, "wrapping");
+        return opened(keys(wrapping, customer, "wrapping"), version -> aad(customer, version), wrapped);
+    }
+
+    private static byte[] opened(Keys k, java.util.function.IntFunction<byte[]> aad, String wrapped) {
         Matcher m = parse(wrapped);
         int version = Integer.parseInt(m.group(1));
         byte[] kek;
@@ -187,7 +210,7 @@ public final class InMemoryKeyService implements KeyService {
         b.get(nonce);
         byte[] sealed = new byte[b.remaining()];
         b.get(sealed);
-        return gcm(Cipher.DECRYPT_MODE, kek, nonce, aad(customer, version), sealed);
+        return gcm(Cipher.DECRYPT_MODE, kek, nonce, aad.apply(version), sealed);
     }
 
     @Override
@@ -252,7 +275,7 @@ public final class InMemoryKeyService implements KeyService {
     }
 
     /**
-     * Removes the customer's two keys with all their versions: afterwards unwrap, rewrap, new data keys and
+     * Removes the customer's keys (its two keys and every entity's wrapping key) with all their versions: afterwards unwrap, rewrap, new data keys and
      * fingerprints give {@link CryptoError#CRYPTO_KEY_MISSING} ("destroyed"), as with Vault. {@link #denied(boolean)}
      * stands for the runtime policy, which cannot destroy (nothing is destroyed then).
      */
@@ -264,13 +287,18 @@ public final class InMemoryKeyService implements KeyService {
         keys.add(destroy(wrapping, customer, KeyDestruction.Role.WRAPPING, "customer-" + customer.hex()));
         keys.add(destroy(fingerprinting, customer, KeyDestruction.Role.FINGERPRINT, "customer-" + customer.hex()
                 + "-fp"));
+        List<KeyScope> ofCustomer = entityWrapping.keySet().stream().filter(s -> s.customer().equals(customer))
+                .sorted(java.util.Comparator.comparing(KeyScope::entityHex)).toList();
+        for (KeyScope s : ofCustomer) {
+            keys.add(destroy(entityWrapping, s, KeyDestruction.Role.ENTITY_WRAPPING, "customer-" + customer.hex()
+                    + "-e-" + s.entityHex()));
+        }
         destroyed.add(customer);
         return new KeyDestruction(customer, ID, keys, java.time.Instant.now());
     }
 
-    private static KeyDestruction.Key destroy(Map<CustomerId, Keys> map, CustomerId customer, KeyDestruction.Role role,
-                                              String name) {
-        Keys k = map.remove(customer);
+    private static <K> KeyDestruction.Key destroy(Map<K, Keys> map, K owner, KeyDestruction.Role role, String name) {
+        Keys k = map.remove(owner);
         if (k == null) {
             return KeyDestruction.Key.absent(role, name);
         }
@@ -279,6 +307,129 @@ public final class InMemoryKeyService implements KeyService {
             k.versions.forEach(key -> Arrays.fill(key, (byte) 0));
             return KeyDestruction.Key.destroyed(role, name, latest);
         }
+    }
+
+    @Override
+    public java.util.Optional<EntityKeys> entityKeys() {
+        return java.util.Optional.of(entities);
+    }
+
+    /** The keys per entity: the same rules as the customer's wrapping key, each entity with keys of its own. */
+    private final class Entities implements EntityKeys {
+
+        @Override
+        public void create(CustomerId customer, java.util.UUID entity) {
+            gate();
+            destroyed.remove(customer);
+            entityWrapping.computeIfAbsent(KeyScope.entity(customer, entity), s -> first());
+        }
+
+        @Override
+        public KeyVersions versions(CustomerId customer, java.util.UUID entity) {
+            gate();
+            return entityKeys(customer, entity).state();
+        }
+
+        @Override
+        public DataKey newDataKey(CustomerId customer, java.util.UUID entity) {
+            gate();
+            Keys k = entityKeys(customer, entity);
+            byte[] dataKey = new byte[32];
+            random.nextBytes(dataKey);
+            int version;
+            byte[] kek;
+            synchronized (k) {
+                version = k.versions.size();
+                kek = k.versions.get(version - 1);
+            }
+            return new DataKey(dataKey, InMemoryKeyService.this.wrap(aad(customer, entity, version), version, kek,
+                    dataKey), version);
+        }
+
+        @Override
+        public byte[] unwrap(CustomerId customer, java.util.UUID entity, String wrapped) {
+            gate();
+            return opened(entityKeys(customer, entity), aadFor(customer, entity), wrapped);
+        }
+
+        /** One call for the whole batch, as Vault Transit's {@code batch_input}. */
+        @Override
+        public List<Unwrapped> unwrapAll(CustomerId customer, java.util.UUID entity, List<String> wrapped) {
+            if (wrapped.isEmpty()) {
+                return List.of();
+            }
+            gate();
+            Keys k = entityKeys(customer, entity);
+            List<Unwrapped> out = new ArrayList<>(wrapped.size());
+            for (String item : wrapped) {
+                try {
+                    out.add(Unwrapped.opened(opened(k, aadFor(customer, entity), item)));
+                } catch (CryptoException e) {
+                    out.add(Unwrapped.failed(e));
+                }
+            }
+            return List.copyOf(out);
+        }
+
+        @Override
+        public String rewrap(CustomerId customer, java.util.UUID entity, String wrapped) {
+            byte[] dataKey = unwrap(customer, entity, wrapped);
+            try {
+                return wrapLatest(customer, entity, dataKey);
+            } finally {
+                Arrays.fill(dataKey, (byte) 0);
+            }
+        }
+
+        @Override
+        public String wrap(CustomerId customer, java.util.UUID entity, byte[] dataKey) {
+            gate();
+            return wrapLatest(customer, entity, dataKey);
+        }
+
+        private String wrapLatest(CustomerId customer, java.util.UUID entity, byte[] dataKey) {
+            Keys k = entityKeys(customer, entity);
+            synchronized (k) {
+                int latest = k.versions.size();
+                return InMemoryKeyService.this.wrap(aad(customer, entity, latest), latest,
+                        k.versions.get(latest - 1), dataKey);
+            }
+        }
+
+        @Override
+        public int rotate(CustomerId customer, java.util.UUID entity) {
+            gate();
+            return add(entityKeys(customer, entity));
+        }
+
+        @Override
+        public int versionOf(String wrapped) {
+            return InMemoryKeyService.this.versionOf(wrapped);
+        }
+    }
+
+    private Keys entityKeys(CustomerId customer, java.util.UUID entity) {
+        java.util.Objects.requireNonNull(customer, "customer");
+        KeyScope scope = KeyScope.entity(customer, entity);
+        if (destroyed.contains(customer)) {
+            throw new CryptoException(CryptoError.CRYPTO_KEY_MISSING, scope + " has no wrapping key: it was destroyed");
+        }
+        if (onDemand) {
+            entityWrapping.computeIfAbsent(scope, s -> first());
+        }
+        Keys k = entityWrapping.get(scope);
+        if (k == null) {
+            throw new CryptoException(CryptoError.CRYPTO_KEY_MISSING, scope + " has no wrapping key");
+        }
+        return k;
+    }
+
+    private static java.util.function.IntFunction<byte[]> aadFor(CustomerId customer, java.util.UUID entity) {
+        return version -> aad(customer, entity, version);
+    }
+
+    private static byte[] aad(CustomerId customer, java.util.UUID entity, int version) {
+        return ("in-memory|" + customer + "|entity " + entity + "|v" + version).getBytes(StandardCharsets.UTF_8);
     }
 
     @Override
@@ -347,9 +498,13 @@ public final class InMemoryKeyService implements KeyService {
     }
 
     private String wrap(CustomerId customer, int version, byte[] kek, byte[] dataKey) {
+        return wrap(aad(customer, version), version, kek, dataKey);
+    }
+
+    private String wrap(byte[] aad, int version, byte[] kek, byte[] dataKey) {
         byte[] nonce = new byte[12];
         random.nextBytes(nonce);
-        byte[] sealed = gcm(Cipher.ENCRYPT_MODE, kek, nonce, aad(customer, version), dataKey);
+        byte[] sealed = gcm(Cipher.ENCRYPT_MODE, kek, nonce, aad, dataKey);
         byte[] all = ByteBuffer.allocate(12 + sealed.length).put(nonce).put(sealed).array();
         return "mem:v" + version + ":" + Base64.getUrlEncoder().withoutPadding().encodeToString(all);
     }

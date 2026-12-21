@@ -113,20 +113,43 @@ final class BuiltInChecks {
     /**
      * The mail check from notifications-spring's checked settings (P039, monitoring-34): the same host, port (from the
      * security when not set: 587, 465 or 25) and sender as the sender uses, Microsoft 365 included (its default host,
-     * and the sender mailbox as the from-address).
+     * and the sender mailbox as the from-address). A server whose setting says via-outbound is checked over the sender's
+     * own connection (notifications-spring's {@code SocketTransport}: address guard, proxy with its sign-in).
+     * It is the base transport, not the sender's per-server wrapper (port 25 without {@code allow-port-25}): start-up
+     * already refuses that setting, and via-outbound without a transport stops notifications-spring, so the direct
+     * fallback below is only for an app without via-outbound.
      */
     static final class Mail {
         static void add(List<DependencyCheck> out, ListableBeanFactory beans) {
             var config = unique(beans, com.documentplatform.notifications.spring.internal.NotificationsConfig.class);
             if (config == null) return;
-            config.mail().ifPresent(m -> add(out, "mail", m));
-            config.mailServers().forEach((name, m) -> add(out, "mail-" + name, m.server())); // P056
+            var sockets = unique(beans, com.documentplatform.notifications.transport.SocketTransport.class);
+            config.mail().ifPresent(m -> add(out, "mail", m, config, sockets));
+            config.mailServers().forEach((name, m) -> add(out, "mail-" + name, m.server(), config, sockets)); // P056
         }
 
         private static void add(List<DependencyCheck> out, String name,
-                                com.documentplatform.notifications.email.MailServer m) {
-            out.add(com.documentplatform.monitoring.checks.ChannelCheck.mail(name, Map.of("host", m.host(),
-                    "from-address", m.fromAddress() == null ? "" : m.fromAddress()), m.host(), m.port()));
+                                com.documentplatform.notifications.email.MailServer m,
+                                com.documentplatform.notifications.spring.internal.NotificationsConfig config,
+                                com.documentplatform.notifications.transport.SocketTransport sockets) {
+            Map<String, String> settings = Map.of("host", m.host(),
+                    "from-address", m.fromAddress() == null ? "" : m.fromAddress());
+            if (sockets != null && config.outboundMail(m).isPresent()) {
+                out.add(com.documentplatform.monitoring.checks.ChannelCheck.mail(name, settings, m.host(), m.port(),
+                        (host, port, timeout) -> {
+                            try {
+                                return sockets.open(host, port, timeout);
+                            } catch (com.documentplatform.notifications.transport.HttpTransport.Failed f) {
+                                if (f.kind() == com.documentplatform.notifications.transport.HttpTransport.Failed
+                                        .Kind.REFUSED) {
+                                    throw new com.documentplatform.monitoring.checks.ChannelCheck.Refused(f.reason());
+                                }
+                                throw f;
+                            }
+                        }));
+            } else {
+                out.add(com.documentplatform.monitoring.checks.ChannelCheck.mail(name, settings, m.host(), m.port()));
+            }
         }
     }
 

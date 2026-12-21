@@ -40,7 +40,23 @@ public record NotificationsConfig(Optional<MailServer> mail, Map<String, MailFor
                                   RetryPolicy retry, Duration lease, Duration retention, Duration tickInterval,
                                   Duration pollInterval, int batchSize, Optional<ApprovalLinksConfig> approvals,
                                   Map<String, MicrosoftOAuth> outboundSignIns, boolean webhooksViaOutbound,
-                                  List<String> notes) {
+                                  Map<String, OutboundMail> outboundMail, List<String> notes) {
+
+    /**
+     * A mail server whose connection follows platform.outbound.*, with whether it may be on port 25.
+     *
+     * @param setting the setting's name, {@code mail} or {@code mail-servers.<name>}
+     */
+    public record OutboundMail(String setting, MailServer server, boolean allowPort25) {
+    }
+
+    /** The outbound settings of this server's connection, if its setting says via-outbound. */
+    public Optional<OutboundMail> outboundMail(MailServer server) {
+        for (OutboundMail m : outboundMail.values()) {
+            if (m.server() == server) return Optional.of(m);
+        }
+        return Optional.empty();
+    }
 
     /**
      * P059: the Microsoft sign-ins whose token requests go through platform-outbound, by the setting's name
@@ -52,7 +68,7 @@ public record NotificationsConfig(Optional<MailServer> mail, Map<String, MailFor
 
     /** Whether any setting asks for platform-outbound. */
     public boolean anyViaOutbound() {
-        return webhooksViaOutbound || !outboundSignIns.isEmpty();
+        return webhooksViaOutbound || !outboundSignIns.isEmpty() || !outboundMail.isEmpty();
     }
 
     /** A further mail server and what it serves; an empty set means every one. */
@@ -88,8 +104,11 @@ public record NotificationsConfig(Optional<MailServer> mail, Map<String, MailFor
         return mail.isPresent() || !mailServers.isEmpty();
     }
 
-    /** Approval links: the key's secret reference and the app's page path. */
-    public record ApprovalLinksConfig(SecretRef keySecret, AppLink pagePath) {
+    /**
+     * Approval links: the key's secret reference, the app's page path, and whether the recipient list may stand in for
+     * a missing {@code ApproverCheck}.
+     */
+    public record ApprovalLinksConfig(SecretRef keySecret, AppLink pagePath, boolean recipientsAreApprovers) {
     }
 
     private static final Pattern HOST = Pattern.compile("[A-Za-z0-9.:\\[\\]_-]{1,253}");
@@ -102,6 +121,7 @@ public record NotificationsConfig(Optional<MailServer> mail, Map<String, MailFor
     public NotificationsConfig {
         mailServers = java.util.Collections.unmodifiableMap(new LinkedHashMap<>(mailServers));
         outboundSignIns = java.util.Collections.unmodifiableMap(new LinkedHashMap<>(outboundSignIns));
+        outboundMail = java.util.Collections.unmodifiableMap(new LinkedHashMap<>(outboundMail));
         notes = List.copyOf(notes);
         teams = Map.copyOf(teams);
         slack = Map.copyOf(slack);
@@ -178,11 +198,13 @@ public record NotificationsConfig(Optional<MailServer> mail, Map<String, MailFor
 
         // P059 (LV-24.3 step 1): which calls follow platform.outbound.*
         Map<String, MicrosoftOAuth> outboundSignIns = new LinkedHashMap<>();
+        Map<String, OutboundMail> outboundMail = new LinkedHashMap<>();
         List<String> notes = new ArrayList<>();
-        viaOutbound("mail", p.getMail(), mail, outboundSignIns, notes);
+        viaOutbound("mail", p.getMail(), mail, outboundSignIns, outboundMail, problems);
         if (p.getMailServers() != null) {
             p.getMailServers().forEach((name, s) -> viaOutbound("mail-servers." + name, s,
-                    Optional.ofNullable(mailServers.get(name)).map(MailFor::server), outboundSignIns, notes));
+                    Optional.ofNullable(mailServers.get(name)).map(MailFor::server), outboundSignIns, outboundMail,
+                    problems));
         }
 
         if (!problems.isEmpty()) {
@@ -190,20 +212,27 @@ public record NotificationsConfig(Optional<MailServer> mail, Map<String, MailFor
         }
         return new NotificationsConfig(mail, mailServers, teams, slack, webhookOptions, retry, lease, retention,
                 p.getTickInterval(), p.getSender().getPollInterval(), batch, approvals, outboundSignIns,
-                w.isViaOutbound(), notes);
+                w.isViaOutbound(), outboundMail, notes);
     }
 
     private static void viaOutbound(String name, NotificationsProperties.Mail m, Optional<MailServer> server,
-                                    Map<String, MicrosoftOAuth> signIns, List<String> notes) {
+                                    Map<String, MicrosoftOAuth> signIns, Map<String, OutboundMail> connections,
+                                    List<String> problems) {
+        if (m.isAllowPort25() && !m.isViaOutbound()) {
+            problems.add(PREFIX + "." + name + ".allow-port-25: only with " + PREFIX + "." + name
+                    + ".via-outbound=true (without it the connection does not follow the outbound settings)");
+        }
         if (!m.isViaOutbound() || server.isEmpty()) {
             return;
         }
         if (server.get().oauth() != null) {
             signIns.put(name, server.get().oauth());
-        } else {
-            notes.add(PREFIX + "." + name + ".via-outbound: true, but this server signs in with a password: nothing "
-                    + "of it goes through platform.outbound in 1.3.0 (its SMTP connection follows in 1.4.0)");
         }
+        if (server.get().port() == 25 && !m.isAllowPort25()) {
+            problems.add(PREFIX + "." + name + ".port: 25 (plain SMTP to a relay) through the outbound settings needs "
+                    + PREFIX + "." + name + ".allow-port-25=true (on premises only); or use 587 with STARTTLS");
+        }
+        connections.put(name, new OutboundMail(name, server.get(), m.isAllowPort25()));
     }
 
     private static Optional<ApprovalLinksConfig> approvals(NotificationsProperties.Approvals a, List<String> problems) {
@@ -224,7 +253,8 @@ public record NotificationsConfig(Optional<MailServer> mail, Map<String, MailFor
             problems.add(key + "link-path: must be a path in the app such as /approvals/link (letters, digits and "
                     + "/ _ . -, no query string)");
         }
-        return ref == null || path == null ? Optional.empty() : Optional.of(new ApprovalLinksConfig(ref, path));
+        return ref == null || path == null ? Optional.empty() : Optional.of(new ApprovalLinksConfig(ref, path,
+                a.isRecipientsAreApprovers()));
     }
 
     private static Map<String, MailFor> mailServers(Map<String, NotificationsProperties.MailServerSettings> config,

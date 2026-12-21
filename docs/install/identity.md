@@ -86,6 +86,11 @@ activates and names each one in the app. The app records who did what.
   to it until it is resumed.
 - If a newer licence drops a suspended entity and a later one lists it again, it comes back **suspended**
   (`idn_entity.status_before_removal` remembers it while the entity is `NOT_IN_LICENCE`).
+- **Not ready**: an app can give `SlotActivation` a check of its own that an entity is ready to be used
+  (`EntityReadiness`, `new SlotActivation(store, licence, clock, readiness)`); activate and resume are then refused
+  with `ENTITY_NOT_READY` and its reason while it says no. With entity keys switched on, `platform-crypto-spring`
+  provides one as a bean: the entity's key must exist (`docs/install/crypto.md` section 4a). Without one, nothing
+  changes. Suspend is never refused.
 
 ## 5. Time zones per entity
 

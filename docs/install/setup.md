@@ -27,7 +27,9 @@ This version sets up **direct sign-in**: your people sign in with your own login
 
 - Database settings, in the environment only (never as options):
   `PLATFORM_SETUP_DB_URL` (`jdbc:postgresql://dbhost/appdb`), `PLATFORM_SETUP_DB_USER`, `PLATFORM_SETUP_DB_PASSWORD`.
-  The app's everyday database user is enough.
+  The app's everyday database user is enough. A database on another machine needs `sslmode=verify-full` in the
+  address (and the database's CA in `sslrootcert` or the driver's default file), the same rule as the app (`docs/install/database.md`); otherwise setup stops with
+  `SETUP_DB_ADDRESS_REFUSED` before it connects.
 - Key service settings, in the environment only, for this run only: setup creates your customer's own keys in Vault
   (a wrapping key and a fingerprint key, which protect sensitive case field values). Its login needs the
   `platform-crypto-setup` policy (`docs/design/crypto.md` section 7); the app itself never gets that policy. The
@@ -270,6 +272,8 @@ The plan lists every item as `create`, `unchanged`, `update`, `conflict`, `remov
   create      config platform-tenant.properties (platform.licensing.tenant-id=TEN-…)
 Customer keys:
   create      customer keys TEN-… (<customer UUID>) in key service vault-transit
+Entity keys:
+  create      entity key ENT-… (<entity UUID>) in key service vault-transit
 ```
 
 **Customer keys.** `plan` only reads whether your customer's keys exist. `apply` creates the missing ones just before
@@ -277,6 +281,11 @@ the database part is written; keys that exist are never changed or replaced (a r
 product, shows `unchanged`). The key names are `customer-<32 hex>` and `customer-<32 hex>-fp`, where the hex is the
 customer UUID shown, derived from your tenant ID. A key service problem refuses the run before anything is written
 (`SETUP_KEY_SERVICE_FAILED`, with the `CRYPTO_…` code naming the cause).
+
+**Entity keys** (since 1.4.0). In the same way, `apply` creates one wrapping key per entity slot of the licence
+(`customer-<32 hex>-e-<32 hex entity UUID>`) and leaves existing ones alone. They are used only once the app switches
+entity keys on (`docs/design/entity-keys.md`). A licence that adds a slot needs `apply` again before that entity can
+store anything under its own key. A key service without keys per entity shows `skipped` and the run goes on.
 
 `apply` then writes, in one database transaction: the licence, your customer, your entities (an entity that a newer
 licence drops is kept as `NOT_IN_LICENCE`, never deleted), the login connection, the grants and the client
@@ -327,7 +336,7 @@ licence code, for example `LICENCE_UNKNOWN_KEY_ID`), `SETUP_SIGNIN_INVALID`, `SE
 `SETUP_MAPPING_INVALID` (with every bad line), `SETUP_PLATFORM_ROLE_ON_ENTITY` and `SETUP_ENTITY_ROLE_PLATFORM_WIDE`
 (a role of the wrong kind on an entity or a `*` row, section 3), `SETUP_CLIENT_BINDINGS_INVALID` (with every bad line,
 section 3a), `SETUP_PROFILE_INVALID` and `SETUP_PROFILE_TAG_MISSING` (section 3b),
-`SETUP_DB_SETTINGS_MISSING`, `SETUP_DB_UNREACHABLE`,
+`SETUP_DB_SETTINGS_MISSING`, `SETUP_DB_ADDRESS_REFUSED`, `SETUP_DB_UNREACHABLE`,
 `SETUP_TABLES_NOT_READY`, `SETUP_OTHER_CUSTOMER_INSTALLED`, `SETUP_LICENCE_OLDER`, `SETUP_LICENCE_VERSION_CONFLICT`,
 `SETUP_CONFIG_OTHER_TENANT`, `SETUP_KEY_SERVICE_SETTINGS_MISSING`, `SETUP_KEY_SERVICE_FAILED`,
 `SETUP_CUSTOMER_KEYS_REQUIRED` (section 4). Failures: `SETUP_FAILED`, `SETUP_CONFIG_NOT_WRITTEN`. Each code's cause

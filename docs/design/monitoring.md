@@ -18,7 +18,7 @@ name only; a check past its time limit is DOWN with `MON_CHECK_TIMEOUT`. Nothing
 | `SecretStoreCheck` | each configured reference resolves (`MON_SECRET_MISSING`, `MON_SECRET_UNAVAILABLE`); names only | no |
 | `LoginSystemCheck` | the customer's ACTIVE connection's discovery and keys, through `OutboundIssuerFetch` (`IDN_TEST_*`); no connection is HAVING_PROBLEMS | no |
 | `LicenceCheck` | missing, signature invalid, another customer's (`LICENCE_*`), not started, expiring (days), in grace, expired (`MON_LICENCE_*`); read only, never enforces | no |
-| `ChannelCheck.mail` / `.webhook` | settings complete; the server or the webhook's host reachable (a TCP connection; nothing sent, no sign-in). A webhook is checked on its **host only**: its path holds the webhook's secret, so it is never shown and never called (P032 decision 10) | no |
+| `ChannelCheck.mail` / `.webhook` | settings complete; the server or the webhook's host reachable (a TCP connection; nothing sent, no sign-in; a mail server reached through a `Connector`, such as the outbound settings for `via-outbound`, is checked over it, a refusal by its rules `MON_CHANNEL_OUTBOUND_REFUSED`). A webhook is checked on its **host only**: its path holds the webhook's secret, so it is never shown and never called (P032 decision 10) | no |
 | `FileLocationCheck` | exists, readable, writable (a probe file); disk warning and down thresholds (90 % / 95 %, each 1 to 100, the warning not above down). How the folder is seen is a replaceable `FileLocationCheck.Disk` (the real file system by default), so a full disk and a missing write right are tested the same on every system (P032 decision 8) | per folder |
 | `HttpServiceCheck` | an app's own dependency (model server, OCR): address valid, reachable, the expected status | per service |
 | `IntegrationChecks` | one per enabled integration, from its own health (`INT_*`): healthy WORKING, busy HAVING_PROBLEMS, else DOWN | **never**, and never in readiness |
@@ -71,8 +71,9 @@ the fields up with their key=value extraction (Splunk: automatic `KV_MODE=auto`;
 
 `DiagnosticBundle.build(sink, inputs)` (Spring: `DiagnosticBundles.write`) writes a zip: `versions.txt` (platform
 modules from the released jars, the app's own through `AppVersions`), `system.txt` (Java, OS), `configuration.properties`
-(an allow-list of sources and property names, `platform.monitoring.bundle-properties` adds prefixes; secret-named and
-secret-looking values removed, references and addresses kept), `checks.txt`, `failures.txt` (the last 50: time, code, reference, cause), `schemas.txt` (the version tables),
+(an allow-list of sources and property names, `platform.monitoring.bundle-properties` adds prefixes; imported files and
+extra locations only when `platform.monitoring.support-bundle.include-imports` names them; secret-named and
+secret-looking values removed, references and addresses kept), `configuration-left-out.txt` (names of the sources not read), `checks.txt`, `failures.txt` (the last 50: time, code, reference, cause), `schemas.txt` (the version tables),
 `manifest.txt` (SHA-256 of each entry). Never document content, field values, tokens or secrets: it reads no log and
 no exception text, only codes, causes and results. Size limit 5 MiB: entries that do not fit are left out and the
 manifest says `MON_BUNDLE_TOO_LARGE`.

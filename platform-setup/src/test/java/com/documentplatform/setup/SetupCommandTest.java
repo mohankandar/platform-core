@@ -767,6 +767,20 @@ class SetupCommandTest {
                 + "PLATFORM_SETUP_DB_PASSWORD."), r.err());
     }
 
+    /** The same address rule as the app, before any connection; the address is never repeated. */
+    @Test
+    void aRemoteDatabaseWithoutVerifiedTlsIsRefusedBeforeConnecting() throws Exception {
+        demo();
+        for (String url : List.of("jdbc:postgresql://db.elsewhere.example/x",
+                "jdbc:postgresql://localhost/x?PGHOST=db.elsewhere.example")) {
+            Result r = run(Map.of(SetupCommand.DB_URL, url, SetupCommand.DB_USER, "app", SetupCommand.DB_PASSWORD,
+                    PASSWORD), "plan", A);
+            assertEquals(SetupCommand.EXIT_REFUSED, r.exit(), url);
+            assertTrue(r.err().startsWith("SETUP_DB_ADDRESS_REFUSED: PLATFORM_SETUP_DB_URL: DATABASE_"), r.err());
+            assertFalse(r.err().contains("elsewhere"), r.err());
+        }
+    }
+
     @Test
     void theAppActivatesASlotAfterSetupAndARerunLeavesItAlone() throws Exception {
         demo();
@@ -820,6 +834,81 @@ class SetupCommandTest {
         assertEquals(0, b.exit(), b.all());
         assertEquals(2, keys.wrappingKey(customer).latest());
         assertTrue(Files.readAllLines(dir.resolve("setup-runs.log")).get(3).endsWith(" keys=present"));
+    }
+
+    // ---- a wrapping key per entity slot ----
+
+    private com.documentplatform.crypto.KeyScope entity(String slot) {
+        return com.documentplatform.crypto.KeyScope.entity(CustomerId.fromTenantId(TENANT),
+                com.documentplatform.identity.EntityUuid.fromSlotId(slot));
+    }
+
+    @Test
+    void applyCreatesAKeyForEachEntitySlotAndARerunLeavesThem() throws Exception {
+        demo();
+        Pg db = Pg.migrated();
+
+        Result plan = run(db, "plan", A);
+        assertEquals(0, plan.exit(), plan.all());
+        assertTrue(plan.out().contains("  create      entity key " + S1 + " ("
+                + com.documentplatform.identity.EntityUuid.fromSlotId(S1) + ")"), plan.out());
+        assertTrue(plan.out().contains("  create      entity key " + S2 + " ("), plan.out());
+        assertEquals(CryptoError.CRYPTO_KEY_MISSING, assertThrows(CryptoException.class,
+                () -> keys.wrappingKey(entity(S1))).code(), "plan creates no keys");
+
+        assertEquals(0, run(db, "apply", A).exit());
+        assertEquals(1, keys.wrappingKey(entity(S1)).latest());
+        assertEquals(1, keys.wrappingKey(entity(S2)).latest());
+
+        keys.rotate(entity(S1));
+        Result again = run(db, "apply", A);
+        assertEquals(0, again.exit(), again.all());
+        assertTrue(again.out().contains("  unchanged   entity key " + S1), again.out());
+        assertEquals(2, keys.wrappingKey(entity(S1)).latest(), "an existing key is left alone");
+    }
+
+    @Test
+    void aSlotAddedByARenewalGetsItsKeyAtTheNextApply() throws Exception {
+        demo();
+        Pg db = Pg.migrated();
+        TestLicences signer = new TestLicences("test-key-1");
+        write("test-trusted-keys.json", signer.trustedKeys().toJson());
+        String trusted = dir.resolve("test-trusted-keys.json").toString();
+        write("licence-demo.json", signer.sign(licence("LIC-TEST-0300", 1, List.of(S1, S2))));
+        assertEquals(0, run(db, "apply", A, "--keys", trusted).exit());
+        String s3 = "ENT-DEMO-0003";
+        assertEquals(CryptoError.CRYPTO_KEY_MISSING, assertThrows(CryptoException.class,
+                () -> keys.wrappingKey(entity(s3))).code());
+
+        write("licence-demo.json", signer.sign(licence("LIC-TEST-0301", 2, List.of(S1, S2, s3))));
+        Result r = run(db, "apply", A, "--keys", trusted);
+        assertEquals(0, r.exit(), r.all());
+        assertTrue(r.out().contains("  create      entity key " + s3), r.out());
+        assertEquals(1, keys.wrappingKey(entity(s3)).latest());
+    }
+
+    @Test
+    void aKeyServiceWithoutEntityKeysSkipsThemAndSaysSo() throws Exception {
+        demo();
+        Pg db = Pg.migrated();
+        com.documentplatform.crypto.KeyService plain = (com.documentplatform.crypto.KeyService)
+                java.lang.reflect.Proxy.newProxyInstance(getClass().getClassLoader(),
+                        new Class<?>[]{com.documentplatform.crypto.KeyService.class}, (proxy, m, args) -> {
+                            if (m.isDefault()) {
+                                return java.lang.reflect.InvocationHandler.invokeDefault(proxy, m, args);
+                            }
+                            try {
+                                return m.invoke(keys, args);
+                            } catch (java.lang.reflect.InvocationTargetException e) {
+                                throw e.getCause();
+                            }
+                        });
+        connector = env -> new SetupKeys.Connection(plain, () -> { });
+        Result r = run(db, "apply", A);
+        assertEquals(0, r.exit(), r.all());
+        assertTrue(r.out().contains("  skipped     entity keys: key service " + InMemoryKeyService.ID
+                + " has no keys per entity"), r.out());
+        assertEquals(1, keys.wrappingKey(CustomerId.fromTenantId(TENANT)).latest(), "the customer's keys are made");
     }
 
     @Test

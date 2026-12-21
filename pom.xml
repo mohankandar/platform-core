@@ -4,13 +4,15 @@
     <modelVersion>4.0.0</modelVersion>
     <groupId>com.documentplatform.platform</groupId>
     <artifactId>platform-core</artifactId>
-    <version>1.4.0-SNAPSHOT</version>
+    <version>1.4.0</version>
     <packaging>pom</packaging>
     <name>platform-core</name>
     <description>Shared platform libraries for document products</description>
     <modules>
         <module>platform-bom</module>
         <module>platform-errors</module>
+        <module>platform-database</module>
+        <module>platform-database-spring</module>
         <module>platform-identity-core</module>
         <module>platform-identity-spring</module>
         <module>platform-notifications</module>
@@ -33,8 +35,12 @@
         <module>platform-erase-log-spring</module>
         <module>platform-outbound</module>
         <module>platform-outbound-spring</module>
+        <module>platform-web</module>
+        <module>platform-web-spring</module>
         <module>platform-integration</module>
         <module>platform-integration-testkit</module>
+        <module>platform-integration-sftp-testkit</module>
+        <module>platform-integration-sftp</module>
         <module>platform-integration-spring</module>
         <module>platform-monitoring</module>
         <module>platform-monitoring-testkit</module>
@@ -42,8 +48,16 @@
         <module>platform-model-governance</module>
         <module>platform-model-governance-testkit</module>
         <module>platform-model-governance-spring</module>
+        <module>platform-syslog</module>
+        <module>platform-syslog-testkit</module>
+        <module>platform-syslog-spring</module>
         <module>platform-app-check</module>
         <module>platform-error-catalogue</module>
+        <module>platform-images</module>
+        <module>platform-images-testkit</module>
+        <module>platform-jobs</module>
+        <module>platform-jobs-testkit</module>
+        <module>platform-jobs-spring</module>
     </modules>
     <properties>
         <maven.compiler.release>21</maven.compiler.release>
@@ -60,14 +74,20 @@
         <assertj.version>3.27.7</assertj.version>
         <junit.version>6.1.3</junit.version>
         <angus.mail.version>2.0.5</angus.mail.version>
-        <greenmail.version>2.1.15</greenmail.version>
+        <greenmail.version>2.1.17</greenmail.version>
         <testcontainers.version>2.0.5</testcontainers.version>
         <postgresql.version>42.7.14</postgresql.version>
         <pdfbox.version>3.0.8</pdfbox.version>
+        <verapdf.version>1.30.4</verapdf.version>
         <!-- The integrations' HTTP client (connection pinning): the version Spring Boot 4.2 manages. -->
         <httpclient5.version>5.6.5</httpclient5.version>
+        <!-- The app's database pool, for platform-database-spring (optional there): the version Spring Boot 4.2 manages. -->
+        <hikaricp.version>7.1.0</hikaricp.version>
         <!-- Declared where used, so the published POMs carry it (P043): httpcore as Boot 4.2 manages it. Nimbus comes with Spring Security. -->
         <httpcore5.version>5.4.4</httpcore5.version>
+        <!-- SFTP (platform-integration-sftp): Apache MINA SSHD, Apache-2.0; Bouncy Castle (MIT) for its Ed25519 keys. -->
+        <sshd.version>2.21.0</sshd.version>
+        <bouncycastle.version>1.87</bouncycastle.version>
     </properties>
     <distributionManagement>
         <!-- Releases only (tags platform-core-vX.Y.Z, published by .github/workflows/release.yml). -->
@@ -96,7 +116,7 @@
                 <plugin>
                     <groupId>org.apache.maven.plugins</groupId>
                     <artifactId>maven-surefire-plugin</artifactId>
-                    <version>3.6.1</version>
+                    <version>3.7.0</version>
                 </plugin>
             </plugins>
         </pluginManagement>

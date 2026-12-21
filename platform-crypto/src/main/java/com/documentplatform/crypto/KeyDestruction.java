@@ -11,7 +11,7 @@ import java.util.Objects;
  *
  * @param customer   the customer whose keys were destroyed
  * @param keyService the kind of key service ({@link KeyService#id()})
- * @param keys       the wrapping key first, then the fingerprint key
+ * @param keys       the wrapping key first, then the fingerprint key, then each entity's wrapping key
  * @param at         when the destruction finished
  */
 public record KeyDestruction(CustomerId customer, String keyService, List<Key> keys, Instant at) {
@@ -23,8 +23,8 @@ public record KeyDestruction(CustomerId customer, String keyService, List<Key> k
         Objects.requireNonNull(at, "at");
     }
 
-    /** Which of the customer's two keys. */
-    public enum Role { WRAPPING, FINGERPRINT }
+    /** Which of the customer's keys: its own wrapping key, its fingerprint key, or the wrapping key of one entity. */
+    public enum Role { WRAPPING, FINGERPRINT, ENTITY_WRAPPING }
 
     /** What happened to one key. */
     public enum State {
