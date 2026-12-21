@@ -6,6 +6,11 @@
 
 **No other product's name or behaviour in code.**
 
+## Security fix from 1.4.1
+
+1.5.0 holds the D-046 fix of 1.4.1 (one customer per login connection key, identity schema version 7), with the same
+behaviour changes: `docs/releases/platform-core-v1.4.1.md`.
+
 ## Also changed
 
 - `platform-integration-spring`: with `platform-jobs-spring` in the app, the background work runs as the jobs
