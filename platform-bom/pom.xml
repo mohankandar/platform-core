@@ -123,6 +123,16 @@
             </dependency>
             <dependency>
                 <groupId>com.documentplatform.platform</groupId>
+                <artifactId>platform-web</artifactId>
+                <version>${project.version}</version>
+            </dependency>
+            <dependency>
+                <groupId>com.documentplatform.platform</groupId>
+                <artifactId>platform-web-spring</artifactId>
+                <version>${project.version}</version>
+            </dependency>
+            <dependency>
+                <groupId>com.documentplatform.platform</groupId>
                 <artifactId>platform-database</artifactId>
                 <version>${project.version}</version>
             </dependency>

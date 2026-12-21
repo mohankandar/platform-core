@@ -136,7 +136,8 @@ A call is refused (`INT_ADDRESS_BLOCKED`) if any of them is:
   premises only, and never on the hosted service. Since 1.4.0 an app can also allow internal addresses for hosts named
   one by one (`AddressGuard.forInstallation`): by name only, never by a written address; metadata and link-local stay
   refused for them too, and naming a host never reaches the machine itself: `localhost` may not be
-  named, and a named host that resolves to a loopback address (`127.0.0.0/8`, `::1`) is refused.
+  named, and a named host that resolves to a loopback address (`127.0.0.0/8`, `::1`) is refused. A named host may
+  reach every other internal address its name resolves to, so name only systems whose DNS you control.
 
 **Pinning.** The connection goes to the address that was checked, not to a new lookup of the name. A name server that
 gives a safe address to the check and an internal or metadata address a moment later (DNS rebinding) is not followed.
