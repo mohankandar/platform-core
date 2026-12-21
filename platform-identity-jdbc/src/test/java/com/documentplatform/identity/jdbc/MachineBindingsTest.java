@@ -146,6 +146,7 @@ class MachineBindingsTest {
         db.exec(IdentitySchema.script("V4__platform_grants.sql"));
         db.exec(IdentitySchema.script("V5__identity_history_and_search_path.sql"));
         db.exec(IdentitySchema.script("V6__test_sign_in.sql"));
+        db.exec(IdentitySchema.script("V7__one_customer_per_login_key.sql"));
         IdentitySchema.verify(db.owner);
     }
 }

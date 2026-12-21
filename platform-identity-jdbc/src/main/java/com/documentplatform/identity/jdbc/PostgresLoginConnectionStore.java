@@ -77,6 +77,7 @@ public final class PostgresLoginConnectionStore implements LoginConnectionStore 
                 throw new IllegalStateException("login connection " + v1.connectionId() + " already exists");
             }
             requireNoOther(c, v1);
+            requireKeyFree(c, v1);
             try (PreparedStatement ps = c.prepareStatement("insert into idn_login_connection (" + COLUMNS
                     + ") values (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)")) {
                 bind(ps, v1);
@@ -127,6 +128,7 @@ public final class PostgresLoginConnectionStore implements LoginConnectionStore 
                 throw new IllegalArgumentException("a login connection keeps its customer and product");
             }
             requireNoOther(c, next);
+            requireKeyFree(c, next);
             write(c, next);
             if (tested) {
                 try (PreparedStatement ps = c.prepareStatement("update idn_login_connection set test_sign_in_version "
@@ -162,10 +164,16 @@ public final class PostgresLoginConnectionStore implements LoginConnectionStore 
                 }
             }
             LoginConnection on = with(t, IdentityConnectionStatus.ACTIVE, t.configurationVersion() + 1);
+            requireKeyFree(c, on);
             write(c, on);
             history(c, on, source, changedBy);
             return Optional.of(on);
         });
+    }
+
+    @Override
+    public boolean keyActiveForAnotherCustomer(LoginConnection connection) {
+        return db.read("read login connections", c -> otherCustomerHasKey(c, connection));
     }
 
     @Override
@@ -190,6 +198,7 @@ public final class PostgresLoginConnectionStore implements LoginConnectionStore 
                 history(c, off, source, changedBy);
             }
             LoginConnection on = with(restore, IdentityConnectionStatus.ACTIVE, restore.configurationVersion() + 1);
+            requireKeyFree(c, on);
             write(c, on);
             history(c, on, source, changedBy);
             return Optional.of(on);
@@ -299,6 +308,58 @@ public final class PostgresLoginConnectionStore implements LoginConnectionStore 
             ps.setString(1, tenantId);
             try (ResultSet rs = ps.executeQuery()) {
                 if (!rs.next()) throw new IllegalStateException("customer " + tenantId + " is not stored");
+            }
+        }
+    }
+
+    /**
+     * One customer per key: an ACTIVE connection's provider ID, issuer and API audience for the product are no other
+     * customer's ACTIVE ones. Under a transaction-scoped advisory lock on the (normalised) key, so two customers' writes
+     * on one key run one after the other and the second sees the first; that holds under READ COMMITTED (and
+     * SERIALIZABLE fails one of them), so a write under REPEATABLE READ is refused.
+     */
+    private static void requireKeyFree(Connection c, LoginConnection conn) throws SQLException {
+        if (conn.status() != IdentityConnectionStatus.ACTIVE) return;
+        try (PreparedStatement ps = c.prepareStatement("select pg_advisory_xact_lock(hashtextextended("
+                + "'idn_login_connection_key|' || ? || '|' || ? || '|' || idn_issuer_key(?) || '|' || ?, 0))")) {
+            ps.setString(1, conn.productCode());
+            ps.setString(2, conn.providerId());
+            ps.setString(3, conn.issuer().toString());
+            ps.setString(4, conn.apiAudience());
+            ps.execute();
+        }
+        // Under REPEATABLE READ the check could read a snapshot taken before the lock and miss the other customer's
+        // write; READ COMMITTED sees it, and SERIALIZABLE fails one of the two. Anything else is refused.
+        try (PreparedStatement ps = c.prepareStatement("select current_setting('transaction_isolation')");
+             ResultSet rs = ps.executeQuery()) {
+            rs.next();
+            String isolation = rs.getString(1);
+            if (!isolation.equals("read committed") && !isolation.equals("serializable")) {
+                throw new IllegalStateException("an ACTIVE login connection is written only under READ COMMITTED or "
+                        + "SERIALIZABLE, not " + isolation);
+            }
+        }
+        if (otherCustomerHasKey(c, conn)) {
+            throw new IllegalStateException("another customer's ACTIVE login connection for " + conn.productCode()
+                    + " has this provider, issuer and API audience");
+        }
+    }
+
+    /**
+     * Another customer's ACTIVE connection for the product has the connection's provider and audience, and its issuer
+     * by the database's own rule ({@code idn_issuer_key}, schema version 7).
+     */
+    private static boolean otherCustomerHasKey(Connection c, LoginConnection conn) throws SQLException {
+        try (PreparedStatement ps = c.prepareStatement("select 1 from idn_login_connection where status = 'ACTIVE' "
+                + "and product_code = ? and provider_id = ? and api_audience = ? and tenant_id <> ? "
+                + "and issuer_key = idn_issuer_key(?) limit 1")) {
+            ps.setString(1, conn.productCode());
+            ps.setString(2, conn.providerId());
+            ps.setString(3, conn.apiAudience());
+            ps.setString(4, conn.tenantId());
+            ps.setString(5, conn.issuer().toString());
+            try (ResultSet rs = ps.executeQuery()) {
+                return rs.next();
             }
         }
     }

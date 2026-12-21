@@ -410,6 +410,30 @@ class SetupIdentityChangesTest {
     }
 
     @Test
+    void theRollbackCommandRefusesAKeyAnotherCustomerHasTakenMeanwhile() throws Exception {
+        demo();
+        Pg db = Pg.migrated();
+        assertEquals(0, run(db, "apply").exit());
+        javax.sql.DataSource app = db.appDataSource(PASSWORD);
+        PostgresLoginConnectionStore store = new PostgresLoginConnectionStore(app);
+        LoginConnection good = store.active(TENANT, A).orElseThrow();
+        LoginConnection moved = store.insert(new LoginConnection(UUID.randomUUID(), TENANT, A, good.providerId(),
+                good.providerType(), URI.create("https://moved.example.test"), good.browserClientId(),
+                good.apiAudience(), null, IdentityConnectionStatus.DRAFT, 1), ChangeSource.APP, "it-admin");
+        store.activate(moved.connectionId(), 1, ChangeSource.APP, "it-admin").orElseThrow();
+        // The app added another customer, which now has the earlier connection's provider, issuer and audience.
+        new com.documentplatform.identity.jdbc.PostgresEntityStore(app).saveCustomer("TEN-OTHER-0001", "Other Customer");
+        store.insert(new LoginConnection(UUID.randomUUID(), "TEN-OTHER-0001", A, good.providerId(), good.providerType(),
+                good.issuer(), good.browserClientId(), good.apiAudience(), null, IdentityConnectionStatus.ACTIVE, 1),
+                ChangeSource.APP, "it-admin");
+
+        Result refused = rollback(db.appEnv(PASSWORD), "--tenant-id", TENANT, "--product", A, "--apply");
+        assertEquals(SetupCommand.EXIT_REFUSED, refused.exit(), refused.all());
+        assertTrue(refused.err().contains("SETUP_OTHER_CUSTOMER_INSTALLED"), refused.err());
+        assertEquals(moved.connectionId(), store.active(TENANT, A).orElseThrow().connectionId());
+    }
+
+    @Test
     void setupDoesNotSilentlyUndoARollback() throws Exception {
         demo();
         Pg db = Pg.migrated();

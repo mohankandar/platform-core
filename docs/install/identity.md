@@ -38,7 +38,7 @@ The identity tables all start with `idn_`:
 
 1. **Run the identity schema step as its own Flyway run,** apart from the app's other tables:
    - location `classpath:db/platform/identity` (files `V1__identity.sql`, `V2__machine_binding.sql`,
-     `V3__grant_history.sql`, `V4__platform_grants.sql`, `V5__identity_history_and_search_path.sql`, `V6__test_sign_in.sql`; a database that ran only the earlier files gets the later ones
+     `V3__grant_history.sql`, `V4__platform_grants.sql`, `V5__identity_history_and_search_path.sql`, `V6__test_sign_in.sql`, `V7__one_customer_per_login_key.sql`; a database that ran only the earlier files gets the later ones
      at the next schema step,
      and the app refuses to start with `IDN_VERSION_OLDER` until then)
    - history table `idn_schema_history`

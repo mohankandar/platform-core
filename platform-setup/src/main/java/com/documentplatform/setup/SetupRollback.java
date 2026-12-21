@@ -62,6 +62,10 @@ final class SetupRollback {
             throw new SetupException(SetupRefusal.SETUP_HTTP_ISSUER_NOT_ALLOWED, "The earlier login connection's "
                     + "issuer is an http address.");
         }
+        if (store.keyActiveForAnotherCustomer(previous)) {
+            throw new SetupException(SetupRefusal.SETUP_OTHER_CUSTOMER_INSTALLED, "Another customer's active login "
+                    + "connection for " + product + " has the earlier connection's provider, issuer and API audience.");
+        }
         out.println("Active now:  " + active.map(SetupRollback::line).orElse("none"));
         out.println("Goes back to: " + line(previous));
         if (!apply) {
