@@ -186,3 +186,28 @@ For my GO on the resulting commit I check:
 - my 15 cases pass again on `<final>`.
 
 Tag only after that push CI is green: a tag pushed earlier fails the guard, and a tag is never moved or reused.
+
+## 9. The final 1.4.1 commit `3479567`
+
+The owner approved the release route. A created `release/1.4.x` at `ab2f500` (the #141 merge on `ebe007c`, with the same
+tree as `ceb1685`). #147 then changed the version only, and its merge is `3479567c7a6c8c0f3d5aabd620bf4494801343df`.
+
+| Check | Result |
+|---|---|
+| `git diff ceb1685 3479567` | 50 files, all reactor `pom.xml`, exactly 50 × `1.4.0` → `1.4.1`; `examples/` untouched |
+| Full `mvn -B clean verify` | BUILD SUCCESS, 11:17 min, all 50 projects at 1.4.1. 2,154 tests, 0 failures, 0 errors. 21 skipped: the same laptop-only 21 as on `ceb1685` |
+| The 15 cases | 15 of 15 green, 0 skipped (19.1 s) |
+| Push CI, run 50738731115 (`release/1.4.x`) | success. Class lines add up to 2,154, none skipped. The 9 classes holding the 21 laptop skips ran with their full totals in CI, with 0 failures, errors or skips |
+
+The full build ran in a separate worktree. The first try, in the worktree the editor has open, stopped after 50 s: the
+editor rebuilt `target/classes` under it after a branch switch.
+
+**Group names (D-053, owner's condition of 00:32).** Grants match the groups claim's exact string. There is no group ID.
+- **Cross-customer access: not possible.** Grants are read only under the token's own customer's connection, and a key
+  that two customers share is refused.
+- **Staff escalation and unintended roles: possible within one customer,** for anyone in that customer's login system
+  who can create, rename or reuse a group name.
+- An installation that maps permanent group IDs is not affected, since matching is exact on any string.
+
+By the owner's rule this is a STOP. 1.4.1 waits for the owner's decision, and the technical evidence above is complete
+for `3479567`.
