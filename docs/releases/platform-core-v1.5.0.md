@@ -30,4 +30,8 @@
   exactly one user, the groups counted), with `IDN_TEST_SAML_*` and `IDN_TEST_LDAP_*` codes. LDAP connects through the new
   port `DirectorySockets`; identity-spring builds it, and both test sign-ins, on `platform.outbound.*`. Not yet part of the
   login-connection drafts. `docs/install/identity.md` section 6.
+- `platform-identity-core`: the success codes of `ActivationOutcome.Result` and `TimeZoneOutcome.Result` have their own
+  message (for example "The entity is activated.") instead of the refusal text "could not be changed / set".
+  `ALREADY_SUSPENDED` and `NOT_SUSPENDED` (nothing changed, `refused()` false) are now kind INFO, not REFUSED. No code
+  name changes.
 - Build only: UnboundID LDAP SDK 7.0.7 (Apache 2.0) in identity-core's tests only.
