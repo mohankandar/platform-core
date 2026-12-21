@@ -34,4 +34,8 @@
   message (for example "The entity is activated.") instead of the refusal text "could not be changed / set".
   `ALREADY_SUSPENDED` and `NOT_SUSPENDED` (nothing changed, `refused()` false) are now kind INFO, not REFUSED. No code
   name changes.
+- `platform-erase-log`: `EraseLogSchema.verify` runs on `SchemaCheck`; codes, exception and the order of the refusals are
+  unchanged. One text changes: a missing `erl_position` at the right version reads "Erase log table missing at version N:
+  erl_position; …" instead of "Erase log table erl_position missing at version N; …". `platform-database`:
+  `SchemaCheck` says "does not exist" for one missing table (not "do not exist"), for every module on it.
 - Build only: UnboundID LDAP SDK 7.0.7 (Apache 2.0) in identity-core's tests only.

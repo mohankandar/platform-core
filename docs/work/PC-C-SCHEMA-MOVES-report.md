@@ -15,6 +15,22 @@ for the two wordings that change on purpose (`docs/work/PC-C-SCHEMACHECK-report.
 - Green locally: integration (`PostgresIntegrationStoreTest`, `PostgresCredentialsAndCallbacksTest`), -spring
   (`IntegrationWiringTest`), app check (`FailureReportsTest`, `FlywayRunsTest`, `StableApiTest`), catalogue, guard.
 
+## 3. Erase log (`platform-erase-log`)
+
+- `EraseLogSchema.verify` now runs on `SchemaCheck`; the codes, `EraseLogSchemaException`, the public constants and
+  the grant words stay. It already gave no cause.
+- The first module with one table, which showed a bug in `SchemaCheck`: "erl_position do not exist". Fixed there for
+  every module with one table missing ("does not exist"; `job_lease` too), with
+  `SchemaCheckTest.oneMissingTableIsNamedInTheSingular`, which failed before the fix. This fixes a wrong text; it
+  adds no option.
+- One text changes, as planned: "Erase log table erl_position missing at version N; …" becomes "Erase log table
+  missing at version N: erl_position; …". Release note line added.
+- Tests first: `EraseLogSchemaTest.eachRefusalSaysWhatIsWrongAndWhatToDo` (seven full texts) and no cause on
+  CHECK_FAILED. On the old code only the planned text failed.
+- `platform-erase-log` now depends on `platform-database`.
+- Green locally: SchemaCheck (19), erase log, erase-log-spring, app check (`FailureReportsTest`, `FlywayRunsTest`,
+  `StableApiTest`, `StableNamesTest`), catalogue, guard.
+
 ## Still to move
 
 Identity, fields (A looks), notifications (D looks), licensing, model governance, erase log (A or E looks).
