@@ -1,6 +1,8 @@
 # Shared job helpers (design note, release 1.6.0)
 
-Status: PROPOSAL, 20 Dec 2026. Questions for the design chat in section 9.
+Status: approved 20 Dec 2026 (design chat 19:23: questions 1, 2, 3, 5 and 6 as recommended; question 4: `SchemaCheck`
+goes in `platform-database`, built by C, shape agreed between C and E at 19:25 / 19:32). The two gaps of section 8 are
+defect D-045. Changes while building are marked **(built)**.
 
 The platform modules run background work in each app instance: purges, review notices, chain checks, callbacks,
 certificate switches, licence notices. The apps run several instances on one database. Today every worker builds its
@@ -24,7 +26,7 @@ It never logs or stores work content: job names, instance IDs, times, counts and
 
 | Module | What | Depends on |
 |---|---|---|
-| `platform-jobs` (new) | plain Java, no Spring, package `com.documentplatform.jobs`: `Job`, `JobRunner`, `RunOnce`, `JobLeases` (port) with `jdbc.PostgresJobLeases`, `WorkGate`, `schema.SchemaCheck`, `JobCode` (`JOB_*`); SQL `db/platform/jobs`, history table `job_schema_history`, startup check `JobSchema.verify` (itself on `SchemaCheck`); `monitoring.JobChecks` | `platform-errors`; `platform-monitoring` optional (the checks) |
+| `platform-jobs` (new) | plain Java, no Spring, package `com.documentplatform.jobs`: `Job`, `JobRunner`, `RunOnce`, `JobLeases` (port) with `jdbc.PostgresJobLeases`, `WorkGate`, `JobCode` (`JOB_*`); SQL `db/platform/jobs`, history table `job_schema_history`, startup check `jdbc.JobSchema.verify` (on `platform-database`'s `SchemaCheck`); `monitoring.JobChecks` | `platform-errors`, `platform-database` (`SchemaCheck`); `platform-monitoring` optional (the checks) |
 | `platform-jobs-testkit` (new) | `InMemoryJobLeases` (same rules as Postgres, a settable clock, `expire(name)`), `ManualGate`, `RecordingJob`; holds the module's tests, Postgres in a throwaway container | test scope only |
 | `platform-jobs-spring` (new) | `platform.jobs.*` (`enabled`, `instance-id`, `jobs.<name>.every|lease|gated`), `JobSchema.verify` then `PostgresJobLeases` on the app's DataSource (or the app's `JobLeases`), one `JobRunner` (a `SmartLifecycle`) for the app's `Job` beans, the `WorkGate` from the conditions found (section 4), one `DependencyCheck` per job, meters | `platform-jobs`; `platform-erase-log`, `platform-licensing`, `platform-monitoring`, Micrometer all optional |
 
@@ -127,8 +129,9 @@ public interface Job {
 - Each run: interrupt flag and gate checked, lease claimed (one instance) or not, `run`, lease finished.
 - A `run` that throws is `JOB_FAILED` with the exception's own code (`HasPlatformCode.codeOf`) or none; logged
   **once** with the code and the reference, again when it works, never the exception's text (as the workers do now).
-- A run past `lease` with the database answering keeps its lease (renewed); a run past `every × 10` is reported
-  overdue on its check (section 5), never killed: an interrupt is sent only on stop.
+- A run past `lease` with the database answering keeps its lease (renewed); a run that has not finished within
+  `every × 3` of its due time is reported overdue on its check (section 5), never killed: an interrupt is sent only on
+  stop.
 - **Stop**: no new runs; a running job is interrupted after `stop-grace` (default 10 s) and its lease released if
   the database answers, else it ends by itself.
 - First run: `min(every, 1 min)` after start, with up to 10 % jitter so instances started together do not all try at
@@ -219,11 +222,14 @@ SchemaCheck.of("Integration tables", "int_schema_version", 3, codes)
   log, never a refusal, as today.
 - Postgres only (`to_regclass`, `has_table_privilege`), as every check is today.
 
-### Question D, where `SchemaCheck` lives: **`platform-jobs`, package `jobs.schema` (recommended)**
+### Question D, where `SchemaCheck` lives: **`platform-database`, package `com.documentplatform.database.schema`**
 
-`platform-database` is the more natural home by subject, but it is C's module and today it holds no JDBC at all
-(addresses and time limits only). Putting it in `platform-jobs` keeps the work in one owner's hands; moving it later is
-a package move with a deprecated copy. Your call.
+Decided by the design chat (19:23): `platform-database`, built by C. The shape agreed with C: `SchemaCheck.of(label,
+versionTable, version, codes)`, `.table(name, rights…)`, `.function(signature, "EXECUTE")`, `.optionalIndex(name)`,
+`.runStep(text)`, `.grants(text)`, `.dmlOnly()`, `.verify(dataSource)` returning a read-only `Result`
+(`missingOptionalIndexes()`, `ownedTables()`, `mayCreateInSchema()`) or throwing `SchemaCheck.Failed` (`HasPlatformCode`)
+that the module wraps in its own exception. `platform-database` cannot name monitoring's code, so the caller logs the
+DML-only warning with its own code. `platform-jobs` uses it for `job_lease`.
 
 ## 7. Codes (`JobCode`, `JOB_*`)
 
