@@ -3,12 +3,13 @@
 **Requires Spring Boot 4.2 and Java 21.** A security fix on 1.4.0. Every module has the same version. Import `platform-bom`
 1.4.1. Published to GitHub Packages, `https://maven.pkg.github.com/mohankandar/platform-core`.
 
-**Use 1.4.1, not 1.4.0.** 1.4.0 admits a person into another customer's entities when two customers' login connections
-share one key (below).
+**Use 1.4.1.** 1.4.0 (withdrawn), **1.3.0 and earlier releases** admit a person into another customer's entities, and
+give them the other customer's staff role, when two customers' login connections share one key (below). Every app on an
+earlier release moves to 1.4.1.
 
 ## Security fix: one customer per login connection key (`platform-identity-core`, `-jdbc`, `-testkit`, `platform-setup`)
 
-A login connection key is the provider ID, issuer and API audience of an ACTIVE login connection for a product. Up to 1.4.0,
+A login connection key is the provider ID, issuer and API audience of an ACTIVE login connection for a product. Up to and including 1.4.0,
 two customers in one database could each have an ACTIVE connection with the same key. A person signing in through that key
 was then offered both customers' entities for a group name both had granted. One customer's platform grants applied to the
 other's people, and the single-entity binding could bind the person to the other customer's entity. On premises, with one
