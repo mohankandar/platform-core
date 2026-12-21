@@ -38,6 +38,8 @@ class ReleasedSqlFilesTest {
                     "535fa07ec564a18d588d258df28349a076b0536d91d400937ba408b54ad4a0df"),
             Map.entry("platform-identity-jdbc/src/main/resources/db/platform/identity/V6__test_sign_in.sql",
                     "bd92cac182cfdbc15aa122769531ae3f425611961274c89efe9cc9750b9cd282"),
+            Map.entry("platform-identity-jdbc/src/main/resources/db/platform/identity/V7__hub_organizations.sql",
+                    "3313d388eecbda7b78cac47012a89d4aa5e1dde3d469c68054e5ad92588939fa"),
             Map.entry("platform-integration/src/main/resources/db/platform/integration/V3__integration_search_path.sql",
                     "5619da5e3a9a3d017812fe37733923602a053da45d2d12643f09b724f2f225be"),
             Map.entry("platform-licensing/src/main/resources/db/platform/licensing/V2__licensing_clock_and_versions.sql",

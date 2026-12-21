@@ -82,6 +82,21 @@ Known limit: uploaded client certificates stay under the customer's key in 1.4.0
   spreadsheets drop before reading what follows as a formula. Such a cell now gets a leading `'` as well. An app
   that moves from its own copy, which caught only `= + - @`, sees that change in its exports.
 
+## New: customer-first admission behind a login hub (`platform-identity-core`, `-jdbc`, `-testkit`)
+
+Behind a login hub every customer shares one login connection key, so a group name alone could let one customer's
+person into another customer's entity, or give a customer's group the staff's platform role (both shown by the hub
+proof of concept). `CustomerFirstAdmission` decides the customer first, from the token's `organization` claim (a list
+of one name) and the product's registry `idn_hub_organization`: a customer's people get only that customer's entities
+and no platform role; the staff organization gets no entity and platform roles from its own grants only. New refusal
+reasons `ORGANIZATION_MISSING`, `ORGANIZATION_NOT_UNIQUE`, `ORGANIZATION_UNKNOWN`. `PlatformGroupGrants` gains
+`activePlatformGrants(key, tenantId)` (a default that refuses; the built-in lookups implement it). A direct sign-in
+through a customer's own login system is unchanged.
+
+**Identity schema version 7** (`V7__hub_organizations.sql`): one new table, `idn_hub_organization`; the app's user
+needs SELECT only on it. Run it in the identity schema step while every instance is stopped (1.3.x refuses version 7,
+1.4.0 refuses version 6). Guide: `docs/install/identity.md` section 9a.
+
 ## Also changed
 
 - `platform-crypto`: `Unwrapped.isItemError` is also true for `CRYPTO_WRONG_ENTITY`. A call that passes a bare `null` as

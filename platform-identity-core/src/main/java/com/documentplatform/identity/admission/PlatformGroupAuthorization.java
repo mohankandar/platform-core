@@ -36,10 +36,17 @@ public final class PlatformGroupAuthorization {
      *                                    names a role that is unknown or not a platform role
      */
     public Set<String> platformRoles(ConnectionKey key, Object signedGroups) {
+        if (!(signedGroups instanceof Collection<?>)) {
+            throw new IdentityAdmissionException(GROUPS_NOT_A_COLLECTION, "The verified groups claim is not a list");
+        }
+        return rolesFor(roles, grants.activePlatformGrants(key), signedGroups);
+    }
+
+    /** The platform roles the grants give these groups, with the role checks; shared with customer-first admission. */
+    static Set<String> rolesFor(EntityRoleCatalog roles, Map<String, Set<String>> granted, Object signedGroups) {
         if (!(signedGroups instanceof Collection<?> groups)) {
             throw new IdentityAdmissionException(GROUPS_NOT_A_COLLECTION, "The verified groups claim is not a list");
         }
-        Map<String, Set<String>> granted = grants.activePlatformGrants(key);
         if (granted == null) {
             throw new IdentityAdmissionException(NO_ADMISSION_POLICY, "The platform grants could not be read");
         }

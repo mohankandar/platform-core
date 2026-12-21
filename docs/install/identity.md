@@ -34,11 +34,12 @@ The identity tables all start with `idn_`:
 | `idn_machine_binding_history` | Every version of each client binding, with who changed it |
 | `idn_platform_grant` | Platform-wide grants (version 4): which group gets which platform role (for example an operations admin) in every entity, per product. Loaded by the setup command from the role mapping file's `*` rows (`docs/install/setup.md` section 3) |
 | `idn_grant_history` | Every grant added, removed or changed (version 3; since version 4 also platform-wide grants, scope `PLATFORM`), by setup or in the app, with who, when and the setup run. Insert only: the database refuses changes and deletes, even by the schema owner |
+| `idn_hub_organization` | Only behind a login hub (version 7): which organization of the hub is which customer, or the platform staff's, per product and hub (section 9a). Written by the setup command; the app only reads it |
 | `idn_schema_version` | The version of the tables |
 
 1. **Run the identity schema step as its own Flyway run,** apart from the app's other tables:
    - location `classpath:db/platform/identity` (files `V1__identity.sql`, `V2__machine_binding.sql`,
-     `V3__grant_history.sql`, `V4__platform_grants.sql`, `V5__identity_history_and_search_path.sql`, `V6__test_sign_in.sql`; a database that ran only the earlier files gets the later ones
+     `V3__grant_history.sql`, `V4__platform_grants.sql`, `V5__identity_history_and_search_path.sql`, `V6__test_sign_in.sql`, `V7__hub_organizations.sql`; a database that ran only the earlier files gets the later ones
      at the next schema step,
      and the app refuses to start with `IDN_VERSION_OLDER` until then)
    - history table `idn_schema_history`
@@ -49,6 +50,7 @@ The identity tables all start with `idn_`:
    `idn_schema_version`. Nothing more is needed (the history tables' ID columns need no sequence grant). On the
    history tables `idn_grant_history`, `idn_login_connection_history` and `idn_machine_binding_history`, SELECT and
    INSERT are enough; they refuse UPDATE, DELETE and TRUNCATE anyway (the last two since schema version 5, 0.7.0).
+   On `idn_hub_organization` (version 7) the app's user needs SELECT only.
 
 If the tables are missing, at another version, or the rights are short, the app does not start. It names the exact
 problem and what to do:
@@ -266,6 +268,36 @@ platform itself never reads such a header.
 The app's database user needs nothing new for this: it only reads `idn_login_connection`, `idn_machine_binding` and
 `idn_entity`.
 
+## 9a. Behind a login hub: customer-first admission
+
+Some installations sign people in through a **login hub**: one login system that holds an organization per customer
+and passes each person on to that customer's own login system (OIDC, SAML or LDAP / Active Directory) or to accounts
+the hub keeps. The app still trusts exactly one login system, the hub. All customers behind it share one login
+connection key (provider ID, issuer, audience), so **a group name alone must never decide** who gets in: two customers
+may both have a group called "Supervisors", and a customer may have a group named like the staff's.
+
+With a hub, the app admits people **customer first**:
+
+1. The hub's token names the person's organization in the claim `organization` (a list of one name; the app's client
+   in the hub must ask for the `organization` scope).
+2. The product's own registry, `idn_hub_organization`, says which customer that organization is, or that it is the
+   platform staff's. The hub's word alone never decides the customer.
+3. A customer's people get only **that customer's** entities, with the roles their groups give there, and never a
+   platform role.
+4. The staff organization's people get **no customer's entity**, and platform roles only from the staff's own
+   platform-wide grants (section 8).
+
+The sign-in is refused, with nothing about the person in the message, when:
+
+| Code | Means | What to do |
+|---|---|---|
+| `ORGANIZATION_MISSING` | The token names no organization, or not as a list of one name | Give the app's client in the hub the `organization` scope |
+| `ORGANIZATION_NOT_UNIQUE` | The token names more than one organization | Let the hub ask the person to pick one, or remove them from the organizations they do not work for |
+| `ORGANIZATION_UNKNOWN` | The organization is not in the product's registry | Add it with the setup command, or remove the person from it in the hub |
+
+An installation signed in directly by a customer's own login system is not affected: there is one customer behind the
+connection, and nothing above applies.
+
 ## 10. For app developers: what identity does, and apps that keep their own tables
 
 This section is for the app's developers, not for IT. It holds the still-true parts of two older notes (the
@@ -289,6 +321,23 @@ are not case folded, trimmed of slashes or normalised (see `ConnectionKey`).
 | `EntityGroupGrants` | One row per group-to-role grant in one entity: entity ID, issuer, group, role name. Joined to the ACTIVE connection on entity ID **and** issuer, so a grant recorded for another issuer never applies. Group names exactly as the login system sends them (no case folding or path stripping; for Keycloak, turn "full group path" off). Only role names the app's `EntityRoleCatalog` knows; an unknown name refuses the grant. | `activeGrants`: entity → (group → role names); an empty map for a blank provider ID or audience; `null` only when the store cannot be read. |
 | `MachineEntityBindings` | Entity ID, an enabled flag and the client principal of each machine integration that signs in with a token, joined to the ACTIVE connection and ACTIVE entity as for `ActiveEntityCandidates`. | `find`: the matching entity IDs; an empty set for a blank provider ID, audience or client principal. The machine is admitted only when exactly one entity is returned, so a client principal must be unique across entities. |
 | `EntityRoleCatalog` | No table. The app names its roles: `canonicalEntityRole` maps a configured name to the canonical one (empty for an unknown name), `aliasTarget` resolves aliases, and `isPlatformRole` names the roles that reach platform-wide screens. A platform role is never granted through an entity's groups; since P028 it is granted platform-wide (section 8). | — |
+
+**Behind a login hub (since 1.4.0).** Use `CustomerFirstAdmission` in place of `EntityMembershipResolver` and
+`PlatformGroupAuthorization`: `authorizedEntities(issuer, groups, organizationClaim)` and
+`platformRoles(issuer, groups, organizationClaim)`, with the verified token's `organization` claim as it came
+(`CustomerFirstAdmission.DEFAULT_ORGANIZATION_CLAIM`). Built in over the `idn_` tables: `PostgresIdentityLookup`
+(also `PlatformGroupGrants.activePlatformGrants(key, tenantId)`), `PostgresHubOrganizations` (`HubOrganizations`) and
+`PostgresCustomerEntities` (`CustomerEntities`); in tests the identity testkit gives them all (`lookup(product)`, `hubOrganizations(product)`, `customerEntities()`). An app
+with its own tables implements `HubOrganizations` (organization alias → customer and kind CUSTOMER or STAFF, exactly
+as stored, `null` when unreadable), `CustomerEntities` (a customer's entity IDs, `null` when unreadable) and the
+per-customer `activePlatformGrants` (one customer's platform grants only, never merged).
+
+## Upgrading to 1.4.0: identity schema version 7
+
+Run the identity schema step: `V7__hub_organizations.sql` adds the table `idn_hub_organization` and changes nothing
+else. Grant the app's user SELECT on it (nothing more). The app of 1.4.0 refuses to start on version 6
+(`IDN_VERSION_OLDER`), and an app of 1.3.x refuses version 7 (`IDN_VERSION_NEWER`): run the step while every
+instance is stopped. Installations without a login hub leave the table empty.
 
 ## Upgrading to 0.7.0: group names and push callers
 

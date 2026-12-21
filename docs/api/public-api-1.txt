@@ -1909,6 +1909,14 @@ com.documentplatform.identity.admission.ConnectionKey method java.lang.String to
 com.documentplatform.identity.admission.ConnectionKey method java.net.URI issuer[]
 com.documentplatform.identity.admission.ConnectionKey new [java.lang.String, java.net.URI, java.lang.String]
 com.documentplatform.identity.admission.ConnectionKey type record extends java.lang.Record implements []
+com.documentplatform.identity.admission.CustomerEntities method abstract java.util.Set<com.documentplatform.identity.admission.EntityId> entitiesOf[java.lang.String]
+com.documentplatform.identity.admission.CustomerEntities type interface extends - implements []
+com.documentplatform.identity.admission.CustomerFirstAdmission field static java.lang.String DEFAULT_ORGANIZATION_CLAIM
+com.documentplatform.identity.admission.CustomerFirstAdmission method com.documentplatform.identity.admission.HubOrganization organization[java.net.URI, java.lang.Object]
+com.documentplatform.identity.admission.CustomerFirstAdmission method java.util.Map<com.documentplatform.identity.admission.EntityId, java.util.Set<java.lang.String>> authorizedEntities[java.net.URI, java.lang.Object, java.lang.Object]
+com.documentplatform.identity.admission.CustomerFirstAdmission method java.util.Set<java.lang.String> platformRoles[java.net.URI, java.lang.Object, java.lang.Object]
+com.documentplatform.identity.admission.CustomerFirstAdmission new [com.documentplatform.identity.admission.EntityGroupGrants, com.documentplatform.identity.admission.ActiveEntityCandidates, com.documentplatform.identity.admission.PlatformGroupGrants, com.documentplatform.identity.admission.HubOrganizations, com.documentplatform.identity.admission.CustomerEntities, com.documentplatform.identity.admission.EntityRoleCatalog, com.documentplatform.identity.admission.AdmissionSettings]
+com.documentplatform.identity.admission.CustomerFirstAdmission type class final extends java.lang.Object implements []
 com.documentplatform.identity.admission.EntityGroupAuthorization method boolean hasMatchingGroup[java.lang.Object, java.util.Map<java.lang.String, java.util.Set<java.lang.String>>]
 com.documentplatform.identity.admission.EntityGroupAuthorization method java.util.Set<java.lang.String> authorizedRoles[com.documentplatform.identity.admission.EntityId, java.lang.Object, java.util.Map<com.documentplatform.identity.admission.EntityId, java.util.Map<java.lang.String, java.util.Set<java.lang.String>>>]
 com.documentplatform.identity.admission.EntityGroupAuthorization new [com.documentplatform.identity.admission.EntityRoleCatalog]
@@ -1934,6 +1942,21 @@ com.documentplatform.identity.admission.EntityRoleCatalog type interface extends
 com.documentplatform.identity.admission.EntitySelection method com.documentplatform.identity.admission.EntityId select[java.lang.String, java.util.Map<com.documentplatform.identity.admission.EntityId, java.util.Set<java.lang.String>>]
 com.documentplatform.identity.admission.EntitySelection new []
 com.documentplatform.identity.admission.EntitySelection type class final extends java.lang.Object implements []
+com.documentplatform.identity.admission.HubOrganization method boolean equals[java.lang.Object]
+com.documentplatform.identity.admission.HubOrganization method com.documentplatform.identity.admission.HubOrganization$Kind kind[]
+com.documentplatform.identity.admission.HubOrganization method int hashCode[]
+com.documentplatform.identity.admission.HubOrganization method java.lang.String alias[]
+com.documentplatform.identity.admission.HubOrganization method java.lang.String tenantId[]
+com.documentplatform.identity.admission.HubOrganization method java.lang.String toString[]
+com.documentplatform.identity.admission.HubOrganization new [java.lang.String, java.lang.String, com.documentplatform.identity.admission.HubOrganization$Kind]
+com.documentplatform.identity.admission.HubOrganization type record extends java.lang.Record implements []
+com.documentplatform.identity.admission.HubOrganization$Kind field static com.documentplatform.identity.admission.HubOrganization$Kind CUSTOMER
+com.documentplatform.identity.admission.HubOrganization$Kind field static com.documentplatform.identity.admission.HubOrganization$Kind STAFF
+com.documentplatform.identity.admission.HubOrganization$Kind method static com.documentplatform.identity.admission.HubOrganization$Kind valueOf[java.lang.String]
+com.documentplatform.identity.admission.HubOrganization$Kind method static com.documentplatform.identity.admission.HubOrganization$Kind[] values[]
+com.documentplatform.identity.admission.HubOrganization$Kind type enum extends java.lang.Enum implements []
+com.documentplatform.identity.admission.HubOrganizations method abstract java.util.Optional<com.documentplatform.identity.admission.HubOrganization> find[com.documentplatform.identity.admission.ConnectionKey, java.lang.String]
+com.documentplatform.identity.admission.HubOrganizations type interface extends - implements []
 com.documentplatform.identity.admission.IdentityAdmissionException method com.documentplatform.errors.PlatformCode platformCode[]
 com.documentplatform.identity.admission.IdentityAdmissionException method com.documentplatform.identity.admission.IdentityAdmissionException$Reason reason[]
 com.documentplatform.identity.admission.IdentityAdmissionException new [com.documentplatform.identity.admission.IdentityAdmissionException$Reason, java.lang.String]
@@ -1951,6 +1974,9 @@ com.documentplatform.identity.admission.IdentityAdmissionException$Reason field 
 com.documentplatform.identity.admission.IdentityAdmissionException$Reason field static com.documentplatform.identity.admission.IdentityAdmissionException$Reason NO_ADMISSION_POLICY
 com.documentplatform.identity.admission.IdentityAdmissionException$Reason field static com.documentplatform.identity.admission.IdentityAdmissionException$Reason NO_ROLE_FOR_ENTITY
 com.documentplatform.identity.admission.IdentityAdmissionException$Reason field static com.documentplatform.identity.admission.IdentityAdmissionException$Reason NO_VERIFIED_MEMBERSHIP
+com.documentplatform.identity.admission.IdentityAdmissionException$Reason field static com.documentplatform.identity.admission.IdentityAdmissionException$Reason ORGANIZATION_MISSING
+com.documentplatform.identity.admission.IdentityAdmissionException$Reason field static com.documentplatform.identity.admission.IdentityAdmissionException$Reason ORGANIZATION_NOT_UNIQUE
+com.documentplatform.identity.admission.IdentityAdmissionException$Reason field static com.documentplatform.identity.admission.IdentityAdmissionException$Reason ORGANIZATION_UNKNOWN
 com.documentplatform.identity.admission.IdentityAdmissionException$Reason field static com.documentplatform.identity.admission.IdentityAdmissionException$Reason PLATFORM_ROLE_IN_ENTITY_GRANT
 com.documentplatform.identity.admission.IdentityAdmissionException$Reason field static com.documentplatform.identity.admission.IdentityAdmissionException$Reason POLICY_UNAVAILABLE
 com.documentplatform.identity.admission.IdentityAdmissionException$Reason field static com.documentplatform.identity.admission.IdentityAdmissionException$Reason UNKNOWN_ROLE
@@ -1976,6 +2002,7 @@ com.documentplatform.identity.admission.PlatformGroupAuthorization method java.u
 com.documentplatform.identity.admission.PlatformGroupAuthorization new [com.documentplatform.identity.admission.EntityRoleCatalog, com.documentplatform.identity.admission.PlatformGroupGrants]
 com.documentplatform.identity.admission.PlatformGroupAuthorization type class final extends java.lang.Object implements []
 com.documentplatform.identity.admission.PlatformGroupGrants method abstract java.util.Map<java.lang.String, java.util.Set<java.lang.String>> activePlatformGrants[com.documentplatform.identity.admission.ConnectionKey]
+com.documentplatform.identity.admission.PlatformGroupGrants method java.util.Map<java.lang.String, java.util.Set<java.lang.String>> activePlatformGrants[com.documentplatform.identity.admission.ConnectionKey, java.lang.String]
 com.documentplatform.identity.admission.PlatformGroupGrants type interface extends - implements []
 com.documentplatform.identity.admission.SharedIssuerPreflight method void requireReady[boolean, boolean, java.util.Set<com.documentplatform.identity.admission.EntityId>, java.util.Map<com.documentplatform.identity.admission.EntityId, java.util.Set<java.lang.String>>]
 com.documentplatform.identity.admission.SharedIssuerPreflight new [com.documentplatform.identity.admission.EntityRoleCatalog]
@@ -1985,6 +2012,8 @@ com.documentplatform.identity.admission.TrustedEntityAdmission method com.docume
 com.documentplatform.identity.admission.TrustedEntityAdmission new []
 com.documentplatform.identity.admission.TrustedEntityAdmission type class final extends java.lang.Object implements []
 com.documentplatform.identity.inmemory.InMemoryIdentityStore method boolean testSignInPassed[java.util.UUID, long]
+com.documentplatform.identity.inmemory.InMemoryIdentityStore method com.documentplatform.identity.admission.CustomerEntities customerEntities[]
+com.documentplatform.identity.inmemory.InMemoryIdentityStore method com.documentplatform.identity.admission.HubOrganizations hubOrganizations[java.lang.String]
 com.documentplatform.identity.inmemory.InMemoryIdentityStore method com.documentplatform.identity.admission.MachineEntityBindings machineBindings[java.lang.String, java.util.function.Function<java.lang.String, java.util.Set<java.util.UUID>>]
 com.documentplatform.identity.inmemory.InMemoryIdentityStore method com.documentplatform.identity.admission.MachineEntityBindings machineBindings[java.lang.String]
 com.documentplatform.identity.inmemory.InMemoryIdentityStore method com.documentplatform.identity.inmemory.InMemoryIdentityStore$Lookup lookup[java.lang.String]
@@ -2030,11 +2059,13 @@ com.documentplatform.identity.inmemory.InMemoryIdentityStore method java.util.Op
 com.documentplatform.identity.inmemory.InMemoryIdentityStore method java.util.Optional<java.time.ZoneId> customerTimeZone[java.lang.String]
 com.documentplatform.identity.inmemory.InMemoryIdentityStore method java.util.Set<com.documentplatform.identity.mapping.Grant> grants[java.lang.String, java.lang.String, java.net.URI]
 com.documentplatform.identity.inmemory.InMemoryIdentityStore method java.util.Set<com.documentplatform.identity.mapping.Grant> platformGrants[java.lang.String, java.lang.String, java.net.URI]
+com.documentplatform.identity.inmemory.InMemoryIdentityStore method void addHubOrganization[java.lang.String, java.net.URI, java.lang.String, java.lang.String, com.documentplatform.identity.admission.HubOrganization$Kind]
 com.documentplatform.identity.inmemory.InMemoryIdentityStore method void setStatus[java.lang.String, com.documentplatform.identity.store.EntityStatus]
 com.documentplatform.identity.inmemory.InMemoryIdentityStore new []
 com.documentplatform.identity.inmemory.InMemoryIdentityStore new [java.time.Clock]
 com.documentplatform.identity.inmemory.InMemoryIdentityStore type class final extends java.lang.Object implements [com.documentplatform.identity.store.EntityStore, com.documentplatform.identity.store.GrantHistory, com.documentplatform.identity.store.GroupGrantStore, com.documentplatform.identity.store.LoginConnectionStore, com.documentplatform.identity.store.MachineBindingStore, com.documentplatform.identity.store.PlatformGrantStore]
 com.documentplatform.identity.inmemory.InMemoryIdentityStore$Lookup method java.util.Map<com.documentplatform.identity.admission.EntityId, java.util.Map<java.lang.String, java.util.Set<java.lang.String>>> activeGrants[com.documentplatform.identity.admission.ConnectionKey]
+com.documentplatform.identity.inmemory.InMemoryIdentityStore$Lookup method java.util.Map<java.lang.String, java.util.Set<java.lang.String>> activePlatformGrants[com.documentplatform.identity.admission.ConnectionKey, java.lang.String]
 com.documentplatform.identity.inmemory.InMemoryIdentityStore$Lookup method java.util.Map<java.lang.String, java.util.Set<java.lang.String>> activePlatformGrants[com.documentplatform.identity.admission.ConnectionKey]
 com.documentplatform.identity.inmemory.InMemoryIdentityStore$Lookup method java.util.Optional<com.documentplatform.identity.OidcConnectionBinding> findActive[java.lang.String, java.net.URI, java.lang.String]
 com.documentplatform.identity.inmemory.InMemoryIdentityStore$Lookup method java.util.Set<com.documentplatform.identity.admission.EntityId> find[com.documentplatform.identity.admission.ConnectionKey]
@@ -2044,6 +2075,7 @@ com.documentplatform.identity.jdbc.IdentitySchema field static java.lang.String 
 com.documentplatform.identity.jdbc.IdentitySchema field static java.lang.String LOCATION
 com.documentplatform.identity.jdbc.IdentitySchema field static java.lang.String VERSION_TABLE
 com.documentplatform.identity.jdbc.IdentitySchema field static java.util.List<java.lang.String> INSERT_ONLY_TABLES
+com.documentplatform.identity.jdbc.IdentitySchema field static java.util.List<java.lang.String> SELECT_ONLY_TABLES
 com.documentplatform.identity.jdbc.IdentitySchema field static java.util.List<java.lang.String> TABLES
 com.documentplatform.identity.jdbc.IdentitySchema method static java.lang.String script[java.lang.String]
 com.documentplatform.identity.jdbc.IdentitySchema method static java.util.List<java.lang.String> scripts[]
@@ -2074,6 +2106,9 @@ com.documentplatform.identity.jdbc.LicenceSlots method static com.documentplatfo
 com.documentplatform.identity.jdbc.LicenceSlots type class final extends java.lang.Object implements []
 com.documentplatform.identity.jdbc.MachineClients method abstract java.util.Set<java.util.UUID> entitiesWithEnabledClient[java.lang.String]
 com.documentplatform.identity.jdbc.MachineClients type interface extends - implements []
+com.documentplatform.identity.jdbc.PostgresCustomerEntities method java.util.Set<com.documentplatform.identity.admission.EntityId> entitiesOf[java.lang.String]
+com.documentplatform.identity.jdbc.PostgresCustomerEntities new [javax.sql.DataSource]
+com.documentplatform.identity.jdbc.PostgresCustomerEntities type class final extends java.lang.Object implements [com.documentplatform.identity.admission.CustomerEntities]
 com.documentplatform.identity.jdbc.PostgresEntityStore method com.documentplatform.identity.store.ActivationOutcome activate[java.lang.String, java.lang.String, java.lang.String, java.time.Instant]
 com.documentplatform.identity.jdbc.PostgresEntityStore method com.documentplatform.identity.store.ActivationOutcome rename[java.lang.String, java.lang.String]
 com.documentplatform.identity.jdbc.PostgresEntityStore method com.documentplatform.identity.store.ActivationOutcome resume[java.lang.String]
@@ -2107,7 +2142,11 @@ com.documentplatform.identity.jdbc.PostgresGroupGrantStore method java.util.Set<
 com.documentplatform.identity.jdbc.PostgresGroupGrantStore method static com.documentplatform.identity.jdbc.PostgresGroupGrantStore onConnection[java.sql.Connection]
 com.documentplatform.identity.jdbc.PostgresGroupGrantStore new [javax.sql.DataSource]
 com.documentplatform.identity.jdbc.PostgresGroupGrantStore type class final extends java.lang.Object implements [com.documentplatform.identity.store.GroupGrantStore, com.documentplatform.identity.store.PlatformGrantStore]
+com.documentplatform.identity.jdbc.PostgresHubOrganizations method java.util.Optional<com.documentplatform.identity.admission.HubOrganization> find[com.documentplatform.identity.admission.ConnectionKey, java.lang.String]
+com.documentplatform.identity.jdbc.PostgresHubOrganizations new [javax.sql.DataSource, java.lang.String]
+com.documentplatform.identity.jdbc.PostgresHubOrganizations type class final extends java.lang.Object implements [com.documentplatform.identity.admission.HubOrganizations]
 com.documentplatform.identity.jdbc.PostgresIdentityLookup method java.util.Map<com.documentplatform.identity.admission.EntityId, java.util.Map<java.lang.String, java.util.Set<java.lang.String>>> activeGrants[com.documentplatform.identity.admission.ConnectionKey]
+com.documentplatform.identity.jdbc.PostgresIdentityLookup method java.util.Map<java.lang.String, java.util.Set<java.lang.String>> activePlatformGrants[com.documentplatform.identity.admission.ConnectionKey, java.lang.String]
 com.documentplatform.identity.jdbc.PostgresIdentityLookup method java.util.Map<java.lang.String, java.util.Set<java.lang.String>> activePlatformGrants[com.documentplatform.identity.admission.ConnectionKey]
 com.documentplatform.identity.jdbc.PostgresIdentityLookup method java.util.Optional<com.documentplatform.identity.OidcConnectionBinding> findActive[java.lang.String, java.net.URI, java.lang.String]
 com.documentplatform.identity.jdbc.PostgresIdentityLookup method java.util.Set<com.documentplatform.identity.admission.EntityId> find[com.documentplatform.identity.admission.ConnectionKey]

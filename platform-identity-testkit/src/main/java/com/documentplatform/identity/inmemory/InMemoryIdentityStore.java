@@ -661,6 +661,65 @@ public final class InMemoryIdentityStore implements EntityStore, LoginConnection
         };
     }
 
+    // ---- the hub organization registry (identity V7)
+
+    private record HubKey(String productCode, String issuer, String alias) {
+    }
+
+    private final Map<HubKey, com.documentplatform.identity.admission.HubOrganization> hubOrganizations =
+            new LinkedHashMap<>();
+
+    /**
+     * Records a login-hub organization, as the setup command does in {@code idn_hub_organization}: one row per
+     * product, hub and alias, at most one STAFF organization per product and hub, for a stored customer.
+     */
+    public synchronized void addHubOrganization(String productCode, URI issuer, String alias, String tenantId,
+                                                com.documentplatform.identity.admission.HubOrganization.Kind kind) {
+        LoginConnection.requireProductCode(productCode);
+        Objects.requireNonNull(issuer, "issuer");
+        var org = new com.documentplatform.identity.admission.HubOrganization(alias, tenantId, kind);
+        if (!customers.containsKey(tenantId)) {
+            throw new IllegalArgumentException("no such customer");
+        }
+        HubKey key = new HubKey(productCode, issuer.toString(), alias);
+        if (hubOrganizations.containsKey(key)) {
+            throw new IllegalArgumentException("the organization alias is already recorded for this hub");
+        }
+        if (kind == com.documentplatform.identity.admission.HubOrganization.Kind.STAFF) {
+            for (var e : hubOrganizations.entrySet()) {
+                if (e.getKey().productCode().equals(productCode) && e.getKey().issuer().equals(issuer.toString())
+                        && e.getValue().kind() == kind) {
+                    throw new IllegalArgumentException("this hub already has a staff organization");
+                }
+            }
+        }
+        hubOrganizations.put(key, org);
+    }
+
+    /** The hub organization registry of one product, with the same rules as {@code PostgresHubOrganizations}. */
+    public com.documentplatform.identity.admission.HubOrganizations hubOrganizations(String productCode) {
+        String product = LoginConnection.requireProductCode(productCode);
+        return (key, alias) -> {
+            if (key == null || key.issuer() == null || alias == null) return Optional.empty();
+            synchronized (this) {
+                return Optional.ofNullable(hubOrganizations.get(new HubKey(product, key.issuer().toString(), alias)));
+            }
+        };
+    }
+
+    /** One customer's entities, any status, as {@code PostgresCustomerEntities}. */
+    public com.documentplatform.identity.admission.CustomerEntities customerEntities() {
+        return tenantId -> {
+            Set<EntityId> out = new LinkedHashSet<>();
+            synchronized (this) {
+                for (EntityRecord e : entities.values()) {
+                    if (e.tenantId().equals(tenantId)) out.add(e.entity());
+                }
+            }
+            return Set.copyOf(out);
+        };
+    }
+
     public final class Lookup implements ActiveEntityCandidates, EntityGroupGrants, PlatformGroupGrants,
             OidcConnectionBindingResolver {
 
@@ -720,6 +779,32 @@ public final class InMemoryIdentityStore implements EntityStore, LoginConnection
                 if (byTenant.size() > 1) return null; // as Postgres: never merged across customers
                 Map<String, Set<String>> out = new LinkedHashMap<>();
                 byTenant.values().forEach(m -> m.forEach((g, r) -> out.put(g, Set.copyOf(r))));
+                return Map.copyOf(out);
+            }
+        }
+
+        @Override
+        public Map<String, Set<String>> activePlatformGrants(ConnectionKey key, String tenantId) {
+            if (key == null || key.issuer() == null || key.providerId() == null || key.providerId().isBlank()
+                    || key.audience() == null || key.audience().isBlank() || tenantId == null) {
+                return Map.of();
+            }
+            synchronized (InMemoryIdentityStore.this) {
+                Map<String, Set<String>> groups = new LinkedHashMap<>();
+                for (LoginConnection c : connections.values()) {
+                    if (c.status() != IdentityConnectionStatus.ACTIVE || !c.productCode().equals(productCode)
+                            || !c.tenantId().equals(tenantId) || !c.providerId().equals(key.providerId())
+                            || !c.issuer().toString().equals(key.issuer().toString())
+                            || !c.apiAudience().equals(key.audience())) {
+                        continue;
+                    }
+                    for (Grant g : platformGrants.getOrDefault(new PlatformKey(tenantId, productCode,
+                            c.issuer().toString()), Set.of())) {
+                        groups.computeIfAbsent(g.group(), x -> new LinkedHashSet<>()).add(g.role());
+                    }
+                }
+                Map<String, Set<String>> out = new LinkedHashMap<>();
+                groups.forEach((g, r) -> out.put(g, Set.copyOf(r)));
                 return Map.copyOf(out);
             }
         }

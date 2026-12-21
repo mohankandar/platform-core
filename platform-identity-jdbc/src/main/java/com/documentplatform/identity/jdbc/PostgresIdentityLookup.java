@@ -150,6 +150,36 @@ public final class PostgresIdentityLookup implements ActiveEntityCandidates, Ent
     }
 
     @Override
+    public Map<String, Set<String>> activePlatformGrants(ConnectionKey key, String tenantId) {
+        if (blank(key) || tenantId == null || tenantId.isBlank()) return Map.of();
+        try {
+            return Sql.run(ds, "read one customer's platform grants", c -> {
+                Map<String, Set<String>> groups = new LinkedHashMap<>();
+                try (PreparedStatement ps = c.prepareStatement("select g.external_group, g.role "
+                        + "from idn_login_connection c join idn_platform_grant g on g.tenant_id = c.tenant_id "
+                        + "and g.product_code = c.product_code and g.issuer_uri = c.issuer_uri "
+                        + "where c.status = 'ACTIVE' and c.product_code = ? and c.provider_id = ? and c.issuer_uri = ? "
+                        + "and c.api_audience = ? and c.tenant_id = ? order by g.external_group, g.role")) {
+                    bind(ps, key);
+                    ps.setString(5, tenantId);
+                    try (ResultSet rs = ps.executeQuery()) {
+                        while (rs.next()) {
+                            groups.computeIfAbsent(rs.getString(1), g -> new LinkedHashSet<>()).add(rs.getString(2));
+                        }
+                    }
+                }
+                Map<String, Set<String>> out = new LinkedHashMap<>();
+                groups.forEach((g, r) -> out.put(g, Set.copyOf(r)));
+                return Map.copyOf(out);
+            });
+        } catch (IdentityStoreException e) {
+            LOG.log(System.Logger.Level.ERROR, "Platform grants could not be read; platform roles are refused: {0}",
+                    e.getMessage());
+            return null;
+        }
+    }
+
+    @Override
     public Optional<OidcConnectionBinding> findActive(String providerId, URI issuer, String audience) {
         ConnectionKey key = new ConnectionKey(providerId, issuer, audience);
         if (issuer == null || blank(key)) return Optional.empty();

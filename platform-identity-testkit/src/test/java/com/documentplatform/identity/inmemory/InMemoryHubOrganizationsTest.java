@@ -68,12 +68,12 @@ class InMemoryHubOrganizationsTest {
     @Test
     void theRegistryIsPerProductAndIssuerAndMatchesExactly() {
         install();
-        var lookup = store.lookup("PRODUCT_A");
+        var lookup = store.hubOrganizations("PRODUCT_A");
         assertEquals(Optional.of(new HubOrganization("c2", C2, HubOrganization.Kind.CUSTOMER)), lookup.find(KEY, "c2"));
         assertEquals(Optional.empty(), lookup.find(KEY, "C2"));
         assertEquals(Optional.empty(), lookup.find(new ConnectionKey("hub", URI.create("https://other.example.test"),
                 "api://a"), "c2"));
-        assertEquals(Optional.empty(), store.lookup("PRODUCT_B").find(KEY, "c2"));
+        assertEquals(Optional.empty(), store.hubOrganizations("PRODUCT_B").find(KEY, "c2"));
     }
 
     @Test
@@ -92,8 +92,8 @@ class InMemoryHubOrganizationsTest {
     void customerEntitiesAndPerCustomerPlatformGrants() {
         install();
         var lookup = store.lookup("PRODUCT_A");
-        assertEquals(Set.of(entity("ENT-TEST-C2A"), entity("ENT-TEST-C2B")), lookup.entitiesOf(C2));
-        assertEquals(Set.of(), lookup.entitiesOf("TEN-TEST-NONE"));
+        assertEquals(Set.of(entity("ENT-TEST-C2A"), entity("ENT-TEST-C2B")), store.customerEntities().entitiesOf(C2));
+        assertEquals(Set.of(), store.customerEntities().entitiesOf("TEN-TEST-NONE"));
         assertEquals(java.util.Map.of("Platform-Operators", Set.of(PLATFORM)), lookup.activePlatformGrants(KEY, OPS));
         assertEquals(java.util.Map.of(), lookup.activePlatformGrants(KEY, C1));
     }
@@ -102,7 +102,8 @@ class InMemoryHubOrganizationsTest {
     void customerFirstAdmissionOverTheStoreClosesBothFindings() {
         install();
         var lookup = store.lookup("PRODUCT_A");
-        var admission = new CustomerFirstAdmission(lookup, lookup, lookup, lookup, lookup, new Roles(),
+        var admission = new CustomerFirstAdmission(lookup, lookup, lookup, store.hubOrganizations("PRODUCT_A"),
+                store.customerEntities(), new Roles(),
                 new AdmissionSettings(true, true, "hub", "api://a"));
         assertEquals(Set.of(entity("ENT-TEST-C1")),
                 admission.authorizedEntities(HUB, List.of("Supervisors"), List.of("c1")).keySet());
