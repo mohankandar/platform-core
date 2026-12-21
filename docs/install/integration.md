@@ -45,7 +45,7 @@ secret at the moment it is needed, so a changed password works without a restart
 | `platform.integration.worker.enabled` | `true` | the background work: callbacks that are due, and certificate switches at their set time |
 | `platform.integration.worker.every` | `15s` | how often the background work runs |
 
-**With `platform-jobs-spring` in the app** (1.4.0), the background work runs as three jobs instead of its own thread
+**With `platform-jobs-spring` in the app** (1.5.0), the background work runs as three jobs instead of its own thread
 (`docs/install/jobs.md`):
 
 | Job | Runs | Paused by the work gate |

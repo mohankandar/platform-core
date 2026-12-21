@@ -1,0 +1,15 @@
+# platform-core 1.5.0
+
+**Not released yet.** Notes collected while the round is open.
+
+**Requires Spring Boot 4.2 and Java 21.** A minor release on 1.4.0.
+
+**No other product's name or behaviour in code.**
+
+## Also changed
+
+- `platform-integration-spring`: with `platform-jobs-spring` in the app, the background work runs as the jobs
+  `integration.callbacks`, `integration.credentials` and `integration.purge` in place of the integration worker's own
+  thread. **Callbacks now pause after a database restore** (until the erase replay) **and once the licence's grace period
+  has ended**, and go out when the gate opens. The two one-instance jobs need the jobs table. Without platform-jobs-spring,
+  or with `platform.jobs.enabled=false`, nothing changes. `docs/install/integration.md` section 1.

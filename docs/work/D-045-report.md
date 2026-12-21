@@ -36,8 +36,8 @@ too; before this change no module had a one-instance job there.
 
 **After E's look**: the guide says that a callback whose window ended during a pause is given up (it can be
 resent), and that `platform.jobs.jobs[integration.callbacks].enabled=false` leaves nothing sending them. The
-`worker.every` check is now one helper. The "(1.4.0)" marks and the release line move to the next release once A's
-release line names it.
+`worker.every` check is now one helper. With 1.4.0 released, the guide's mark and the release line name 1.5.0
+(`docs/releases/platform-core-v1.5.0.md`).
 
 **Tests**: `IntegrationJobsTest` (6), with the real job runner, `InMemoryJobLeases`, the in-memory outbox and
 one-second runs:
@@ -52,4 +52,4 @@ one-second runs:
 Local: integration-spring 15, app-check 27, catalogue 13, all green.
 
 **Docs**: `docs/install/integration.md` section 1 (the jobs table), the design's section 8 row marked built, the
-CLAUDE.md row, the 1.4.0 release notes, the API record.
+CLAUDE.md row, the 1.5.0 release notes, the API record.
