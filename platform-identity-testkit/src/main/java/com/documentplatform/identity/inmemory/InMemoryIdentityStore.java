@@ -672,6 +672,7 @@ public final class InMemoryIdentityStore implements EntityStore, LoginConnection
 
         @Override
         public Set<EntityId> find(ConnectionKey key) {
+            if (sharedByCustomers(key)) return null; // as Postgres: never joined across customers
             Set<EntityId> out = new LinkedHashSet<>();
             for (Match m : matches(key)) out.add(m.entity().entity());
             return Set.copyOf(out);
@@ -679,6 +680,7 @@ public final class InMemoryIdentityStore implements EntityStore, LoginConnection
 
         @Override
         public Map<EntityId, Map<String, Set<String>>> activeGrants(ConnectionKey key) {
+            if (sharedByCustomers(key)) return null; // as Postgres: never joined across customers
             Map<EntityId, Map<String, Set<String>>> out = new LinkedHashMap<>();
             synchronized (InMemoryIdentityStore.this) {
                 for (Match m : matches(key)) {
@@ -701,6 +703,7 @@ public final class InMemoryIdentityStore implements EntityStore, LoginConnection
                     || key.audience() == null || key.audience().isBlank()) {
                 return Map.of();
             }
+            if (sharedByCustomers(key)) return null; // as Postgres: never joined across customers
             synchronized (InMemoryIdentityStore.this) {
                 Map<String, Map<String, Set<String>>> byTenant = new LinkedHashMap<>();
                 for (LoginConnection c : connections.values()) {
@@ -734,6 +737,23 @@ public final class InMemoryIdentityStore implements EntityStore, LoginConnection
         }
 
         private record Match(LoginConnection connection, EntityRecord entity) {
+        }
+
+        /** More than one customer's ACTIVE connection for the product matches the key. */
+        private boolean sharedByCustomers(ConnectionKey key) {
+            if (key == null || key.issuer() == null || key.providerId() == null || key.audience() == null) return false;
+            Set<String> tenants = new java.util.HashSet<>();
+            synchronized (InMemoryIdentityStore.this) {
+                for (LoginConnection c : connections.values()) {
+                    if (c.status() == IdentityConnectionStatus.ACTIVE && c.productCode().equals(productCode)
+                            && c.providerId().equals(key.providerId())
+                            && c.issuer().toString().equals(key.issuer().toString())
+                            && c.apiAudience().equals(key.audience())) {
+                        tenants.add(c.tenantId());
+                    }
+                }
+            }
+            return tenants.size() > 1;
         }
 
         private List<Match> matches(ConnectionKey key) {

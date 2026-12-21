@@ -14,13 +14,14 @@ New in this release (all in the BOM): `platform-database`, `platform-database-sp
 
 ## Behaviour change
 
-Three security fixes change what an app does after the upgrade, as exceptions to "new settings keep today's behaviour".
+Four security fixes change what an app does after the upgrade, as exceptions to "new settings keep today's behaviour".
 
 | Module | Before | Now | To get the old behaviour |
 |---|---|---|---|
 | `platform-notifications-spring` | An app with approval types and no `ApproverCheck` bean used the recipient list as the approver list, so a person whose approver role was taken away could still decide | It does not start: `NOTIF_APPROVER_CHECK_MISSING`. Define an `ApproverCheck` | `platform.notifications.approvals.recipients-are-approvers=true` (a warning at each start) |
 | `platform-monitoring-spring` | The support bundle held the settings of every imported config file whose name did not look secret | Only the app's own `application*` files in the default places, the command line and `spring.application.json`. The names of the rest are listed in `configuration-left-out.txt` | Name each file: `platform.monitoring.support-bundle.include-imports=extra.yml` |
 | `platform-setup`, `platform-licensing` (licence command) | The setup command and the licence command connected to a database on another machine without TLS, or with TLS that does not check the server | They refuse it before connecting: `SETUP_DB_ADDRESS_REFUSED` / exit code 2, with `DATABASE_TLS_REQUIRED`. A database on another machine needs `sslmode=verify-full` and `sslrootcert` in the address. A host, service or `sslfactory` parameter in the address is refused too (`docs/install/database.md`) | None: the database rule has no switch |
+| `platform-identity-jdbc`, `platform-identity-testkit` | When the ACTIVE login connections of two customers had the same provider ID, issuer and audience, a signed-in person was offered the entities of both customers for a group name both had granted, and one customer's platform grants applied to people of the other | Sign-in through such a key is refused (`POLICY_UNAVAILABLE`, platform roles `NO_ADMISSION_POLICY`) until each customer has its own connection; one customer per key works as before | None |
 
 An app whose settings file sits in an extra location (`spring.config.additional-location`, `spring.config.location`) must name that
 file in `include-imports`, or support no longer sees its settings.
