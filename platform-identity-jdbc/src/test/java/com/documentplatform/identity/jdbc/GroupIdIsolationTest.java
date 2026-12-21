@@ -160,4 +160,45 @@ class GroupIdIsolationTest {
         assertEquals(0L, db.count("select count(*) from idn_group_grant"), "a refused entity grant was written");
         assertEquals(0L, db.count("select count(*) from idn_platform_grant"), "a refused platform grant was written");
     }
+
+    /**
+     * Removing a group whose text starts like the stored form of another group (A, 03:24) removes only that group:
+     * the other group's grant stays and still grants, and the history records exactly the one removal. A store may
+     * instead refuse such a group outright; then nothing changes either.
+     */
+    @Test
+    void removingAGroupThatLooksLikeAnotherGroupsStoredFormLeavesTheOtherGroup() {
+        Pg db = world();
+        PostgresGroupGrantStore store = new PostgresGroupGrantStore(app(db));
+        String lookalike = "id:" + ADMINS_ID;
+        store.add("ENT-ALPHA-1", PRODUCT, HUB, List.of(new Grant(ADMINS_ID, "ADMIN")));
+        store.changePlatform(ALPHA, PRODUCT, HUB, List.of(new Grant(OPS_ID, "PLATFORM_OPS")), List.of(),
+                GrantAuthor.app("tester"));
+        boolean refused;
+        try {
+            store.add("ENT-ALPHA-1", PRODUCT, HUB, List.of(new Grant(lookalike, "ADMIN")));
+            store.changePlatform(ALPHA, PRODUCT, HUB, List.of(new Grant("id:" + OPS_ID, "PLATFORM_OPS")), List.of(),
+                    GrantAuthor.app("tester"));
+            refused = false;
+        } catch (IllegalArgumentException e) {
+            refused = true;
+        }
+        long historyBefore = db.count("select count(*) from idn_grant_history");
+        if (!refused) {
+            store.remove("ENT-ALPHA-1", PRODUCT, HUB, List.of(new Grant(lookalike, "ADMIN")));
+            store.changePlatform(ALPHA, PRODUCT, HUB, List.of(), List.of(new Grant("id:" + OPS_ID, "PLATFORM_OPS")),
+                    GrantAuthor.app("tester"));
+            assertEquals(historyBefore + 2, db.count("select count(*) from idn_grant_history"),
+                    "the history does not record exactly the two removals");
+        }
+        assertEquals(Set.of(new Grant(ADMINS_ID, "ADMIN")), store.grants("ENT-ALPHA-1", PRODUCT, HUB),
+                "removing the look-alike group took the other group's entity grant");
+        assertEquals(Set.of(new Grant(OPS_ID, "PLATFORM_OPS")), store.platformGrants(ALPHA, PRODUCT, HUB),
+                "removing the look-alike group took the other group's platform grant");
+        PostgresIdentityLookup lookup = new PostgresIdentityLookup(app(db), PRODUCT);
+        assertEquals(Map.of(EntityId.of(ALPHA_1), Set.of("ADMIN")), roles(lookup, List.of(ADMINS_ID)),
+                "the other group no longer grants");
+        assertEquals(Set.of("PLATFORM_OPS"), platformRoles(lookup, List.of(OPS_ID)),
+                "the other group's platform role is gone");
+    }
 }
