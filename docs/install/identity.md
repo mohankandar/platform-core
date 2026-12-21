@@ -186,7 +186,7 @@ the same machine may use `http` (`localhost`, `127.0.0.1` or `[::1]`), and only 
 licence signed by a development key. Otherwise the connection is refused with `IDN_HTTP_ISSUER_NOT_ALLOWED`; a
 production release lists no development key, so there it is always refused.
 
-**SAML and LDAP login systems: their test sign-ins (1.4.0).** The same idea for a SAML login system and for a
+**SAML and LDAP login systems: their test sign-ins (1.5.0).** The same idea for a SAML login system and for a
 directory (LDAP, for example Active Directory): the IT Admin proves it answers and fits before it is used. The app's
 screen calls them; they are not yet part of the drafts above. Nothing is stored, and the report gives counts only,
 never a person's name, a DN, an address, a group or a certificate.

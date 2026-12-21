@@ -52,7 +52,7 @@ Queue item PC-D-TEST-SIGNIN, shape by A; the design chat agreed to UnboundID in 
 - `IdentityTestSignInsAutoConfiguration`: the beans `SamlTestSignIn` (on the `IssuerFetch`) and `LdapTestSignIn` (on
   `DirectorySockets`). Both back off for the app's own.
 
-**Docs**: `docs/install/identity.md` section 6 (the checks, notes and codes for both), CLAUDE.md rows, 1.4.0 release
+**Docs**: `docs/install/identity.md` section 6 (the checks, notes and codes for both), CLAUDE.md rows, 1.5.0 release
 notes, the API record.
 
 ## Tests (made-up names only)
