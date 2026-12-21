@@ -92,7 +92,7 @@ What a signed-in person may do (roles, permissions, document rules, workflows) s
 **Frozen today** (the app's own rules), "Enterprise Identity R1 and OIDC session continuity", has two parts:
 
 - **The browser:** Authorization Code + PKCE in `auth.ts`.
-  - The access, ID and refresh tokens, state and verifier are in `sessionStorage` (keys `securedoc.oidc.*`; verified).
+  - The access, ID and refresh tokens, state and verifier are in `sessionStorage` (the app's own `*.oidc.*` keys; verified).
   - Refresh happens before expiry, and a refused refresh fails closed.
   - Sign-out clears everything.
 - **The API:** a stateless JWT resource server, deny by default. The first app's `SecurityConfig` builds:
@@ -141,7 +141,7 @@ What a signed-in person may do (roles, permissions, document rules, workflows) s
 ```
 
 - **One origin.** The app's cluster install serves the UI at `/` and the API at `/api/` through one nginx (verified,
-  `install/cluster/nginx-lexavault.conf`), so the cookie needs no cross-site rules.
+  the app's cluster nginx configuration), so the cookie needs no cross-site rules.
 - **Which customer** (step 1): on premises there is one customer, so the step is skipped. On the hosted service it
   comes from the address or a sign-in name (question 2). It only chooses the provider; **admission never trusts it**
   (section 16).
