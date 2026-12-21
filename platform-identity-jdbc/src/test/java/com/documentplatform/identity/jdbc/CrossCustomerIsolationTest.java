@@ -79,12 +79,29 @@ class CrossCustomerIsolationTest {
                         + "'Alpha One', 'setup', now()), ('ENT-BETA-1', '" + BETA_1 + "', '" + BETA + "', 'ACTIVE', "
                         + "'Beta One', 'setup', now())",
                 "insert into idn_group_grant (slot_id, product_code, issuer_uri, external_group, role) values "
-                        + "('ENT-ALPHA-1', '" + PRODUCT + "', '" + HUB + "', 'reviewers', 'REVIEWER'), "
-                        + "('ENT-BETA-1', '" + PRODUCT + "', '" + HUB + "', 'reviewers', 'REVIEWER'), "
-                        + "('ENT-BETA-1', '" + PRODUCT + "', '" + HUB + "', 'ops-staff', 'REVIEWER')",
+                        + "('ENT-ALPHA-1', '" + PRODUCT + "', '" + HUB + "', '" + G("reviewers") + "', 'REVIEWER'), "
+                        + "('ENT-BETA-1', '" + PRODUCT + "', '" + HUB + "', '" + G("reviewers") + "', 'REVIEWER'), "
+                        + "('ENT-BETA-1', '" + PRODUCT + "', '" + HUB + "', '" + G("ops-staff") + "', 'REVIEWER')",
                 "insert into idn_platform_grant (tenant_id, product_code, issuer_uri, external_group, role) values "
-                        + "('" + ALPHA + "', '" + PRODUCT + "', '" + HUB + "', 'ops-staff', 'PLATFORM_OPS')");
+                        + "('" + ALPHA + "', '" + PRODUCT + "', '" + HUB + "', '" + G("ops-staff") + "', 'PLATFORM_OPS')");
         return db;
+    }
+
+    /**
+     * A grant's group as the stores keep it: with identity's stored-group mark where the code has one (D-053, 1.4.1),
+     * as written before otherwise. Grants written here with SQL then mean the same on both versions.
+     */
+    private static String G(String group) {
+        try {
+            Class<?> stored = Class.forName("com.documentplatform.identity.jdbc.StoredGroup");
+            java.lang.reflect.Method of = stored.getDeclaredMethod("of", String.class);
+            of.setAccessible(true);
+            return (String) of.invoke(null, group);
+        } catch (ClassNotFoundException before) {
+            return group;
+        } catch (ReflectiveOperationException e) {
+            throw new IllegalStateException(e);
+        }
     }
 
     private static LoginConnection connection(String tenant, URI issuer, IdentityConnectionStatus status) {
@@ -506,7 +523,7 @@ class CrossCustomerIsolationTest {
     void grantsCountOnlyThroughTheirOwnCustomersConnection() {
         Pg db = world();
         db.exec("insert into idn_platform_grant (tenant_id, product_code, issuer_uri, external_group, role) values "
-                + "('" + BETA + "', '" + PRODUCT + "', '" + HUB + "', 'beta-staff', 'PLATFORM_OPS')");
+                + "('" + BETA + "', '" + PRODUCT + "', '" + HUB + "', '" + G("beta-staff") + "', 'PLATFORM_OPS')");
         PostgresLoginConnectionStore store = new PostgresLoginConnectionStore(app(db));
         store.insert(connection(ALPHA, HUB, IdentityConnectionStatus.ACTIVE), ChangeSource.SETUP, "setup");
         PostgresIdentityLookup lookup = new PostgresIdentityLookup(app(db), PRODUCT);
@@ -545,10 +562,10 @@ class CrossCustomerIsolationTest {
                         + "activated_at) values ('ENT-ALPHA-1', '" + ALPHA_1 + "', '" + ALPHA + "', 'ACTIVE', "
                         + "'Alpha One', 'setup', now())",
                 "insert into idn_group_grant (slot_id, product_code, issuer_uri, external_group, role) values "
-                        + "('ENT-ALPHA-1', '" + PRODUCT + "', '" + HUB + "', 'ops-staff-users', 'REVIEWER'), "
-                        + "('ENT-ALPHA-1', '" + PRODUCT + "', '" + HUB + "', 'reviewers', 'PLATFORM_OPS')",
+                        + "('ENT-ALPHA-1', '" + PRODUCT + "', '" + HUB + "', '" + G("ops-staff-users") + "', 'REVIEWER'), "
+                        + "('ENT-ALPHA-1', '" + PRODUCT + "', '" + HUB + "', '" + G("reviewers") + "', 'PLATFORM_OPS')",
                 "insert into idn_platform_grant (tenant_id, product_code, issuer_uri, external_group, role) values "
-                        + "('" + ALPHA + "', '" + PRODUCT + "', '" + HUB + "', 'ops-staff', 'PLATFORM_OPS')");
+                        + "('" + ALPHA + "', '" + PRODUCT + "', '" + HUB + "', '" + G("ops-staff") + "', 'PLATFORM_OPS')");
         new PostgresLoginConnectionStore(app(db))
                 .insert(connection(ALPHA, HUB, IdentityConnectionStatus.ACTIVE), ChangeSource.SETUP, "setup");
         PostgresIdentityLookup lookup = new PostgresIdentityLookup(app(db), PRODUCT);
