@@ -44,7 +44,13 @@ API record: 4 lines added (the store method on the interface and the two stores,
 
 `SetupIdentityChangesTest.theRollbackCommandRefusesAKeyAnotherCustomerHasTakenMeanwhile` (A's note 2): the app adds another customer on the earlier connection's key; the rollback command refuses with `SETUP_OTHER_CUSTOMER_INSTALLED`, and the current connection stays.
 
-Results (clean build): `SharedLoginKeyTest` 30 of 30. Suites: identity-core 123, identity-testkit 21, identity-jdbc 106, identity-spring 31 (2 skipped, as before), platform-setup 56, platform-error-catalogue 15 (`ReleasedSqlFilesTest` with V7 pinned), platform-monitoring-testkit 20, platform-app-check 26 of 27. The one failure is `SetupJarTest`: it needs the jar that `mvn verify` packages, and CI runs it.
+Results (clean build): `SharedLoginKeyTest` 32 of 32. Suites: identity-core 123, identity-testkit 21, identity-jdbc 108, identity-spring 31 (2 skipped, as before), platform-setup 56, platform-error-catalogue 15 (`ReleasedSqlFilesTest` with V7 pinned), platform-monitoring-testkit 20, platform-app-check 26 of 27. The one failure is `SetupJarTest`: it needs the jar that `mvn verify` packages, and CI runs it.
+
+## A's last pass (23:07): one rule
+
+- **SHOULD 1, done:** the rule is written once, as the immutable SQL function `idn_issuer_key(text)` in V7 (still unreleased, so changed in place; `search_path` pinned like every function of the schema). The generated column, the Postgres store's check (`issuer_key = idn_issuer_key(?)`) and its advisory-lock key all use it; the store's Java normalisation is gone. The in-memory store applies the same regular expressions. `theInMemoryStoreAppliesTheDatabasesIssuerRule` compares the two over 20 spellings, A's three included. On A's cases: an issuer whose host `java.net.URI` cannot read (an underscore) is already refused by `LoginConnection`, so it is never stored; a user part and `:0443` are now kept by both. `theDatabaseStoreUsesTheDatabasesIssuerRule` checks the Postgres store.
+- **SHOULD 2:** setup 56 is the right number. The earlier 57 (1 skipped) included a stale `DemoFilesGenerator` report from a target folder that had not been cleaned. That class is not run by default (not a `*Test` name, and enabled only by a system property). Both counts include the new rollback test.
+- Old-data cases now use a migrated database with the one-key index dropped (as E did); the schema-step case goes back to version 6 itself (drops the column and the function), then runs V7.
 
 ## Not in this fix
 

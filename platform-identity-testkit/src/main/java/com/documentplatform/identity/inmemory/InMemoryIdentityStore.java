@@ -329,24 +329,26 @@ public final class InMemoryIdentityStore implements EntityStore, LoginConnection
                 && c.apiAudience().equals(connection.apiAudience()));
     }
 
+    /** The database's {@code idn_issuer_key} (identity schema version 7), the same regular expressions. */
+    private static final java.util.regex.Pattern ISSUER = java.util.regex.Pattern.compile(
+            "^([A-Za-z][A-Za-z0-9+.-]*)://(\\[[^\\]]*\\]|[^/:?#]*)(?::([0-9]+))?([^?#]*)");
+
     /**
-     * The issuer as the one-customer-per-key rule compares it: scheme and host in lower case, the default port dropped,
-     * trailing slashes ignored; the path keeps its case (another path is another issuer).
+     * The issuer as the one-customer-per-key rule compares it, as the Postgres store's database does: scheme and host
+     * in lower case, the default port dropped, trailing slashes removed; the path keeps its case.
      */
     private static String issuerKey(String issuer) {
-        java.net.URI u;
-        try {
-            u = java.net.URI.create(issuer);
-        } catch (IllegalArgumentException e) {
-            return issuer;
-        }
-        String scheme = u.getScheme() == null ? "" : u.getScheme().toLowerCase(java.util.Locale.ROOT);
-        String host = u.getHost() == null ? "" : u.getHost().toLowerCase(java.util.Locale.ROOT);
-        int port = u.getPort();
-        if (port == 443 && scheme.equals("https") || port == 80 && scheme.equals("http")) port = -1;
-        String path = u.getRawPath() == null ? "" : u.getRawPath();
-        while (path.endsWith("/")) path = path.substring(0, path.length() - 1);
-        return scheme + "://" + host + (port == -1 ? "" : ":" + port) + path;
+        java.util.regex.Matcher m = ISSUER.matcher(issuer);
+        if (!m.lookingAt()) return issuer;
+        String scheme = m.group(1).toLowerCase(java.util.Locale.ROOT);
+        String port = m.group(3);
+        boolean dropPort = port == null || scheme.equals("https") && port.equals("443")
+                || scheme.equals("http") && port.equals("80");
+        String path = m.group(4);
+        int end = path.length();
+        while (end > 0 && path.charAt(end - 1) == '/') end--;
+        return (scheme + "://" + m.group(2)).toLowerCase(java.util.Locale.ROOT) + (dropPort ? "" : ":" + port)
+                + path.substring(0, end);
     }
 
     @Override
