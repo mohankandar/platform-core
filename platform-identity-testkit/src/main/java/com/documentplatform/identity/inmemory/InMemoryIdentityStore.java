@@ -325,8 +325,28 @@ public final class InMemoryIdentityStore implements EntityStore, LoginConnection
         return connections.values().stream().anyMatch(c -> c.status() == IdentityConnectionStatus.ACTIVE
                 && !c.tenantId().equals(connection.tenantId()) && c.productCode().equals(connection.productCode())
                 && c.providerId().equals(connection.providerId())
-                && c.issuer().toString().equals(connection.issuer().toString())
+                && issuerKey(c.issuer().toString()).equals(issuerKey(connection.issuer().toString()))
                 && c.apiAudience().equals(connection.apiAudience()));
+    }
+
+    /**
+     * The issuer as the one-customer-per-key rule compares it: scheme and host in lower case, the default port dropped,
+     * trailing slashes ignored; the path keeps its case (another path is another issuer).
+     */
+    private static String issuerKey(String issuer) {
+        java.net.URI u;
+        try {
+            u = java.net.URI.create(issuer);
+        } catch (IllegalArgumentException e) {
+            return issuer;
+        }
+        String scheme = u.getScheme() == null ? "" : u.getScheme().toLowerCase(java.util.Locale.ROOT);
+        String host = u.getHost() == null ? "" : u.getHost().toLowerCase(java.util.Locale.ROOT);
+        int port = u.getPort();
+        if (port == 443 && scheme.equals("https") || port == 80 && scheme.equals("http")) port = -1;
+        String path = u.getRawPath() == null ? "" : u.getRawPath();
+        while (path.endsWith("/")) path = path.substring(0, path.length() - 1);
+        return scheme + "://" + host + (port == -1 ? "" : ":" + port) + path;
     }
 
     @Override
