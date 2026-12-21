@@ -115,6 +115,9 @@ final class BuiltInChecks {
      * security when not set: 587, 465 or 25) and sender as the sender uses, Microsoft 365 included (its default host,
      * and the sender mailbox as the from-address). A server whose setting says via-outbound is checked over the sender's
      * own connection (notifications-spring's {@code SocketTransport}: address guard, proxy with its sign-in).
+     * It is the base transport, not the sender's per-server wrapper (port 25 without {@code allow-port-25}): start-up
+     * already refuses that setting, and via-outbound without a transport stops notifications-spring, so the direct
+     * fallback below is only for an app without via-outbound.
      */
     static final class Mail {
         static void add(List<DependencyCheck> out, ListableBeanFactory beans) {
