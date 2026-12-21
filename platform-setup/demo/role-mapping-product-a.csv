@@ -1,8 +1,9 @@
 # Format: platform-role-mapping/1
 # Product: PRODUCT_A
 # Demo values only. entity_name stays empty: the Business Admin names each entity when activating it.
+# group: each group's permanent ID, as the login system sends it (made up here), never the group's name.
 entity_id,entity_name,group,role
-ENT-DEMO-0001,,Demo Finance Readers,READER
-ENT-DEMO-0001,,Demo Finance Editors,EDITOR
-ENT-DEMO-0002,,Demo Legal Readers,READER
-ENT-DEMO-0002,,Demo Auditors,AUDITOR
+ENT-DEMO-0001,,5e3a1c9f-2b7d-4e80-9a61-0c4d8f2b7e13,READER
+ENT-DEMO-0001,,8b2f6d14-7c3e-4a95-b0d8-1e6f9a3c5d27,EDITOR
+ENT-DEMO-0002,,c1d7e3a9-4f2b-4b6c-8e05-7a9d2c1f6e48,READER
+ENT-DEMO-0002,,2a9e7b5c-0d1f-4c38-a6b4-9f3e1d7c8a52,AUDITOR

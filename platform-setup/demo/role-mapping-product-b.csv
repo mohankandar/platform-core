@@ -1,6 +1,7 @@
 # Format: platform-role-mapping/1
 # Product: PRODUCT_B
 # Demo values only.
+# group: each group's permanent ID, as the login system sends it (made up here), never the group's name.
 entity_id,entity_name,group,role
-ENT-DEMO-0001,,Demo Finance Readers,READER
-ENT-DEMO-0002,,Demo Legal Readers,READER
+ENT-DEMO-0001,,5e3a1c9f-2b7d-4e80-9a61-0c4d8f2b7e13,READER
+ENT-DEMO-0002,,c1d7e3a9-4f2b-4b6c-8e05-7a9d2c1f6e48,READER

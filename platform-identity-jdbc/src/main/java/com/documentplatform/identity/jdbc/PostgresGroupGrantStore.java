@@ -1,5 +1,6 @@
 package com.documentplatform.identity.jdbc;
 
+import com.documentplatform.identity.admission.GroupId;
 import com.documentplatform.identity.EntityUuid;
 import com.documentplatform.identity.mapping.Grant;
 import com.documentplatform.identity.store.GrantAuthor;
@@ -159,6 +160,7 @@ public final class PostgresGroupGrantStore implements GroupGrantStore, PlatformG
         LoginConnection.requireProductCode(productCode);
         Objects.requireNonNull(issuer, "issuer");
         Objects.requireNonNull(grants, "grants");
+        for (Grant g : grants) GroupId.require(g.group()); // a permanent group ID, never a name
     }
 
     private static Slot slot(Connection c, String slotId) throws SQLException {
@@ -200,6 +202,7 @@ public final class PostgresGroupGrantStore implements GroupGrantStore, PlatformG
         LoginConnection.requireProductCode(productCode);
         Objects.requireNonNull(issuer, "issuer");
         Objects.requireNonNull(add, "add");
+        for (Grant g : add) GroupId.require(g.group()); // a permanent group ID, never a name
         Objects.requireNonNull(remove, "remove");
         Objects.requireNonNull(author, "author");
         if (add.isEmpty() && remove.isEmpty()) return 0;

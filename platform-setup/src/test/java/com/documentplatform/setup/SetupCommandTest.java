@@ -140,7 +140,7 @@ class SetupCommandTest {
         Result plan = run(dbA, "plan", A);
         assertEquals(0, plan.exit(), plan.all());
         assertTrue(plan.out().contains("create      customer " + TENANT), plan.out());
-        assertTrue(plan.out().contains("create      grant ENT-DEMO-0001 PRODUCT_A: group \"Demo Finance Editors\" -> EDITOR"), plan.out());
+        assertTrue(plan.out().contains("create      grant ENT-DEMO-0001 PRODUCT_A: group \"8b2f6d14-7c3e-4a95-b0d8-1e6f9a3c5d27\" -> EDITOR"), plan.out());
         assertTrue(plan.out().contains("Plan only: nothing was changed."), plan.out());
         assertEquals(0, rows(dbA), "plan writes nothing");
         assertFalse(Files.exists(dir.resolve("platform-tenant.properties")), "plan writes no config fragment");
@@ -227,9 +227,9 @@ class SetupCommandTest {
         Pg db = Pg.migrated();
         assertEquals(0, run(db, "apply", A).exit());
         write("role-mapping-product-a.csv", "# Product: PRODUCT_A\nentity_id,entity_name,group,role\n"
-                + "ENT-DEMO-0001,,Demo Finance Readers,READER\nENT-DEMO-0001,,Demo Finance Editors,EDITOR\n"
-                + "ENT-DEMO-0002,,Demo Legal Readers,READER\n"); // the auditors row is gone
-        String grant = "grant ENT-DEMO-0002 PRODUCT_A: group \"Demo Auditors\" -> AUDITOR (not in the mapping file)";
+                + "ENT-DEMO-0001,,5e3a1c9f-2b7d-4e80-9a61-0c4d8f2b7e13,READER\nENT-DEMO-0001,,8b2f6d14-7c3e-4a95-b0d8-1e6f9a3c5d27,EDITOR\n"
+                + "ENT-DEMO-0002,,c1d7e3a9-4f2b-4b6c-8e05-7a9d2c1f6e48,READER\n"); // the auditors row is gone
+        String grant = "grant ENT-DEMO-0002 PRODUCT_A: group \"2a9e7b5c-0d1f-4c38-a6b4-9f3e1d7c8a52\" -> AUDITOR (not in the mapping file)";
 
         Result plan = run(db, "plan", A);
         assertEquals(SetupCommand.EXIT_NEEDS_FLAG, plan.exit(), plan.all());
@@ -248,7 +248,7 @@ class SetupCommandTest {
         Result remove = run(db, "apply", A, "--remove-unlisted-grants");
         assertEquals(0, remove.exit(), remove.all());
         assertEquals(3, db.count("select count(*) from idn_group_grant"));
-        assertEquals(0, db.count("select count(*) from idn_group_grant where external_group = 'Demo Auditors'"));
+        assertEquals(0, db.count("select count(*) from idn_group_grant where external_group = '2a9e7b5c-0d1f-4c38-a6b4-9f3e1d7c8a52'"));
         assertTrue(Files.readAllLines(dir.resolve("setup-runs.log")).get(4).contains(" remove=1 "),
                 "the run log counts it");
     }
@@ -392,8 +392,8 @@ class SetupCommandTest {
         assertEquals(SetupCommand.EXIT_REFUSED, r.exit(), r.all());
         assertTrue(r.err().startsWith("SETUP_MAPPING_INVALID: The role mapping file role-mapping-product-a.csv has 2 "
                 + "error(s) [UNKNOWN_ROLE, UNKNOWN_ENTITY]."), r.err());
-        assertTrue(r.err().contains("line 9: unknown role \"DIRECTOR\""), r.err());
-        assertTrue(r.err().contains("line 10: entity slot ENT-DEMO-9999 is not in the licence"), r.err());
+        assertTrue(r.err().contains("line 10: unknown role \"DIRECTOR\""), r.err());
+        assertTrue(r.err().contains("line 11: entity slot ENT-DEMO-9999 is not in the licence"), r.err());
         assertEquals(0, rows(db), "refused before any write");
 
         write("role-mapping-product-a.csv", "entity_id,entity_name,group,role\nENT-DEMO-0001,,Demo Admins,PLATFORM_ADMIN\n"
@@ -452,7 +452,7 @@ class SetupCommandTest {
         assertEquals(0, run(db, "apply", A, "--keys", dir.resolve("test-trusted-keys.json").toString()).exit());
 
         write("licence-demo.json", keys.sign(licence("LIC-TEST-0101", 2, List.of(S1))));
-        write("role-mapping-product-a.csv", "entity_id,entity_name,group,role\nENT-DEMO-0001,,Demo Finance Readers,READER\n");
+        write("role-mapping-product-a.csv", "entity_id,entity_name,group,role\nENT-DEMO-0001,,5e3a1c9f-2b7d-4e80-9a61-0c4d8f2b7e13,READER\n");
         // A binding for the dropped slot would be refused (SLOT_UNKNOWN): its line goes too.
         write("client-bindings-product-a.csv", "client_id,entity_slot,source,description\n"
                 + "0oaDEMOloan0001,ENT-DEMO-0001,demo-loan-system,\n");
@@ -523,9 +523,9 @@ class SetupCommandTest {
         assertEquals(0, run(db, "apply", A).exit());
         // Every row of ENT-DEMO-0002 is gone: the slot is not named in the file at all.
         write("role-mapping-product-a.csv", "# Product: PRODUCT_A\nentity_id,entity_name,group,role\n"
-                + "ENT-DEMO-0001,,Demo Finance Readers,READER\nENT-DEMO-0001,,Demo Finance Editors,EDITOR\n");
-        String readers = "grant " + S2 + " PRODUCT_A: group \"Demo Legal Readers\" -> READER (not in the mapping file)";
-        String auditors = "grant " + S2 + " PRODUCT_A: group \"Demo Auditors\" -> AUDITOR (not in the mapping file)";
+                + "ENT-DEMO-0001,,5e3a1c9f-2b7d-4e80-9a61-0c4d8f2b7e13,READER\nENT-DEMO-0001,,8b2f6d14-7c3e-4a95-b0d8-1e6f9a3c5d27,EDITOR\n");
+        String readers = "grant " + S2 + " PRODUCT_A: group \"c1d7e3a9-4f2b-4b6c-8e05-7a9d2c1f6e48\" -> READER (not in the mapping file)";
+        String auditors = "grant " + S2 + " PRODUCT_A: group \"2a9e7b5c-0d1f-4c38-a6b4-9f3e1d7c8a52\" -> AUDITOR (not in the mapping file)";
 
         Result keep = run(db, "apply", A);
         assertEquals(SetupCommand.EXIT_NEEDS_FLAG, keep.exit(), keep.all());
@@ -553,7 +553,7 @@ class SetupCommandTest {
         // The customer moves to another login system; the file no longer names ENT-DEMO-0002 either.
         write("signin-demo.json", read("signin-demo.json").replace(older, newer));
         write("role-mapping-product-a.csv", "# Product: PRODUCT_A\nentity_id,entity_name,group,role\n"
-                + "ENT-DEMO-0001,,Demo Finance Readers,READER\nENT-DEMO-0001,,Demo Finance Editors,EDITOR\n");
+                + "ENT-DEMO-0001,,5e3a1c9f-2b7d-4e80-9a61-0c4d8f2b7e13,READER\nENT-DEMO-0001,,8b2f6d14-7c3e-4a95-b0d8-1e6f9a3c5d27,EDITOR\n");
 
         Result kept = run(db, "plan", A);
         assertTrue(kept.out().contains("(under the replaced login system " + older + "; live again after a rollback); "
@@ -561,7 +561,7 @@ class SetupCommandTest {
 
         Result r = run(db, "apply", A, "--remove-unlisted-grants");
         assertEquals(0, r.exit(), r.all());
-        assertTrue(r.out().contains("create      grant " + S1 + " PRODUCT_A: group \"Demo Finance Readers\" -> READER"),
+        assertTrue(r.out().contains("create      grant " + S1 + " PRODUCT_A: group \"5e3a1c9f-2b7d-4e80-9a61-0c4d8f2b7e13\" -> READER"),
                 r.out());
         assertTrue(r.out().contains("(under the replaced login system " + older), r.out());
         assertEquals(0, db.count("select count(*) from idn_group_grant where issuer_uri = '" + older + "'"),
@@ -649,7 +649,7 @@ class SetupCommandTest {
                 assertFalse(text.contains(secret), "a secret was printed: " + text);
             }
         }
-        assertFalse(read("setup-runs.log").contains("Demo Finance"), "the run log holds IDs and codes, no group names");
+        assertFalse(read("setup-runs.log").contains("5e3a1c9f-2b7d-4e80-9a61-0c4d8f2b7e13"), "the run log holds run IDs and codes, never a group");
     }
 
     /**
@@ -794,8 +794,8 @@ class SetupCommandTest {
         assertEquals(List.of("ACTIVE Demo Finance"), db.strings("select status || ' ' || display_name from idn_entity "
                 + "where slot_id = '" + S1 + "'"), "activation and name are never touched");
         // Now a mapping row may name it, and must name it right.
-        write("role-mapping-product-a.csv", read("role-mapping-product-a.csv").replace("ENT-DEMO-0001,,Demo Finance Readers",
-                "ENT-DEMO-0001,Wrong Name,Demo Finance Readers"));
+        write("role-mapping-product-a.csv", read("role-mapping-product-a.csv").replace("ENT-DEMO-0001,,5e3a1c9f-2b7d-4e80-9a61-0c4d8f2b7e13",
+                "ENT-DEMO-0001,Wrong Name,5e3a1c9f-2b7d-4e80-9a61-0c4d8f2b7e13"));
         Result wrongName = run(db, "plan", A);
         assertTrue(wrongName.err().contains("ENTITY_NAME_MISMATCH"), wrongName.err());
         assertNotNull(UUID.fromString(db.strings("select entity_uuid::text from idn_entity limit 1").get(0)));
