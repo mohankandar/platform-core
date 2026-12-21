@@ -77,7 +77,9 @@ class ReleasedSqlFilesTest {
             Map.entry("platform-model-governance/src/main/resources/db/platform/modelgov/V4__modelgov_validation_location.sql",
                     "37f64a5ce6163dbfd602a210e9e66d6aa4c66f67dc9dba0b8dba08dbdbad884f"),
             Map.entry("platform-notifications/src/main/resources/db/platform/notifications/V1__notifications.sql",
-                    "0bc9fbe0a3aae64af373c86a7aaf94f1a436310a78a8484bf3ef33d95160286e")));
+                    "0bc9fbe0a3aae64af373c86a7aaf94f1a436310a78a8484bf3ef33d95160286e"),
+            Map.entry("platform-jobs/src/main/resources/db/platform/jobs/V1__jobs.sql",
+                    "5f948fdd0db22f1707d4f2c2c86cf34b36aaf513e6af15c539545ab2642ad504")));
 
     /** The repository root: this module's parent folder (as {@code CatalogueTest} reads {@code ../pom.xml}). */
     static Path root() {
