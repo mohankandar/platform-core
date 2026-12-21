@@ -1,5 +1,11 @@
 # platform-core 1.4.0
 
+> **WITHDRAWN: do not use.** This release has a critical tenant-isolation defect (D-046): when two customers share one
+> login key (provider, issuer and API audience), people of one customer can reach the other customer's entities and get
+> the other customer's staff role. No product may adopt it. Stay on 1.3.0; the fix comes in 1.4.1.
+>
+> The tag and the published packages are kept unchanged as a record; they are not removed or replaced.
+
 **Requires Spring Boot 4.2 and Java 21.** A minor release on 1.3.0. Every module has the same version. Import `platform-bom`
 1.4.0. Published to GitHub Packages, `https://maven.pkg.github.com/mohankandar/platform-core`.
 
