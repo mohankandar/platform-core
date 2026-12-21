@@ -90,6 +90,12 @@ Known limit: uploaded client certificates stay under the customer's key in 1.4.0
 
 ## Also changed
 
+- The start-up table checks run on `SchemaCheck` (`platform-integration`, `platform-licensing`). Codes, exceptions
+  and the order of the refusals are unchanged. Licensing's texts change in two places, so read them, not the words,
+  if a script matches them. When no table is there, the message lists the missing tables instead of "none of the
+  lic_ tables exist". At the right version, it reads "missing at version N: t1, t2" instead of "incomplete at
+  version N, missing: …". `LIC_CHECK_FAILED` no longer carries the driver's exception as its cause: only the SQL
+  state, because the driver's text can name the database's host and login.
 - `platform-crypto`: `Unwrapped.isItemError` is also true for `CRYPTO_WRONG_ENTITY`. A call that passes a bare `null` as
   the customer to a method that now also takes a `KeyScope` no longer compiles (two overloads); cast it to `CustomerId`.
 
