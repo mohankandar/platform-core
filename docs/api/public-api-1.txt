@@ -4721,6 +4721,8 @@ com.documentplatform.integration.spring.IntegrationAutoConfiguration$AppBeans me
 com.documentplatform.integration.spring.IntegrationAutoConfiguration$AppBeans method java.lang.String toString[]
 com.documentplatform.integration.spring.IntegrationAutoConfiguration$AppBeans new [com.documentplatform.notifications.secret.SecretResolver, com.documentplatform.integration.store.IntegrationAudit]
 com.documentplatform.integration.spring.IntegrationAutoConfiguration$AppBeans type record extends java.lang.Record implements []
+com.documentplatform.integration.spring.IntegrationJobsAutoConfiguration new []
+com.documentplatform.integration.spring.IntegrationJobsAutoConfiguration type class extends java.lang.Object implements []
 com.documentplatform.integration.spring.IntegrationProperties field static java.lang.String PREFIX
 com.documentplatform.integration.spring.IntegrationProperties method boolean isEnabled[]
 com.documentplatform.integration.spring.IntegrationProperties method com.documentplatform.integration.spring.IntegrationProperties$Callbacks getCallbacks[]

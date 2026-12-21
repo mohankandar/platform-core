@@ -43,6 +43,7 @@ import org.springframework.boot.autoconfigure.condition.ConditionalOnBean;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnClass;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnExpression;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnMissingBean;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnMissingClass;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import org.springframework.context.annotation.Bean;
@@ -233,8 +234,10 @@ public class IntegrationAutoConfiguration {
                 clock.getIfAvailable(Clock::systemUTC));
     }
 
+    /** Without platform-jobs-spring in the app; with it, {@link IntegrationJobsAutoConfiguration} makes jobs instead. */
     @Bean
     @ConditionalOnMissingBean
+    @ConditionalOnMissingClass(IntegrationJobsAutoConfiguration.JOBS)
     @ConditionalOnProperty(prefix = IntegrationProperties.PREFIX, name = "worker.enabled", havingValue = "true",
             matchIfMissing = true)
     IntegrationWorker integrationWorker(ObjectProvider<Callbacks> callbacks,

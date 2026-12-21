@@ -44,6 +44,18 @@ secret at the moment it is needed, so a changed password works without a restart
 | `platform.integration.callbacks.accept-v1-signatures` | `false` | callbacks **in**: also accept the earlier `v1` signature, which does not cover the callback ID (section on signed callbacks); only for a sender that cannot sign `v2` yet |
 | `platform.integration.worker.enabled` | `true` | the background work: callbacks that are due, and certificate switches at their set time |
 | `platform.integration.worker.every` | `15s` | how often the background work runs |
+
+**With `platform-jobs-spring` in the app** (1.4.0), the background work runs as three jobs instead of its own thread
+(`docs/install/jobs.md`):
+
+| Job | Runs | Paused by the work gate |
+|---|---|---|
+| `integration.callbacks` | the callbacks that are due, every `worker.every`, on every instance (the outbox shares the rows) | yes: after a database restore until the erase replay has run, and once the licence's grace period has ended. Waiting callbacks are sent when the gate opens, within their delivery window |
+| `integration.credentials` | certificate switches at their set time, every `worker.every`, on one instance at a time | no |
+| `integration.purge` | finished callbacks older than `callbacks.keep-finished`, daily, on one instance | no |
+
+The two one-instance jobs need the jobs table (`docs/install/jobs.md` section 1). `platform.jobs.jobs[<name>].every`
+and `.enabled` apply to each; `worker.enabled=false` still makes none. Each job has its check `job:<name>`.
 | `platform.integration.scanner.*` | none | the virus scanner for incoming files (section 13) |
 | `platform.integration.intake.work-folder` | the system's temporary folder | where polled documents are kept while the app takes them (section 11) |
 

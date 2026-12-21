@@ -116,4 +116,9 @@ Known limit: uploaded client certificates stay under the customer's key in 1.4.0
   the private CA trusted. New port `transport.SocketTransport`, new `EmailChannel` constructor, setting
   `mail.allow-port-25` (and per server; on premises only). The 1.3.0 warning "its SMTP connection follows in 1.5.0" is gone.
   `MAIL_OUTBOUND_REFUSED` is kind REFUSED now, and its message no longer says it is tried again.
+- `platform-integration-spring`: with `platform-jobs-spring` in the app, the background work runs as the jobs
+  `integration.callbacks`, `integration.credentials` and `integration.purge` in place of the integration worker's own
+  thread. **Callbacks now pause after a database restore** (until the erase replay) **and once the licence's grace period
+  has ended**, and go out when the gate opens. The two one-instance jobs need the jobs table. Without platform-jobs-spring
+  nothing changes. `docs/install/integration.md` section 1.
 - Build only: GreenMail 2.1.17, maven-surefire-plugin 3.7.0.
