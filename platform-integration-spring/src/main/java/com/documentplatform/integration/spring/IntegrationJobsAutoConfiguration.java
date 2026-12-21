@@ -3,10 +3,12 @@ package com.documentplatform.integration.spring;
 import com.documentplatform.integration.callback.Callbacks;
 import com.documentplatform.integration.credential.IntegrationCredentials;
 import com.documentplatform.jobs.Job;
+import com.documentplatform.jobs.JobRunner;
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.boot.autoconfigure.AutoConfiguration;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnBean;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnClass;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnMissingBean;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.context.annotation.Bean;
 
@@ -18,9 +20,10 @@ import java.time.Duration;
  * {@link IntegrationWorker}: {@code integration.callbacks} (every instance, paused by the work gate's {@code erase-log}
  * and {@code licence} conditions), {@code integration.credentials} (one instance) and {@code integration.purge} (one
  * instance, daily). Each runs every {@code platform.integration.worker.every} unless
- * {@code platform.jobs.jobs[<name>].every} says otherwise; {@code worker.enabled=false} makes none.
+ * {@code platform.jobs.jobs[<name>].every} says otherwise; {@code worker.enabled=false} makes none. Without a running
+ * job runner ({@code platform.jobs.enabled=false}) the worker runs as before.
  */
-@AutoConfiguration(after = IntegrationAutoConfiguration.class)
+@AutoConfiguration(after = IntegrationAutoConfiguration.class, afterName = IntegrationJobsAutoConfiguration.JOBS)
 @ConditionalOnClass(name = IntegrationJobsAutoConfiguration.JOBS)
 @ConditionalOnProperty(prefix = IntegrationProperties.PREFIX, name = "enabled", havingValue = "true",
         matchIfMissing = true)
@@ -30,7 +33,7 @@ public class IntegrationJobsAutoConfiguration {
     static final String JOBS = "com.documentplatform.jobs.spring.JobsAutoConfiguration";
 
     @Bean
-    @ConditionalOnBean(Callbacks.class)
+    @ConditionalOnBean({Callbacks.class, JobRunner.class})
     @ConditionalOnProperty(prefix = IntegrationProperties.PREFIX, name = "worker.enabled", havingValue = "true",
             matchIfMissing = true)
     Job integrationCallbacksJob(Callbacks callbacks, IntegrationProperties properties) {
@@ -38,7 +41,7 @@ public class IntegrationJobsAutoConfiguration {
     }
 
     @Bean
-    @ConditionalOnBean(Callbacks.class)
+    @ConditionalOnBean({Callbacks.class, JobRunner.class})
     @ConditionalOnProperty(prefix = IntegrationProperties.PREFIX, name = "worker.enabled", havingValue = "true",
             matchIfMissing = true)
     Job integrationPurgeJob(Callbacks callbacks, IntegrationProperties properties) {
@@ -46,13 +49,24 @@ public class IntegrationJobsAutoConfiguration {
     }
 
     @Bean
-    @ConditionalOnBean(IntegrationCredentials.class)
+    @ConditionalOnBean({IntegrationCredentials.class, JobRunner.class})
     @ConditionalOnProperty(prefix = IntegrationProperties.PREFIX, name = "worker.enabled", havingValue = "true",
             matchIfMissing = true)
     Job integrationCredentialsJob(IntegrationCredentials credentials, IntegrationProperties properties,
                                   ObjectProvider<Clock> clock) {
         return new IntegrationJobs.CredentialSwitches(credentials, every(properties),
                 clock.getIfAvailable(Clock::systemUTC));
+    }
+
+    /** The jobs are switched off ({@code platform.jobs.enabled=false}): the worker does the work, as without them. */
+    @Bean
+    @ConditionalOnMissingBean({JobRunner.class, IntegrationWorker.class})
+    @ConditionalOnProperty(prefix = IntegrationProperties.PREFIX, name = "worker.enabled", havingValue = "true",
+            matchIfMissing = true)
+    IntegrationWorker integrationWorker(ObjectProvider<Callbacks> callbacks,
+                                        ObjectProvider<IntegrationCredentials> credentials,
+                                        IntegrationProperties properties, ObjectProvider<Clock> clock) {
+        return IntegrationAutoConfiguration.worker(callbacks, credentials, properties, clock);
     }
 
     private static Duration every(IntegrationProperties properties) {

@@ -8,9 +8,9 @@ Defect D-045: the integration callbacks and the notifications kept sending after
 **What changed**: `platform-integration-spring`.
 
 - **With platform-jobs-spring in the app**, the new `IntegrationJobsAutoConfiguration` gives three `Job` beans in
-  place of the `IntegrationWorker`. Platform-jobs-spring's auto-configuration class on the classpath decides; a bean
-  does not, so `platform.jobs.enabled=false` keeps such an instance free of jobs, as the jobs guide says. The jobs,
-  as in design section 8:
+  place of the `IntegrationWorker`. Platform-jobs-spring's job runner decides: with `platform.jobs.enabled=false`
+  there is none, and the `IntegrationWorker` runs as before (an earlier draft left such an app with neither, so no
+  callback would ever have been sent). The jobs, as in design section 8:
 
   | Job | Scope | Every | Gated by |
   |---|---|---|---|
@@ -34,12 +34,13 @@ waited past its give-up window is given up at its next attempt, as any late entr
 jobs schema step (`docs/install/jobs.md` section 1). app-check's all-together app now migrates `db/platform/jobs`
 too; before this change no module had a one-instance job there.
 
-**Tests**: `IntegrationJobsTest` (5), with the real job runner, `InMemoryJobLeases`, the in-memory outbox and
+**Tests**: `IntegrationJobsTest` (6), with the real job runner, `InMemoryJobLeases`, the in-memory outbox and
 one-second runs:
 - the jobs instead of the worker, with their names, scopes, gates and intervals, and a waiting callback attempted;
 - a closed `erase-log` condition (a `ManualGate`): nothing attempted in 3 s, then attempted once it opens;
 - a closed condition the callbacks are not gated by leaves them running;
 - without platform-jobs-spring the worker, and no jobs;
+- with `platform.jobs.enabled=false` the worker, no jobs, and a waiting callback attempted;
 - `worker.enabled=false`: neither.
 
 `IntegrationWiringTest` keeps the worker's own wiring by filtering platform-jobs-spring out of its class loader.

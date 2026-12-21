@@ -55,7 +55,8 @@ secret at the moment it is needed, so a changed password works without a restart
 | `integration.purge` | finished callbacks older than `callbacks.keep-finished`, daily, on one instance | no |
 
 The two one-instance jobs need the jobs table (`docs/install/jobs.md` section 1). `platform.jobs.jobs[<name>].every`
-and `.enabled` apply to each; `worker.enabled=false` still makes none. Each job has its check `job:<name>`.
+and `.enabled` apply to each; `worker.enabled=false` still makes none. Each job has its check `job:<name>`. With
+`platform.jobs.enabled=false` the background work runs on its own thread as without platform-jobs-spring.
 | `platform.integration.scanner.*` | none | the virus scanner for incoming files (section 13) |
 | `platform.integration.intake.work-folder` | the system's temporary folder | where polled documents are kept while the app takes them (section 11) |
 

@@ -243,6 +243,12 @@ public class IntegrationAutoConfiguration {
     IntegrationWorker integrationWorker(ObjectProvider<Callbacks> callbacks,
                                         ObjectProvider<IntegrationCredentials> credentials,
                                         IntegrationProperties properties, ObjectProvider<Clock> clock) {
+        return worker(callbacks, credentials, properties, clock);
+    }
+
+    static IntegrationWorker worker(ObjectProvider<Callbacks> callbacks,
+                                    ObjectProvider<IntegrationCredentials> credentials,
+                                    IntegrationProperties properties, ObjectProvider<Clock> clock) {
         Duration every = properties.getWorker().getEvery();
         if (every == null || every.compareTo(Duration.ofSeconds(1)) < 0) {
             throw new IntegrationConfigException(List.of(IntegrationProperties.PREFIX + ".worker.every: at least 1s"));

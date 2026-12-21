@@ -153,6 +153,17 @@ class IntegrationJobsTest {
     }
 
     @Test
+    void withTheJobsSwitchedOffTheWorkerRunsAsBefore() {
+        runner().withPropertyValues("platform.jobs.enabled=false").run(ctx -> {
+            assertNull(ctx.getStartupFailure(), () -> String.valueOf(ctx.getStartupFailure()));
+            assertEquals(1, ctx.getBeansOfType(IntegrationWorker.class).size());
+            assertTrue(ctx.getBeansOfType(Job.class).isEmpty());
+            UUID id = waiting(ctx);
+            assertTrue(within(Duration.ofSeconds(10), () -> attempts(ctx, id) >= 1), "the worker tried it");
+        });
+    }
+
+    @Test
     void workerEnabledFalseMakesNeitherJobsNorTheWorker() {
         runner().withPropertyValues("platform.integration.worker.enabled=false").run(ctx -> {
             assertNull(ctx.getStartupFailure(), () -> String.valueOf(ctx.getStartupFailure()));
