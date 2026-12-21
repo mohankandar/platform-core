@@ -8,7 +8,7 @@ tests (C's) or B's tenant-isolation review.
 
 | Part | State |
 |---|---|
-| Independent platform test `CrossCustomerIsolationTest` (14 cases) | Written; baseline run on the 1.4.0 code; **the 1.4.1 verdict waits for C's final head on `release/1.4.1`** (section 3) |
+| Independent platform test `CrossCustomerIsolationTest` (15 cases) | **Verdict: passed.** 15 of 15 green on C's final head `9c3c742` (code of PR #141's head `0ef0d5c`); 10 of 15 red on the 1.4.0 code (section 3) |
 | 1.4.0 withdrawal on GitHub | Checked: correct on every point (section 4) |
 | Isolation in the app (two entities of one customer) | No crossing found in 3,000+ attempts (section 5) |
 | Two customers on one login key, in the app on 1.3.0 | **Crossing reproduced** (section 6): D-046 is in 1.3.0 too |
@@ -36,7 +36,10 @@ PLATFORM_OPS. Both use one hub key (provider, issuer, audience).
 | 11 | `store.update` / `updateTested` moving Beta's ACTIVE connection onto Alpha's key; a VALIDATED one straight to ACTIVE | refused |
 | 12 | Issuer variants of Alpha's key: trailing slash, host in capitals, scheme in capitals, `:443` | Beta may not be ACTIVE on any of them (path case is left out on purpose: per RFC 3986 it is another issuer) |
 | 13 | Tenant mapping: Beta's grants and platform grant on the hub issuer without a Beta connection; a connection for a customer that does not exist; an entity moved to Beta | Alpha's people get nothing of Beta's; the unknown customer's connection is not stored; the moved entity is no longer reached |
+| 15 | The database itself (identity V7), written by direct SQL as the schema owner: a second customer ACTIVE on the key, inserted or updated, in each issuer spelling | refused when written |
 | 14 | One customer only: groups named like the staff group (`OPS-STAFF`, `ops-staff `, `ops-staff-users`); an entity grant claiming PLATFORM_OPS | no platform role, and the entity grant does not bring it into the entity; control: the platform grant does |
+
+At identity V7 the database refuses the old state itself, so the cases that check a reader against older data (1, 2, 7) drop the one-key index first, and only after the store was tried. The race case also asserts that Beta's connection really was switched (more than 50 times).
 
 How it is run on a commit: copy the file onto that commit (detached), then
 `mvn -pl platform-identity-jdbc -am verify -Dtest=CrossCustomerIsolationTest -Dsurefire.failIfNoSpecifiedTests=false`.
@@ -49,9 +52,13 @@ How it is run on a commit: copy the file onto that commit (detached), then
 | `2ce29f3` | C's fix, part 1 (reading side) | 5 of 8 green; the three store writes (4, 5, 6) red |
 | `0bbe9a7` | PR #141, first head | 5 of 8 green; 4–6 red; **race (7) red**: answers holding both customers' entities (32 admitted, 113 refused in 8 s) |
 | `868186b` | PR #141 on `release/1.4.1`, interim | not run: C asked me to wait for the final head |
-| *final head* | *pending* | *14 of 14 must be green* |
+| `6f0f0d6` | the 1.4.0 code again, with case 15 added | **10 of 15 red** (the 9 above plus 15) |
+| **`9c3c742`** | **C's final head on `release/1.4.1`** (identity V7, store guards, lookup guard in each statement) | **15 of 15 green** (18.7 s); the race and the shared-key read cases green in 3 more runs |
+| `0ef0d5c` | PR #141's head now: `9c3c742` plus release notes only (`git diff` outside `docs/`: none) | the same code, so the same result |
 
 Cases 13 and 14 already pass on 1.4.0; they stay in as guards.
+
+Commits of the test: `4fdd645`, `0b3578d`, `689d053`, `1152192` on `p1/E-d046-verify`.
 
 ## 4. 1.4.0 withdrawal (owner 22:07, step 1)
 
