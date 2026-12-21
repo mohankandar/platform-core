@@ -37,6 +37,13 @@
             <version>${project.version}</version>
             <optional>true</optional>
         </dependency>
+        <!-- The background work as platform-jobs jobs, only when the app adds platform-jobs-spring. -->
+        <dependency>
+            <groupId>com.documentplatform.platform</groupId>
+            <artifactId>platform-jobs</artifactId>
+            <version>${project.version}</version>
+            <optional>true</optional>
+        </dependency>
         <!-- Health contributor only when the app uses Actuator. -->
         <dependency>
             <groupId>org.springframework.boot</groupId>
@@ -48,6 +55,18 @@
         <dependency>
             <groupId>com.documentplatform.platform</groupId>
             <artifactId>platform-integration-testkit</artifactId>
+            <version>${project.version}</version>
+            <scope>test</scope>
+        </dependency>
+        <dependency>
+            <groupId>com.documentplatform.platform</groupId>
+            <artifactId>platform-jobs-spring</artifactId>
+            <version>${project.version}</version>
+            <scope>test</scope>
+        </dependency>
+        <dependency>
+            <groupId>com.documentplatform.platform</groupId>
+            <artifactId>platform-jobs-testkit</artifactId>
             <version>${project.version}</version>
             <scope>test</scope>
         </dependency>

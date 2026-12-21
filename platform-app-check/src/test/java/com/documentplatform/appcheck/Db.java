@@ -19,7 +19,7 @@ final class Db {
             "db/platform/identity", "idn_schema_history", "db/platform/licensing", "lic_schema_history",
             "db/platform/fields", "fld_schema_history", "db/platform/erase-log", "erl_schema_history",
             "db/platform/integration", "int_schema_history", "db/platform/modelgov", "mg_schema_history",
-            "db/platform/notifications", "notif_schema_history"));
+            "db/platform/notifications", "notif_schema_history", "db/platform/jobs", "job_schema_history"));
 
     private static final PostgreSQLContainer PG = new PostgreSQLContainer("postgres:16-alpine");
     private static final AtomicInteger N = new AtomicInteger();
