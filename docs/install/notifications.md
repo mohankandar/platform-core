@@ -25,7 +25,9 @@ sends nothing.
    and port, and choose the security:
    - **STARTTLS on port 587**: recommended.
    - **TLS on port 465.**
-   - **None on port 25**: only for a relay inside your own network.
+   - **None on port 25**: only for a relay inside your own network. With a login as well, the login and password
+     travel unencrypted, so the app logs a warning at start-up naming the setting (`mail.security is NONE with a
+     login`); use STARTTLS or TLS, or a relay that takes mail without a login.
 2. **Create a sender address** for the app, for example `notifications@yourcompany.com`. Then either:
    - give it a login that may send mail (SMTP AUTH), or
    - allow the app server's address on the relay, with no login.
@@ -342,6 +344,16 @@ platform.notifications.webhook.via-outbound=true              # Teams and Slack
 
 Several instances of the app may share one database. Each message is sent by one instance only, and no extra setup
 is needed.
+
+**With `platform-jobs-spring` in the app** (`docs/install/jobs.md`), the regular check (`tick-interval`: alerts for
+ongoing problems, due summaries, the approval links' expiry notices and their daily clean-up) runs as the job
+`notifications.tick` on every instance, as before, and the sender stays its own thread. Both wait while the work gate's
+`erase-log` condition is closed: after a database restore, nothing is sent until the erase replay has run; the messages
+waiting are sent when it opens, within `platform.jobs.gate-cache` plus `sender.poll-interval`. The licence does not hold
+them back, so the licence notices still go out. The job runs every `tick-interval`, unless
+`platform.jobs.jobs[notifications.tick].every` is set, which then wins. The job has its check `job:notifications.tick`;
+`platform.jobs.jobs[notifications.tick].enabled=false` stops the regular check, not the sending. With
+`platform.jobs.enabled=false` everything runs as without platform-jobs-spring.
 
 ## 7. Checking that it works
 

@@ -191,6 +191,7 @@ class SmtpViaOutboundTest {
                 assertTrue(r.sent(), () -> "failed: " + r.failure());
                 assertEquals(List.of("localhost:" + startTls.port()), proxy.targets());
                 assertEquals(List.of("notify:Mail-Pw-SECRET-1"), startTls.logins);
+                assertEquals(List.of(true), startTls.loginsOverTls, "the login only after STARTTLS");
                 assertEquals(List.of(true), startTls.messagesOverTls);
             });
         }
@@ -228,6 +229,62 @@ class SmtpViaOutboundTest {
                 assertEquals(FailureCode.MAIL_OUTBOUND_REFUSED, r.failure());
                 assertFalse(r.failure().retryable());
             });
+        }
+    }
+
+    @Test
+    void microsoftSignInThroughTheProxyTheTokenRequestAndTheXoauth2LoginBoth() throws Exception {
+        needsUnchangedTls();
+        String directory = "11111111-2222-3333-4444-555555555555";
+        List<String> tokenRequests = new java.util.concurrent.CopyOnWriteArrayList<>();
+        com.sun.net.httpserver.HttpsServer microsoft = com.sun.net.httpserver.HttpsServer.create(
+                new java.net.InetSocketAddress(java.net.InetAddress.getLoopbackAddress(), 0), 0);
+        microsoft.setHttpsConfigurator(new com.sun.net.httpserver.HttpsConfigurator(serverTls));
+        microsoft.createContext("/" + directory + "/oauth2/v2.0/token", x -> {
+            tokenRequests.add(x.getRequestMethod() + " " + x.getRequestURI().getPath());
+            x.getRequestBody().readAllBytes();
+            byte[] body = "{\"access_token\":\"tok-SECRET-3\",\"token_type\":\"Bearer\",\"expires_in\":3600}"
+                    .getBytes(java.nio.charset.StandardCharsets.UTF_8);
+            x.getResponseHeaders().add("Content-Type", "application/json");
+            x.sendResponseHeaders(200, body.length);
+            try (var o = x.getResponseBody()) {
+                o.write(body);
+            }
+        });
+        microsoft.start();
+        secrets.put(SecretRef.of("notifications/m365-app-secret"), "app-SECRET-value");
+        try (MockProxy proxy = MockProxy.start()) {
+            List<String> p = new ArrayList<>(List.of(N + "mail.host=localhost", N + "mail.port=" + startTls.port(),
+                    N + "mail.security=STARTTLS", N + "mail.auth=OAUTH2_MICROSOFT",
+                    N + "mail.oauth.directory-id=" + directory,
+                    N + "mail.oauth.client-id=aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee",
+                    N + "mail.oauth.credential-type=SECRET",
+                    N + "mail.oauth.credential-secret=notifications/m365-app-secret",
+                    N + "mail.oauth.sender-mailbox=notifications@customer.example",
+                    N + "mail.oauth.authority=https://localhost:" + microsoft.getAddress().getPort(),
+                    N + "mail.from-address=notifications@customer.example", N + "mail.connect-timeout=3s",
+                    N + "mail.read-timeout=3s"));
+            p.addAll(List.of(join(outbound(), proxy(proxy))));
+            DataSource ds = db.owner;
+            new ApplicationContextRunner()
+                    .withConfiguration(AutoConfigurations.of(OutboundAutoConfiguration.class,
+                            NotificationsAutoConfiguration.class))
+                    .withBean(AppBeans.class, () -> new AppBeans())
+                    .withBean(DataSource.class, () -> ds)
+                    .withPropertyValues(p.toArray(String[]::new)).run(ctx -> {
+                        assertNull(ctx.getStartupFailure());
+                        SendResult r = send(ctx);
+                        assertTrue(r.sent(), () -> "failed: " + r.failure());
+                        assertEquals(List.of("POST /" + directory + "/oauth2/v2.0/token"), tokenRequests);
+                        assertEquals(List.of("localhost:" + microsoft.getAddress().getPort(),
+                                "localhost:" + startTls.port()), proxy.targets(), "both through the proxy, in order");
+                        assertEquals(List.of("xoauth2 notifications@customer.example:tok-SECRET-3"),
+                                startTls.logins, "the token as the XOAUTH2 login");
+                        assertEquals(List.of(true), startTls.loginsOverTls, "the token only after STARTTLS");
+                        assertEquals(List.of(true), startTls.messagesOverTls);
+                    });
+        } finally {
+            microsoft.stop(0);
         }
     }
 
