@@ -51,6 +51,14 @@ public final class PostgresIdentityLookup implements ActiveEntityCandidates, Ent
             + "and e.status = 'ACTIVE' where c.status = 'ACTIVE' and c.product_code = ? and c.provider_id = ? "
             + "and c.issuer_uri = ? and c.api_audience = ?";
 
+    /**
+     * The number of customers whose ACTIVE connection for the product has the row's key, read in the same statement
+     * (one snapshot) as the rows themselves.
+     */
+    private static final String CUSTOMERS = "(select count(distinct x.tenant_id) from idn_login_connection x "
+            + "where x.status = 'ACTIVE' and x.product_code = c.product_code and x.provider_id = c.provider_id "
+            + "and x.issuer_uri = c.issuer_uri and x.api_audience = c.api_audience)";
+
     private final DataSource ds;
     private final String productCode;
 
@@ -64,12 +72,15 @@ public final class PostgresIdentityLookup implements ActiveEntityCandidates, Ent
         if (blank(key)) return Set.of();
         try {
             return Sql.run(ds, "read entity candidates", c -> {
-                if (sharedByCustomers(c, key)) return null;
                 Set<EntityId> out = new LinkedHashSet<>();
-                try (PreparedStatement ps = c.prepareStatement("select e.entity_uuid " + MATCH + " order by e.slot_id")) {
+                try (PreparedStatement ps = c.prepareStatement("select e.entity_uuid, " + CUSTOMERS + " " + MATCH
+                        + " order by e.slot_id")) {
                     bind(ps, key);
                     try (ResultSet rs = ps.executeQuery()) {
-                        while (rs.next()) out.add(EntityId.of(rs.getObject(1, UUID.class)));
+                        while (rs.next()) {
+                            if (shared(rs.getInt(2))) return null;
+                            out.add(EntityId.of(rs.getObject(1, UUID.class)));
+                        }
                     }
                 }
                 return Set.copyOf(out);
@@ -86,9 +97,9 @@ public final class PostgresIdentityLookup implements ActiveEntityCandidates, Ent
         if (blank(key)) return Map.of();
         try {
             return Sql.run(ds, "read group grants", c -> {
-                if (sharedByCustomers(c, key)) return null;
                 Map<EntityId, Map<String, Set<String>>> out = new LinkedHashMap<>();
-                try (PreparedStatement ps = c.prepareStatement("select e.entity_uuid, g.external_group, g.role "
+                try (PreparedStatement ps = c.prepareStatement("select e.entity_uuid, g.external_group, g.role, "
+                        + CUSTOMERS + " "
                         + "from idn_login_connection c join idn_entity e on e.tenant_id = c.tenant_id "
                         + "and e.status = 'ACTIVE' join idn_group_grant g on g.slot_id = e.slot_id "
                         + "and g.product_code = c.product_code and g.issuer_uri = c.issuer_uri "
@@ -97,6 +108,7 @@ public final class PostgresIdentityLookup implements ActiveEntityCandidates, Ent
                     bind(ps, key);
                     try (ResultSet rs = ps.executeQuery()) {
                         while (rs.next()) {
+                            if (shared(rs.getInt(4))) return null;
                             out.computeIfAbsent(EntityId.of(rs.getObject(1, UUID.class)), e -> new LinkedHashMap<>())
                                     .computeIfAbsent(rs.getString(2), g -> new LinkedHashSet<>())
                                     .add(rs.getString(3));
@@ -123,9 +135,9 @@ public final class PostgresIdentityLookup implements ActiveEntityCandidates, Ent
         if (blank(key)) return Map.of();
         try {
             return Sql.run(ds, "read platform grants", c -> {
-                if (sharedByCustomers(c, key)) return null;
                 Map<String, Map<String, Set<String>>> byTenant = new LinkedHashMap<>();
-                try (PreparedStatement ps = c.prepareStatement("select g.tenant_id, g.external_group, g.role "
+                try (PreparedStatement ps = c.prepareStatement("select g.tenant_id, g.external_group, g.role, "
+                        + CUSTOMERS + " "
                         + "from idn_login_connection c join idn_platform_grant g on g.tenant_id = c.tenant_id "
                         + "and g.product_code = c.product_code and g.issuer_uri = c.issuer_uri "
                         + "where c.status = 'ACTIVE' and c.product_code = ? and c.provider_id = ? and c.issuer_uri = ? "
@@ -133,6 +145,7 @@ public final class PostgresIdentityLookup implements ActiveEntityCandidates, Ent
                     bind(ps, key);
                     try (ResultSet rs = ps.executeQuery()) {
                         while (rs.next()) {
+                            if (shared(rs.getInt(4))) return null;
                             byTenant.computeIfAbsent(rs.getString(1), t -> new LinkedHashMap<>())
                                     .computeIfAbsent(rs.getString(2), g -> new LinkedHashSet<>()).add(rs.getString(3));
                         }
@@ -161,13 +174,13 @@ public final class PostgresIdentityLookup implements ActiveEntityCandidates, Ent
         record Row(UUID connectionId, String tenantId, UUID entity, long version) {
         }
         List<Row> rows = Sql.run(ds, "read login connection", c -> {
-            if (sharedByCustomers(c, key)) return List.of();
             List<Row> out = new ArrayList<>();
             try (PreparedStatement ps = c.prepareStatement("select c.connection_id, c.tenant_id, e.entity_uuid, "
-                    + "c.configuration_version " + MATCH)) {
+                    + "c.configuration_version, " + CUSTOMERS + " " + MATCH)) {
                 bind(ps, key);
                 try (ResultSet rs = ps.executeQuery()) {
                     while (rs.next()) {
+                        if (shared(rs.getInt(5))) return List.of();
                         out.add(new Row(rs.getObject(1, UUID.class), rs.getString(2), rs.getObject(3, UUID.class),
                                 rs.getLong(4)));
                     }
@@ -187,21 +200,12 @@ public final class PostgresIdentityLookup implements ActiveEntityCandidates, Ent
                 r.version()));
     }
 
-    /** True when more than one customer's ACTIVE connection for the product matches the key (logged, no names). */
-    private boolean sharedByCustomers(java.sql.Connection c, ConnectionKey key) throws java.sql.SQLException {
-        try (PreparedStatement ps = c.prepareStatement("select count(distinct c.tenant_id) from idn_login_connection c "
-                + "where c.status = 'ACTIVE' and c.product_code = ? and c.provider_id = ? and c.issuer_uri = ? "
-                + "and c.api_audience = ?")) {
-            bind(ps, key);
-            try (ResultSet rs = ps.executeQuery()) {
-                rs.next();
-                int customers = rs.getInt(1);
-                if (customers <= 1) return false;
-                LOG.log(System.Logger.Level.ERROR, "The ACTIVE login connections of {0} customers match one connection "
-                        + "key; sign-in through it is refused until each customer has its own", customers);
-                return true;
-            }
-        }
+    /** True when more than one customer's ACTIVE connection matches the key (logged with the count, no names). */
+    private static boolean shared(int customers) {
+        if (customers <= 1) return false;
+        LOG.log(System.Logger.Level.ERROR, "The ACTIVE login connections of {0} customers match one connection key; "
+                + "sign-in through it is refused until each customer has its own", customers);
+        return true;
     }
 
     private void bind(PreparedStatement ps, ConnectionKey key) throws java.sql.SQLException {

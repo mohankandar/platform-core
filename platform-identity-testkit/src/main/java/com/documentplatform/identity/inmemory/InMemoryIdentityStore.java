@@ -290,6 +290,7 @@ public final class InMemoryIdentityStore implements EntityStore, LoginConnection
             throw new IllegalStateException("login connection " + v1.connectionId() + " already exists");
         }
         requireNoOtherActive(v1);
+        requireKeyFree(v1);
         connections.put(v1.connectionId(), v1);
         record(v1, source, changedBy);
         return v1;
@@ -311,9 +312,10 @@ public final class InMemoryIdentityStore implements EntityStore, LoginConnection
         if (t.status() == IdentityConnectionStatus.ACTIVE) {
             throw new IllegalStateException("login connection " + connectionId + " is already ACTIVE");
         }
+        LoginConnection on = with(t, IdentityConnectionStatus.ACTIVE, t.configurationVersion() + 1);
+        requireKeyFree(on);
         active(t.tenantId(), t.productCode()).ifPresent(old -> put(with(old, IdentityConnectionStatus.DISABLED,
                 old.configurationVersion() + 1), source, changedBy));
-        LoginConnection on = with(t, IdentityConnectionStatus.ACTIVE, t.configurationVersion() + 1);
         put(on, source, changedBy);
         return Optional.of(on);
     }
@@ -352,6 +354,7 @@ public final class InMemoryIdentityStore implements EntityStore, LoginConnection
         Optional<LoginConnection> pick = rollbackCandidate(tenantId, productCode);
         if (pick.isEmpty()) return Optional.empty();
         LoginConnection restore = pick.get();
+        requireKeyFree(with(restore, IdentityConnectionStatus.ACTIVE, restore.configurationVersion() + 1));
         active(tenantId, productCode).filter(c -> !c.connectionId().equals(restore.connectionId()))
                 .ifPresent(old -> put(with(old, IdentityConnectionStatus.DISABLED, old.configurationVersion() + 1),
                         source, changedBy));
@@ -386,6 +389,7 @@ public final class InMemoryIdentityStore implements EntityStore, LoginConnection
         }
         LoginConnection next = connection.withVersion(expectedVersion + 1);
         requireNoOtherActive(next);
+        requireKeyFree(next);
         put(next, source, changedBy);
         return Optional.of(next);
     }
@@ -801,6 +805,14 @@ public final class InMemoryIdentityStore implements EntityStore, LoginConnection
 
     private void requireCustomer(String tenantId) {
         if (!customers.containsKey(tenantId)) throw new IllegalStateException("customer " + tenantId + " is not stored");
+    }
+
+    /** One customer per key for an ACTIVE connection (as the Postgres store). */
+    private void requireKeyFree(LoginConnection conn) {
+        if (conn.status() == IdentityConnectionStatus.ACTIVE && keyActiveForAnotherCustomer(conn)) {
+            throw new IllegalStateException("another customer's ACTIVE login connection for " + conn.productCode()
+                    + " has this provider, issuer and API audience");
+        }
     }
 
     /** At most one ACTIVE, and at most one DRAFT or VALIDATED, per customer and product (as the database). */
