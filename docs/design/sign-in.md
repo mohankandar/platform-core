@@ -10,8 +10,6 @@ Owner of the work: session A. Written 2026-12-20 / 21.
   when two customers' login connections share one key (provider ID, issuer, API audience), one customer's people reach
   the other's entities and staff role.
 - **Owner, 21:14:** no extra mandatory infrastructure. **Authentication is native in the app; the hub is not used.**
-- **Owner, 2026-12-21 00:32 (D-053):** permanent group IDs are mandatory; no group name grants anything
-  (section 14).
 - **Revision 2 (`2c30e69`)** proposed an embedded Spring Security Authorization Server issuing the app's own tokens,
   with a backend-for-frontend session as a later step.
 - **Owner, 22:07:** platform-core 1.4.0 withdrawn (D-046 released unfixed); the fix comes in 1.4.1.
@@ -24,6 +22,8 @@ Owner of the work: session A. Written 2026-12-20 / 21.
     and elapsed days;
   - we build enterprise authentication integration, **not an identity product**: anything that serves only an identity
     product is cut.
+- **Owner, 2026-12-21 00:32 (D-053):** permanent group IDs are mandatory; no group name grants anything
+  (section 14).
 
 ## Contents
 
