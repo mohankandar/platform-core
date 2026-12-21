@@ -35,8 +35,12 @@
         <module>platform-erase-log-spring</module>
         <module>platform-outbound</module>
         <module>platform-outbound-spring</module>
+        <module>platform-web</module>
+        <module>platform-web-spring</module>
         <module>platform-integration</module>
         <module>platform-integration-testkit</module>
+        <module>platform-integration-sftp-testkit</module>
+        <module>platform-integration-sftp</module>
         <module>platform-integration-spring</module>
         <module>platform-monitoring</module>
         <module>platform-monitoring-testkit</module>
@@ -78,6 +82,9 @@
         <hikaricp.version>7.1.0</hikaricp.version>
         <!-- Declared where used, so the published POMs carry it (P043): httpcore as Boot 4.2 manages it. Nimbus comes with Spring Security. -->
         <httpcore5.version>5.4.4</httpcore5.version>
+        <!-- SFTP (platform-integration-sftp): Apache MINA SSHD, Apache-2.0; Bouncy Castle (MIT) for its Ed25519 keys. -->
+        <sshd.version>2.21.0</sshd.version>
+        <bouncycastle.version>1.87</bouncycastle.version>
     </properties>
     <distributionManagement>
         <!-- Releases only (tags platform-core-vX.Y.Z, published by .github/workflows/release.yml). -->

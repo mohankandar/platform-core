@@ -73,6 +73,14 @@ Known limit: uploaded client certificates stay under the customer's key in 1.4.0
   `platform-database-spring` needs no code; a pool setting that would replace the limits stops the start
   (`DATABASE_*` codes, `docs/install/database.md`). Uses HikariCP 7.1.0 (Apache 2.0), the version Spring Boot 4.2 manages,
   as an optional dependency.
+- `platform-web` and `platform-web-spring` (in the BOM): the request size limit for every request body that is not a
+  file (`platform.web.max-request-body`, default 2 MB; the file types it leaves alone are `platform.web.exempt-types`,
+  default `multipart/*,application/pdf`, which have the larger `platform.web.max-file-body`, default 100 MB), refused with HTTP 413 and `WEB_REQUEST_TOO_LARGE` through the app's own error
+  handling; wrong settings stop the start (`WEB_SETTINGS_INVALID`). `CsvCells` for CSV exports. Guide:
+  `docs/install/web.md`.
+- `CsvCells` also catches a cell that starts with a tab or a carriage return (after any leading spaces), which some
+  spreadsheets drop before reading what follows as a formula. Such a cell now gets a leading `'` as well. An app
+  that moves from its own copy, which caught only `= + - @`, sees that change in its exports.
 
 ## Also changed
 
@@ -94,5 +102,8 @@ Known limit: uploaded client certificates stay under the customer's key in 1.4.0
   refused); every existing constructor and call is unchanged.
 - `platform-errors`: `SafeText.url(value)`, a configured URL as it may be logged: scheme, host, port and path; the user
   part, query and fragment go, and so does a path segment of 16+ characters mixing letters and digits (a webhook's key).
+- `platform-outbound`: `ProxyTunnel.open(installation, [guard,] secrets, host, port, connectTimeout)`, a plain socket for
+  protocols other than HTTP (SMTP, SFTP): the address check first, then the installation's proxy (`CONNECT host:port`
+  with its Basic sign-in) or, without a proxy or for a bypassed host, directly to the checked addresses. `OUT_*` codes.
 - SMTP through `platform.outbound.*` moved to 1.5.0.
 - Build only: GreenMail 2.1.17, maven-surefire-plugin 3.7.0.
