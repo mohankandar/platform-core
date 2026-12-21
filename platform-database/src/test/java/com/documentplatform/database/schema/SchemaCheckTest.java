@@ -58,6 +58,15 @@ class SchemaCheckTest {
     }
 
     @Test
+    void oneMissingTableIsNamedInTheSingular() {
+        SchemaCheck one = SchemaCheck.of("Test table", "tst_schema_version", 2, CODES).table("tst_item", "SELECT")
+                .runStep(RUN_STEP);
+        SchemaCheck.Failed f = fails(one, new Pg().user());
+        assertEquals("Test table missing (expected version 2): tst_item does not exist in the database schema the app "
+                + "connects to; " + RUN_STEP + ".", f.getMessage());
+    }
+
+    @Test
     void someTablesWithoutTheVersionTableIsAnUnknownVersion() {
         Pg db = new Pg().exec(ITEM);
         SchemaCheck.Failed f = fails(check(), db.user());

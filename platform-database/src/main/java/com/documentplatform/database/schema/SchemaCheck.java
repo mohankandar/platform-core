@@ -217,7 +217,8 @@ public final class SchemaCheck {
             if (!exists(c, versionTable)) {
                 if (missing.size() == tables.size()) {
                     throw new Failed(codes.tablesMissing(), label + " missing (expected version " + version + "): "
-                            + String.join(", ", missing) + " do not exist in the database schema the app connects to; "
+                            + String.join(", ", missing) + (missing.size() == 1 ? " does" : " do")
+                            + " not exist in the database schema the app connects to; "
                             + runStep + ".");
                 }
                 throw new Failed(codes.versionUnknown(), label + " at an unknown version (table " + versionTable

@@ -21,6 +21,12 @@
             <artifactId>platform-errors</artifactId>
             <version>${project.version}</version>
         </dependency>
+        <!-- The start-up check of the erase log's table (SchemaCheck). -->
+        <dependency>
+            <groupId>com.documentplatform.platform</groupId>
+            <artifactId>platform-database</artifactId>
+            <version>${project.version}</version>
+        </dependency>
         <!-- The built-in case-fields handler; only when the app uses platform-fields. -->
         <dependency>
             <groupId>com.documentplatform.platform</groupId>

@@ -116,4 +116,7 @@ Known limit: uploaded client certificates stay under the customer's key in 1.4.0
   the private CA trusted. New port `transport.SocketTransport`, new `EmailChannel` constructor, setting
   `mail.allow-port-25` (and per server; on premises only). The 1.3.0 warning "its SMTP connection follows in 1.5.0" is gone.
   `MAIL_OUTBOUND_REFUSED` is kind REFUSED now, and its message no longer says it is tried again.
+- `platform-erase-log`: the start-up table check runs on `SchemaCheck`; codes, exception and order unchanged. One text
+  changes: a missing `erl_position` at the right version reads "Erase log table missing at version N: erl_position;
+  …" instead of "Erase log table erl_position missing at version N; …".
 - Build only: GreenMail 2.1.17, maven-surefire-plugin 3.7.0.
