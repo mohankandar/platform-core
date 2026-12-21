@@ -173,20 +173,7 @@ public final class PostgresLoginConnectionStore implements LoginConnectionStore 
 
     @Override
     public boolean keyActiveForAnotherCustomer(LoginConnection connection) {
-        return db.read("read login connections", c -> {
-            try (PreparedStatement ps = c.prepareStatement("select 1 from idn_login_connection where status = 'ACTIVE' "
-                    + "and product_code = ? and provider_id = ? and issuer_uri = ? and api_audience = ? "
-                    + "and tenant_id <> ? limit 1")) {
-                ps.setString(1, connection.productCode());
-                ps.setString(2, connection.providerId());
-                ps.setString(3, connection.issuer().toString());
-                ps.setString(4, connection.apiAudience());
-                ps.setString(5, connection.tenantId());
-                try (ResultSet rs = ps.executeQuery()) {
-                    return rs.next();
-                }
-            }
-        });
+        return db.read("read login connections", c -> otherCustomerHasKey(c, connection));
     }
 
     @Override
@@ -327,31 +314,71 @@ public final class PostgresLoginConnectionStore implements LoginConnectionStore 
 
     /**
      * One customer per key: an ACTIVE connection's provider ID, issuer and API audience for the product are no other
-     * customer's ACTIVE ones. Under a transaction-scoped advisory lock on the key, so two customers' writes on one key
-     * run one after the other and the second sees the first.
+     * customer's ACTIVE ones. Under a transaction-scoped advisory lock on the (normalised) key, so two customers' writes
+     * on one key run one after the other and the second sees the first; that holds under READ COMMITTED (and
+     * SERIALIZABLE fails one of them), so a write under REPEATABLE READ is refused.
      */
     private static void requireKeyFree(Connection c, LoginConnection conn) throws SQLException {
         if (conn.status() != IdentityConnectionStatus.ACTIVE) return;
         try (PreparedStatement ps = c.prepareStatement("select pg_advisory_xact_lock(hashtextextended(?, 0))")) {
             ps.setString(1, "idn_login_connection_key|" + conn.productCode() + "|" + conn.providerId() + "|"
-                    + conn.issuer() + "|" + conn.apiAudience());
+                    + issuerKey(conn.issuer().toString()) + "|" + conn.apiAudience());
             ps.execute();
         }
-        try (PreparedStatement ps = c.prepareStatement("select 1 from idn_login_connection where status = 'ACTIVE' "
-                + "and product_code = ? and provider_id = ? and issuer_uri = ? and api_audience = ? "
-                + "and tenant_id <> ? limit 1")) {
+        // Under REPEATABLE READ the check could read a snapshot taken before the lock and miss the other customer's
+        // write; READ COMMITTED sees it, and SERIALIZABLE fails one of the two. Anything else is refused.
+        try (PreparedStatement ps = c.prepareStatement("select current_setting('transaction_isolation')");
+             ResultSet rs = ps.executeQuery()) {
+            rs.next();
+            String isolation = rs.getString(1);
+            if (!isolation.equals("read committed") && !isolation.equals("serializable")) {
+                throw new IllegalStateException("an ACTIVE login connection is written only under READ COMMITTED or "
+                        + "SERIALIZABLE, not " + isolation);
+            }
+        }
+        if (otherCustomerHasKey(c, conn)) {
+            throw new IllegalStateException("another customer's ACTIVE login connection for " + conn.productCode()
+                    + " has this provider, issuer and API audience");
+        }
+    }
+
+    /** Another customer's ACTIVE connection for the product has the connection's provider, audience and issuer. */
+    private static boolean otherCustomerHasKey(Connection c, LoginConnection conn) throws SQLException {
+        String issuer = issuerKey(conn.issuer().toString());
+        try (PreparedStatement ps = c.prepareStatement("select issuer_uri from idn_login_connection "
+                + "where status = 'ACTIVE' and product_code = ? and provider_id = ? and api_audience = ? "
+                + "and tenant_id <> ?")) {
             ps.setString(1, conn.productCode());
             ps.setString(2, conn.providerId());
-            ps.setString(3, conn.issuer().toString());
-            ps.setString(4, conn.apiAudience());
-            ps.setString(5, conn.tenantId());
+            ps.setString(3, conn.apiAudience());
+            ps.setString(4, conn.tenantId());
             try (ResultSet rs = ps.executeQuery()) {
-                if (rs.next()) {
-                    throw new IllegalStateException("another customer's ACTIVE login connection for "
-                            + conn.productCode() + " has this provider, issuer and API audience");
+                while (rs.next()) {
+                    if (issuerKey(rs.getString(1)).equals(issuer)) return true;
                 }
             }
         }
+        return false;
+    }
+
+    /**
+     * The issuer as the one-customer-per-key rule compares it: scheme and host in lower case, the default port dropped,
+     * trailing slashes ignored; the path keeps its case (another path is another issuer).
+     */
+    private static String issuerKey(String issuer) {
+        java.net.URI u;
+        try {
+            u = java.net.URI.create(issuer);
+        } catch (IllegalArgumentException e) {
+            return issuer;
+        }
+        String scheme = u.getScheme() == null ? "" : u.getScheme().toLowerCase(java.util.Locale.ROOT);
+        String host = u.getHost() == null ? "" : u.getHost().toLowerCase(java.util.Locale.ROOT);
+        int port = u.getPort();
+        if (port == 443 && scheme.equals("https") || port == 80 && scheme.equals("http")) port = -1;
+        String path = u.getRawPath() == null ? "" : u.getRawPath();
+        while (path.endsWith("/")) path = path.substring(0, path.length() - 1);
+        return scheme + "://" + host + (port == -1 ? "" : ":" + port) + path;
     }
 
     /** At most one ACTIVE, and at most one DRAFT or VALIDATED, per customer and product. */

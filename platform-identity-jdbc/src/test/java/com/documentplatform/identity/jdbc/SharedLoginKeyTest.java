@@ -35,6 +35,7 @@ import org.junit.jupiter.params.provider.ValueSource;
 
 import javax.sql.DataSource;
 import java.time.Clock;
+import java.net.URI;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -124,7 +125,8 @@ class SharedLoginKeyTest {
 
         /**
          * Data written before the one-customer-per-key rule: customer TWO's ACTIVE connection moved onto customer
-         * ONE's key by the schema owner (the stores no longer write it).
+         * ONE's key by the schema owner (the stores no longer write it; from schema version 7 the database refuses
+         * it too).
          */
         void sharedKeyFromBefore() {
             LoginConnection two = active(TWO, AUD_TWO);
@@ -134,8 +136,21 @@ class SharedLoginKeyTest {
     }
 
     static LoginConnection connection(String tenant, String audience, IdentityConnectionStatus status) {
-        return new LoginConnection(UUID.randomUUID(), tenant, "PRODUCT_A", "okta", IdentityProviderType.OIDC, ISSUER,
+        return connection(tenant, ISSUER, audience, status);
+    }
+
+    static LoginConnection connection(String tenant, URI issuer, String audience, IdentityConnectionStatus status) {
+        return new LoginConnection(UUID.randomUUID(), tenant, "PRODUCT_A", "okta", IdentityProviderType.OIDC, issuer,
                 "product_a-web", audience, null, status, 1);
+    }
+
+    /** The person's platform roles, or none when the library refuses. */
+    static Set<String> platformRolesOrNone(World w, ConnectionKey key, List<String> groups) {
+        try {
+            return w.platformAuthorization().platformRoles(key, groups);
+        } catch (IdentityAdmissionException e) {
+            return Set.of();
+        }
     }
 
     static World world(String kind) {
@@ -143,9 +158,16 @@ class SharedLoginKeyTest {
             InMemoryIdentityStore s = new InMemoryIdentityStore();
             return new World(null, s, s, s, s, s.lookup("PRODUCT_A"));
         }
-        Pg db = Pg.migrated();
+        Pg db;
+        if (kind.equals("postgres-v6")) {
+            // Version 6, before the database's own one-customer-per-key index: the only place the old state can be.
+            db = Pg.empty();
+            for (String script : IdentitySchema.scripts().subList(0, 6)) db.exec(IdentitySchema.script(script));
+        } else {
+            db = Pg.migrated();
+        }
         DataSource app = db.appUser(DML);
-        IdentitySchema.verify(app);
+        if (!kind.equals("postgres-v6")) IdentitySchema.verify(app);
         PostgresGroupGrantStore grants = new PostgresGroupGrantStore(app);
         return new World(db, new PostgresEntityStore(app), new PostgresLoginConnectionStore(app), grants, grants,
                 new PostgresIdentityLookup(app, "PRODUCT_A"));
@@ -162,7 +184,7 @@ class SharedLoginKeyTest {
 
     @Test
     void aSameNamedGroupInTwoCustomersOnOneKeyAdmitsNeither() {
-        World w = twoCustomers("postgres");
+        World w = twoCustomers("postgres-v6");
         w.active(ONE, AUD);
         w.sharedKeyFromBefore();
         w.grants().add(ONE_SLOT, "PRODUCT_A", ISSUER, List.of(new Grant("underwriters", "READER")));
@@ -177,7 +199,7 @@ class SharedLoginKeyTest {
 
     @Test
     void oneCustomersPlatformGroupNameGivesNoOneOnTheSharedKeyThePlatformRole() {
-        World w = twoCustomers("postgres");
+        World w = twoCustomers("postgres-v6");
         w.active(ONE, AUD);
         w.sharedKeyFromBefore();
         w.platform().changePlatform(ONE, "PRODUCT_A", ISSUER, List.of(new Grant("platform-staff", "PLATFORM_OPS")),
@@ -191,7 +213,7 @@ class SharedLoginKeyTest {
 
     @Test
     void theBindingLookupBindsNoOneWhenTwoCustomersShareTheKey() {
-        World w = twoCustomers("postgres");
+        World w = twoCustomers("postgres-v6");
         w.entities().suspend(TWO_SLOT);
         w.active(ONE, AUD);
         w.sharedKeyFromBefore();
@@ -339,5 +361,170 @@ class SharedLoginKeyTest {
         assertEquals(IDN_CONNECTION_KEY_IN_USE, service.activate(TWO, "PRODUCT_A", v1.connectionId(), 1, "admin-2")
                 .result());
         assertEquals(Optional.empty(), s.active(TWO, "PRODUCT_A"));
+    }
+
+    // ---- the owner's negative cases
+
+    @ParameterizedTest
+    @ValueSource(strings = {"memory", "postgres"})
+    void aDraftOrValidatedConnectionOnAnotherCustomersKeyNeverBecomesActive(String kind) {
+        World w = twoCustomers(kind);
+        w.active(ONE, AUD);
+        LoginConnection draft = w.connections().insert(connection(TWO, AUD, IdentityConnectionStatus.DRAFT),
+                ChangeSource.APP, "admin-2");
+        LoginConnection validated = new LoginConnection(draft.connectionId(), TWO, "PRODUCT_A", "okta",
+                IdentityProviderType.OIDC, ISSUER, "product_a-web", AUD, null, IdentityConnectionStatus.VALIDATED, 1);
+        LoginConnection v2 = w.connections().updateTested(validated, 1, ChangeSource.APP, "admin-2").orElseThrow();
+        LoginConnection straightOn = new LoginConnection(draft.connectionId(), TWO, "PRODUCT_A", "okta",
+                IdentityProviderType.OIDC, ISSUER, "product_a-web", AUD, null, IdentityConnectionStatus.ACTIVE, 1);
+
+        assertThrows(IllegalStateException.class,
+                () -> w.connections().update(straightOn, v2.configurationVersion(), ChangeSource.APP, "admin-2"));
+        assertThrows(IllegalStateException.class,
+                () -> w.connections().updateTested(straightOn, v2.configurationVersion(), ChangeSource.APP, "admin-2"));
+        assertEquals(IDN_CONNECTION_KEY_IN_USE, w.service().activate(TWO, "PRODUCT_A", draft.connectionId(),
+                v2.configurationVersion(), "admin-2").result());
+        assertEquals(Optional.empty(), w.connections().active(TWO, "PRODUCT_A"));
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"memory", "postgres"})
+    void anIssuerWrittenDifferentlyIsTheSameKey(String kind) {
+        World w = twoCustomers(kind);
+        w.active(ONE, AUD);
+        List<String> same = List.of("https://login.example.test/oauth2/default/", "https://LOGIN.example.test/oauth2/default",
+                "HTTPS://login.example.test/oauth2/default", "https://login.example.test:443/oauth2/default",
+                "https://Login.Example.Test:443/oauth2/default//");
+        for (String issuer : same) {
+            LoginConnection c;
+            try {
+                c = connection(TWO, URI.create(issuer), AUD, IdentityConnectionStatus.ACTIVE);
+            } catch (IllegalArgumentException refusedAlready) {
+                continue;
+            }
+            assertThrows(IllegalStateException.class, () -> w.connections().insert(c, ChangeSource.SETUP, "setup"),
+                    issuer);
+            assertEquals(true, w.connections().keyActiveForAnotherCustomer(c), issuer);
+        }
+        assertEquals(Optional.empty(), w.connections().active(TWO, "PRODUCT_A"));
+        // Another path is another issuer (RFC 3986: the path is case-sensitive).
+        w.active(TWO, AUD_TWO);
+        assertEquals(false, w.connections().keyActiveForAnotherCustomer(connection(TWO,
+                URI.create("https://login.example.test/OAuth2/default"), AUD, IdentityConnectionStatus.ACTIVE)));
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"memory", "postgres"})
+    void eachCustomersConnectionReachesOnlyThatCustomer(String kind) {
+        World w = twoCustomers(kind);
+        w.active(ONE, AUD);
+        w.active(TWO, AUD_TWO);
+        w.grants().add(ONE_SLOT, "PRODUCT_A", ISSUER, List.of(new Grant("underwriters", "READER")));
+        w.grants().add(TWO_SLOT, "PRODUCT_A", ISSUER, List.of(new Grant("underwriters", "READER")));
+        w.platform().changePlatform(TWO, "PRODUCT_A", ISSUER, List.of(new Grant("platform-staff", "PLATFORM_OPS")),
+                List.of(), GrantAuthor.setup("setup", "run-1"));
+
+        EntityId one = EntityId.of(EntityUuid.fromSlotId(ONE_SLOT));
+        assertEquals(Map.of(one, Set.of("READER")), w.resolver().authorizedEntities(ISSUER, List.of("underwriters")));
+        assertEquals(Set.of(), platformRolesOrNone(w, KEY, List.of("platform-staff")),
+                "another customer's platform grant on the same issuer");
+        assertEquals(Set.of("PLATFORM_OPS"), platformRolesOrNone(w, new ConnectionKey("okta", ISSUER, AUD_TWO),
+                List.of("platform-staff")), "control: that customer's own people");
+        assertEquals(Set.of(), ((ActiveEntityCandidates) w.lookup()).find(new ConnectionKey("okta", ISSUER, AUD_ONE)),
+                "an audience no customer has");
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"memory", "postgres"})
+    void onASingleCustomerNoCustomerGroupGetsThePlatformRole(String kind) {
+        World w = world(kind);
+        w.customer(ONE, ONE_SLOT, "One");
+        w.active(ONE, AUD);
+        w.platform().changePlatform(ONE, "PRODUCT_A", ISSUER, List.of(new Grant("platform-staff", "PLATFORM_OPS")),
+                List.of(), GrantAuthor.setup("setup", "run-1"));
+        w.grants().add(ONE_SLOT, "PRODUCT_A", ISSUER, List.of(new Grant("underwriters", "READER"),
+                new Grant("claims-ops", "PLATFORM_OPS")));
+
+        for (String group : List.of("PLATFORM-STAFF", "platform-staff ", " platform-staff", "platform-staff-users",
+                "platform", "underwriters", "claims-ops")) {
+            assertEquals(Set.of(), platformRolesOrNone(w, KEY, List.of(group)), group);
+        }
+        assertEquals(Set.of("PLATFORM_OPS"), platformRolesOrNone(w, KEY, List.of("platform-staff")), "control");
+        EntityId one = EntityId.of(EntityUuid.fromSlotId(ONE_SLOT));
+        assertThrows(IdentityAdmissionException.class,
+                () -> w.resolver().authorizedEntities(ISSUER, List.of("underwriters", "claims-ops")),
+                "an entity group mapped to the platform role is refused, never carried into the entity");
+        assertEquals(Map.of(one, Set.of("READER")), w.resolver().authorizedEntities(ISSUER, List.of("underwriters")));
+    }
+
+    @Test
+    void anActiveWriteUnderRepeatableReadIsRefused() throws Exception {
+        Pg db = Pg.migrated();
+        DataSource app = db.appUser(DML);
+        new PostgresEntityStore(app).saveCustomer(ONE, "One Customer");
+        try (java.sql.Connection c = app.getConnection()) {
+            c.setTransactionIsolation(java.sql.Connection.TRANSACTION_REPEATABLE_READ);
+            PostgresLoginConnectionStore store = PostgresLoginConnectionStore.onConnection(c);
+            assertThrows(IllegalStateException.class, () -> store.insert(
+                    connection(ONE, AUD, IdentityConnectionStatus.ACTIVE), ChangeSource.SETUP, "setup"));
+            c.setTransactionIsolation(java.sql.Connection.TRANSACTION_SERIALIZABLE);
+            store.insert(connection(ONE, AUD, IdentityConnectionStatus.ACTIVE), ChangeSource.SETUP, "setup");
+        }
+        assertEquals(AUD, new PostgresLoginConnectionStore(app).active(ONE, "PRODUCT_A").orElseThrow().apiAudience());
+    }
+
+    // ---- the database's own rule (schema version 7)
+
+    @Test
+    void theDatabaseRefusesASecondCustomerOnAKeyWrittenDifferently() {
+        World w = twoCustomers("postgres");
+        w.active(ONE, AUD);
+        LoginConnection two = w.active(TWO, AUD_TWO);
+        for (String issuer : List.of("https://login.example.test/oauth2/default", "https://LOGIN.example.test:443/oauth2/default/",
+                "HTTPS://login.example.test/oauth2/default//")) {
+            assertThrows(IllegalStateException.class, () -> w.db().exec("update idn_login_connection set api_audience = '"
+                    + AUD + "', issuer_uri = '" + issuer + "' where connection_id = '" + two.connectionId() + "'"), issuer);
+        }
+        w.db().exec("update idn_login_connection set api_audience = '" + AUD + "', issuer_uri = "
+                + "'https://login.example.test/OAuth2/default' where connection_id = '" + two.connectionId() + "'");
+        assertEquals(List.of("https://login.example.test/OAuth2/default", "https://login.example.test/oauth2/default"),
+                w.db().strings("select issuer_key from idn_login_connection order by issuer_key"), "another path");
+    }
+
+    @Test
+    void theKeyColumnIsTheNormalisedIssuer() {
+        World w = world("postgres");
+        w.customer(ONE, ONE_SLOT, "One");
+        w.connections().insert(connection(ONE, URI.create("https://Login.Example.Test:443/oauth2/default//"), AUD,
+                IdentityConnectionStatus.ACTIVE), ChangeSource.SETUP, "setup");
+        w.customer(TWO, TWO_SLOT, "Two");
+        w.connections().insert(connection(TWO, URI.create("https://login.example.test:8443/oauth2/default/"), AUD,
+                IdentityConnectionStatus.ACTIVE), ChangeSource.SETUP, "setup");
+        assertEquals(List.of("https://login.example.test/oauth2/default", "https://login.example.test:8443/oauth2/default"),
+                w.db().strings("select issuer_key from idn_login_connection order by issuer_key"));
+    }
+
+    @Test
+    void theSchemaStepStopsWithoutChangingAnythingWhenAKeyIsAlreadyShared() {
+        World w = twoCustomers("postgres-v6");
+        w.active(ONE, AUD);
+        w.sharedKeyFromBefore();
+        w.db().exec("update idn_login_connection set issuer_uri = 'https://LOGIN.example.test/oauth2/default/' "
+                + "where tenant_id = '" + TWO + "'");
+
+        IllegalStateException e = assertThrows(IllegalStateException.class,
+                () -> w.db().exec(IdentitySchema.script("V7__one_customer_per_login_key.sql")));
+        String message = String.valueOf(e.getCause() == null ? e.getMessage() : e.getCause().getMessage());
+        org.junit.jupiter.api.Assertions.assertTrue(message.contains("identity schema version 7: 1 login connection key(s) "
+                + "are ACTIVE for more than one customer"), message);
+        assertEquals(6, w.db().count("select max(version) from idn_schema_version"), "nothing changed");
+        assertEquals(0, w.db().count("select count(*) from information_schema.columns where table_schema = current_schema() "
+                + "and table_name = 'idn_login_connection' and column_name = 'issuer_key'"));
+        assertEquals(2, w.db().count("select count(*) from idn_login_connection where status = 'ACTIVE'"),
+                "no customer was picked");
+
+        w.db().exec("update idn_login_connection set api_audience = '" + AUD_TWO + "' where tenant_id = '" + TWO + "'");
+        w.db().exec(IdentitySchema.script("V7__one_customer_per_login_key.sql"));
+        assertEquals(7, w.db().count("select max(version) from idn_schema_version"));
     }
 }
