@@ -65,7 +65,11 @@ in the app (section 18).
 Authorization Code + PKCE, with refresh tokens in `sessionStorage`, refresh before expiry, rotation and concurrent
 refreshes handled, a refused refresh failing closed, and sign-out clearing everything. The rest:
 
-- the API as a stateless JWT resource server, deny by default;
+- the API as a stateless JWT resource server, deny by default: the first app's `SecurityConfig` builds
+  `NimbusJwtDecoder.withIssuerLocation(issuer)` with a key cache and platform-core's `RequiredAudienceValidator`,
+  `SessionCreationPolicy.STATELESS`, `oauth2ResourceServer().jwt()`, `anyRequest().authenticated()` (verified, the app's
+  `next`). The switch of section 14 changes only which issuer that decoder trusts (and, in process, where its keys come
+  from), not the chain;
 - the IT tenant owning sign-in configuration (`TENANT_AUTH_MANAGE`), with activation only after a fresh passing test
   of the exact version;
 - the role and tenant boundary.
@@ -202,7 +206,10 @@ the PKCE flow kept as the rollback for one release.
 
 - **Algorithm:** ES256 (P-256) for app-issued JWTs. RS256 is offered for a resource that cannot read ES256.
 - **Where the private key lives. Recommendation: in Vault Transit.**
-  - The app asks Transit to sign each token (`transit/sign/<key>`), and the private key never enters the app.
+  - The app asks Transit to sign each token (`transit/sign/<key>` on an `ecdsa-p256` key), and the private key never
+    enters the app. A JWT's ES256 signature is the raw `R || S` pair, while Transit returns ASN.1 DER by default, so
+    the call asks for `marshaling_algorithm=jws` (Vault's Transit API; to be proven on Vault in the first step, as the
+    licence signer was).
   - Platform-core already signs licences this way (`VaultTransitSigner`).
   - Tokens are signed only at sign-in and refresh, not on every API call, so one Vault call per issue is affordable.
   - When Vault is down, no new tokens can be issued, while existing ones keep working. That is the same dependency
@@ -332,7 +339,7 @@ data checks the customer itself, from the verified token, and a gap in one layer
 
 | Layer | Rule | Today / to do |
 |---|---|---|
-| Sign-in | **One login connection, one customer.** A connection's key (provider type, issuer / entity ID / LDAP URL, audience) is unique per product **in the database** (a unique index across customers, not only per customer). Every lookup refuses a key two customers match | Today `idn_login_connection_one_active` is per customer and product only (`V1__identity.sql`). C's minimum fix #141 refuses shared keys in the lookups and at activation; a schema index is the lasting form (identity V7). E's race test shows the lookup must check in the same statement (A's look on #141) |
+| Sign-in | **One login connection, one customer.** A connection's key (provider type, issuer / entity ID / LDAP URL, audience) is unique per product **in the database** across customers: a partial unique index over the ACTIVE rows on a stored **normalised** form of the issuer (scheme and host lower case, default port dropped, trailing slash ignored, path case kept: E's D-046 test 12), so `https://x` and `https://X:443/` are one key. Every lookup refuses a key two customers match | Today `idn_login_connection_one_active` is per customer and product only (`V1__identity.sql`). C's minimum fix #141 refuses shared keys in the lookups and at activation; a schema index is the lasting form (identity V7). E's race test shows the lookup must check in the same statement (A's look on #141) |
 | Token | The customer (`tid`) is set by the server from the connection, never from the login page's choice or a request parameter | new |
 | API | Every request: token's `tid` = the entity's customer; the chosen entity re-checked (today's `X-Selected-Tenant-Id` rule); deny by default | partly today (entity check); `tid` check new |
 | Database | Every row carries its entity (and so its customer). Recommended as a second wall: PostgreSQL row-level security on the app's tables with the customer and entity set per transaction (question 6) | entity columns today; row-level security not today |
