@@ -22,6 +22,19 @@
             <artifactId>spring-boot-autoconfigure</artifactId>
             <version>${spring.boot.version}</version>
         </dependency>
+        <!-- Entity keys: the readiness hook for activation, and the start-up check of the active entities. -->
+        <dependency>
+            <groupId>com.documentplatform.platform</groupId>
+            <artifactId>platform-identity-core</artifactId>
+            <version>${project.version}</version>
+            <optional>true</optional>
+        </dependency>
+        <dependency>
+            <groupId>com.documentplatform.platform</groupId>
+            <artifactId>platform-identity-jdbc</artifactId>
+            <version>${project.version}</version>
+            <optional>true</optional>
+        </dependency>
         <!-- Health indicator only when the app uses Actuator. -->
         <dependency>
             <groupId>org.springframework.boot</groupId>
@@ -33,6 +46,12 @@
         <dependency>
             <groupId>com.documentplatform.platform</groupId>
             <artifactId>platform-crypto-testkit</artifactId>
+            <version>${project.version}</version>
+            <scope>test</scope>
+        </dependency>
+        <dependency>
+            <groupId>com.documentplatform.platform</groupId>
+            <artifactId>platform-identity-testkit</artifactId>
             <version>${project.version}</version>
             <scope>test</scope>
         </dependency>

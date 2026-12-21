@@ -14,6 +14,7 @@ import com.documentplatform.integration.scan.Scanning;
 import com.documentplatform.integration.watch.WatchFiles;
 import com.documentplatform.integration.watch.WatchedFolder;
 import com.documentplatform.integration.folder.ExportFiles;
+import com.documentplatform.integration.folder.FileLocations;
 import com.documentplatform.integration.folder.FolderExport;
 import com.documentplatform.integration.folder.LocalFiles;
 import com.documentplatform.outbound.Outbound;
@@ -270,8 +271,10 @@ public class IntegrationAutoConfiguration {
     @Bean
     @ConditionalOnMissingBean
     FolderExport integrationFolderExport(Installation installation, ObjectProvider<ExportFiles> files,
-                                         ObjectProvider<Clock> clock) {
-        return new FolderExport(installation, files.getIfAvailable(() -> LocalFiles.INSTANCE),
+                                         ObjectProvider<FileLocations> locations, ObjectProvider<Clock> clock) {
+        FileLocations sftp = locations.getIfUnique();
+        return sftp != null ? new FolderExport(installation, sftp, clock.getIfAvailable(Clock::systemUTC))
+                : new FolderExport(installation, files.getIfAvailable(() -> LocalFiles.INSTANCE),
                 clock.getIfAvailable(Clock::systemUTC));
     }
 
@@ -314,9 +317,43 @@ public class IntegrationAutoConfiguration {
     @Bean
     @ConditionalOnMissingBean
     WatchedFolder integrationWatchedFolder(Installation installation, ObjectProvider<WatchFiles> files,
-                                           Scanning scanning, ObjectProvider<Clock> clock) {
-        return new WatchedFolder(files.getIfAvailable(() -> LocalFiles.INSTANCE), installation, scanning,
+                                           ObjectProvider<FileLocations> locations, Scanning scanning,
+                                           ObjectProvider<Clock> clock) {
+        FileLocations sftp = locations.getIfUnique();
+        return sftp != null ? new WatchedFolder(sftp, installation, scanning, clock.getIfAvailable(Clock::systemUTC))
+                : new WatchedFolder(files.getIfAvailable(() -> LocalFiles.INSTANCE), installation, scanning,
                 clock.getIfAvailable(Clock::systemUTC));
+    }
+
+    /**
+     * Folders on SFTP servers, when the app has {@code platform-integration-sftp}: one connection per pass for an
+     * integration with an SFTP server, the local files (or the app's own {@link ExportFiles} / {@link WatchFiles})
+     * for the others.
+     */
+    @Configuration(proxyBeanMethods = false)
+    @ConditionalOnClass(name = "com.documentplatform.sftp.SftpFileLocations")
+    static class Sftp {
+        @Bean
+        @ConditionalOnMissingBean
+        FileLocations integrationFileLocations(Installation installation, AppBeans app,
+                                               ObjectProvider<ExportFiles> export, ObjectProvider<WatchFiles> watch) {
+            ExportFiles e = export.getIfAvailable(() -> LocalFiles.INSTANCE);
+            WatchFiles w = watch.getIfAvailable(() -> LocalFiles.INSTANCE);
+            FileLocations local = new FileLocations() {
+                @Override
+                public Opened<ExportFiles> forExport(com.documentplatform.integration.config.IntegrationConfig c)
+                        throws Unavailable {
+                    return FileLocations.only(e).forExport(c);
+                }
+
+                @Override
+                public Opened<WatchFiles> forWatch(com.documentplatform.integration.config.IntegrationConfig c)
+                        throws Unavailable {
+                    return FileLocations.only(w).forWatch(c);
+                }
+            };
+            return new com.documentplatform.sftp.SftpFileLocations(installation, app.secrets(), local);
+        }
     }
 
     @Bean

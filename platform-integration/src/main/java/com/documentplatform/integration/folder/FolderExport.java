@@ -42,8 +42,9 @@ import java.util.Set;
 import java.util.UUID;
 
 /**
- * Folder export (kind {@code FOLDER_EXPORT}): one attempt writes one package to the target folder (a local folder or a
- * network share) so that a reader never sees a package folder without its manifest:
+ * Folder export (kind {@code FOLDER_EXPORT}): one attempt writes one package to the target folder (a local folder, a
+ * network share, or a folder on an SFTP server through {@link FileLocations}) so that a reader never sees a package
+ * folder without its manifest:
  * <ol>
  *   <li>{@code <folder>/<package>.partial/} is made (a leftover of an earlier failed attempt is removed first);</li>
  *   <li>each document is written to a temporary name, forced to the disk, read back and checked against the
@@ -70,17 +71,23 @@ public final class FolderExport {
     public static final String TEST_SLOT_ID = "ENT-PLATFORM-TEST";
 
     private final Installation installation;
-    private final ExportFiles files;
+    private final FileLocations locations;
     private final Clock clock;
 
     /** Local folders and shares, the system clock. */
     public FolderExport(Installation installation) {
-        this(installation, LocalFiles.INSTANCE, Clock.systemUTC());
+        this(installation, FileLocations.local(), Clock.systemUTC());
     }
 
+    /** The same files for every integration without an SFTP server (local folders and shares, or a test's folder). */
     public FolderExport(Installation installation, ExportFiles files, Clock clock) {
+        this(installation, FileLocations.only(files), clock);
+    }
+
+    /** Each integration's folder where it is: local, a share, or on an SFTP server. */
+    public FolderExport(Installation installation, FileLocations locations, Clock clock) {
         this.installation = Objects.requireNonNull(installation, "installation");
-        this.files = Objects.requireNonNull(files, "files");
+        this.locations = Objects.requireNonNull(locations, "locations");
         this.clock = Objects.requireNonNull(clock, "clock");
     }
 
@@ -106,18 +113,7 @@ public final class FolderExport {
      */
     public AttemptResult test(StoredIntegration integration, Delivery fakeDelivery) {
         String name = "platform-test-" + TEST_NAME.format(clock.instant());
-        AttemptResult r = new Run(integration, fakeDelivery, ExportInfo.of(TEST_SLOT_ID), name).go();
-        if (r.delivered()) {
-            try {
-                Path target = files.resolve(integration.config().folder().folder());
-                files.delete(target.resolve(name));
-            } catch (IOException e) {
-                r = result(integration, Outcome.NOT_CONFIGURED, e instanceof LinkRefusedException
-                        ? IntegrationCode.INT_FOLDER_LINK_REFUSED : IntegrationCode.INT_FOLDER_NO_PERMISSION, "cleanup",
-                        null, null, true, Map.of());
-            }
-        }
-        return logged(r);
+        return logged(new Run(integration, fakeDelivery, ExportInfo.of(TEST_SLOT_ID), name).go());
     }
 
     /**
@@ -133,13 +129,25 @@ public final class FolderExport {
         if (c.folder() == null || !ConfigCheck.check(c, installation).ok()) {
             return health(c, v, Outcome.NOT_CONFIGURED, IntegrationCode.INT_CONFIG_INVALID);
         }
+        HealthResult result;
+        try (FileLocations.Opened<ExportFiles> opened = locations.forExport(c)) {
+            result = health(c, v, opened.files());
+        } catch (FileLocations.Unavailable u) {
+            result = health(c, v, u.outcome(), u.code());
+        }
+        LOG.log(System.Logger.Level.INFO, "Integration {0} v{1} health: {2} {3}", c.id(), v, result.outcome(),
+                result.code());
+        return result;
+    }
+
+    private HealthResult health(IntegrationConfig c, int v, ExportFiles files) {
         Path target;
         try {
             target = files.resolve(c.folder().folder());
         } catch (IOException e) {
             return health(c, v, Outcome.NOT_CONFIGURED, IntegrationCode.INT_FOLDER_NOT_FOUND);
         }
-        Failed f = reachable(target);
+        Failed f = reachable(files, target);
         if (f != null) return health(c, v, f.outcome(), f.code());
         Path probe = target.resolve(".platform-health-" + UUID.randomUUID() + ".tmp");
         HealthResult result;
@@ -149,7 +157,7 @@ public final class FolderExport {
             }
             result = health(c, v, Outcome.SENT, IntegrationCode.INT_HEALTHY);
         } catch (IOException e) {
-            Failed why = classify(e, target);
+            Failed why = classify(files, e, target);
             result = health(c, v, why.outcome(), why.code());
         } finally {
             try {
@@ -158,8 +166,6 @@ public final class FolderExport {
                 // The probe could not be removed; the next check uses a new name.
             }
         }
-        LOG.log(System.Logger.Level.INFO, "Integration {0} v{1} health: {2} {3}", c.id(), v, result.outcome(),
-                result.code());
         return result;
     }
 
@@ -200,6 +206,8 @@ public final class FolderExport {
         final ExportInfo info;
         final String testName;
         final String correlationId;
+        /** The folder's files, open while the package is written. */
+        ExportFiles files;
 
         Run(StoredIntegration integration, Delivery d, ExportInfo info, String testName) {
             this.integration = integration;
@@ -297,13 +305,39 @@ public final class FolderExport {
                     info.entitySlotId(), c.id(), integration.version(), entries, fields, info.appSection())
                     .getBytes(StandardCharsets.UTF_8);
 
+            // Only now the folder's place is opened: what can be refused without it already was.
+            try (FileLocations.Opened<ExportFiles> opened = locations.forExport(c)) {
+                files = opened.files();
+                AttemptResult r = deliver(f, name, entries, manifest, total);
+                return test() && r.delivered() ? removeTest(r, f, name) : r;
+            } catch (FileLocations.Unavailable u) {
+                return stop(u.outcome(), u.code(), "folder", null);
+            } finally {
+                files = null;
+            }
+        }
+
+        /** The Test action's package folder is removed again; failing to is its own result. */
+        AttemptResult removeTest(AttemptResult r, FolderTarget f, String name) {
+            try {
+                files.delete(files.resolve(f.folder()).resolve(name));
+                return r;
+            } catch (IOException e) {
+                return result(integration, Outcome.NOT_CONFIGURED, e instanceof LinkRefusedException
+                        ? IntegrationCode.INT_FOLDER_LINK_REFUSED : IntegrationCode.INT_FOLDER_NO_PERMISSION, "cleanup",
+                        null, null, true, Map.of());
+            }
+        }
+
+        AttemptResult deliver(FolderTarget f, String name, List<ExportManifest.Entry> entries, byte[] manifest,
+                              long total) {
             Path target;
             try {
                 target = files.resolve(f.folder());
             } catch (IOException e) {
                 return stop(Outcome.NOT_CONFIGURED, IntegrationCode.INT_FOLDER_NOT_FOUND, "folder", null);
             }
-            Failed cannot = reachable(target);
+            Failed cannot = reachable(files, target);
             if (cannot != null) return stop(cannot.outcome(), cannot.code(), "folder", null);
             Path done = target.resolve(name);
             Path partial = target.resolve(name + FolderTarget.PARTIAL_SUFFIX);
@@ -362,7 +396,7 @@ public final class FolderExport {
                 return stop(Outcome.NOT_CONFIGURED, IntegrationCode.INT_CONTENT_UNREADABLE, step, docId);
             } catch (IOException | RuntimeException e) {
                 cleanUp(partial);
-                Failed why = e instanceof IOException io ? classify(io, target)
+                Failed why = e instanceof IOException io ? classify(files, io, target)
                         : new Failed(Outcome.OUTAGE, IntegrationCode.INT_FOLDER_WRITE_FAILED);
                 return stop(why.outcome(), why.code(), step, docId);
             }
@@ -536,14 +570,16 @@ public final class FolderExport {
     }
 
     /** Whether the target can be used at all: its share answers and it is a folder. */
-    private Failed reachable(Path target) {
+    private static Failed reachable(ExportFiles files, Path target) {
         if (!files.reachable(target)) return new Failed(Outcome.CANT_CONNECT, IntegrationCode.INT_FOLDER_UNREACHABLE);
         if (!files.isDirectory(target)) return new Failed(Outcome.NOT_CONFIGURED, IntegrationCode.INT_FOLDER_NOT_FOUND);
         return null;
     }
 
     /** A failure while writing: permission, share gone, folder gone, disk or quota full, timeout, or other. */
-    private Failed classify(IOException e, Path target) {
+    private static Failed classify(ExportFiles files, IOException e, Path target) {
+        FileLocations.Unavailable place = files.placeFailure(e);
+        if (place != null) return new Failed(place.outcome(), place.code());
         if (e instanceof LinkRefusedException) {
             return new Failed(Outcome.NOT_CONFIGURED, IntegrationCode.INT_FOLDER_LINK_REFUSED);
         }
@@ -551,7 +587,7 @@ public final class FolderExport {
         if (e instanceof AccessDeniedException) {
             return new Failed(Outcome.NOT_CONFIGURED, IntegrationCode.INT_FOLDER_NO_PERMISSION);
         }
-        Failed cannot = reachable(target);
+        Failed cannot = reachable(files, target);
         if (cannot != null) return cannot;
         if (full(e)) return new Failed(Outcome.OUTAGE, IntegrationCode.INT_FOLDER_FULL);
         try {

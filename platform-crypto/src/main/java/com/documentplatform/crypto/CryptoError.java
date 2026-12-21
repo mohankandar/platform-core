@@ -37,6 +37,11 @@ public enum CryptoError implements com.documentplatform.errors.PlatformCode {
     CRYPTO_WRONG_ENTITY,
     /** An entity's key was asked for, but the key service in use has no keys per entity. */
     CRYPTO_ENTITY_KEYS_UNSUPPORTED,
+    /**
+     * Entity keys are switched on, and an ACTIVE entity has no key in the key service: the app does not start. The
+     * message names the slots.
+     */
+    CRYPTO_ENTITY_KEY_MISSING_AT_START,
     /** The data was protected by another key service than the one configured. */
     CRYPTO_KEY_SERVICE_MISMATCH,
     /** The ciphertext was changed, cut short, or does not belong with its context: authentication failed. */
