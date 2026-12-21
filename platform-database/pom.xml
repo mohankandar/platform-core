@@ -4,7 +4,7 @@
     <parent>
         <groupId>com.documentplatform.platform</groupId>
         <artifactId>platform-core</artifactId>
-        <version>1.4.0</version>
+        <version>1.4.1</version>
     </parent>
     <artifactId>platform-database</artifactId>
     <description>Safe connections to the app's PostgreSQL database (plain Java, no Spring; package

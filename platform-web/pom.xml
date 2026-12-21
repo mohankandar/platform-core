@@ -4,7 +4,7 @@
     <parent>
         <groupId>com.documentplatform.platform</groupId>
         <artifactId>platform-core</artifactId>
-        <version>1.4.0</version>
+        <version>1.4.1</version>
     </parent>
     <artifactId>platform-web</artifactId>
     <description>Small web pieces shared by the apps (plain Java, no Spring; package com.documentplatform.web): CsvCells

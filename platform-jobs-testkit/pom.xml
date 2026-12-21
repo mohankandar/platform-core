@@ -4,7 +4,7 @@
     <parent>
         <groupId>com.documentplatform.platform</groupId>
         <artifactId>platform-core</artifactId>
-        <version>1.4.0</version>
+        <version>1.4.1</version>
     </parent>
     <artifactId>platform-jobs-testkit</artifactId>
     <description>Test support for the job helpers: InMemoryJobLeases (the same rules as the Postgres store, a clock
