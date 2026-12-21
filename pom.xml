@@ -85,6 +85,8 @@
         <!-- SFTP (platform-integration-sftp): Apache MINA SSHD, Apache-2.0; Bouncy Castle (MIT) for its Ed25519 keys. -->
         <sshd.version>2.21.0</sshd.version>
         <bouncycastle.version>1.87</bouncycastle.version>
+        <!-- Tests only: an in-memory LDAP server for the LDAP test sign-in (identity-core tests). UnboundID LDAP SDK, Apache-2.0. -->
+        <unboundid.version>7.0.7</unboundid.version>
     </properties>
     <distributionManagement>
         <!-- Releases only (tags platform-core-vX.Y.Z, published by .github/workflows/release.yml). -->
