@@ -84,6 +84,8 @@ class IntegrationWiringTest {
         return new ApplicationContextRunner()
                 .withConfiguration(AutoConfigurations.of(OutboundAutoConfiguration.class,
                         IntegrationAutoConfiguration.class))
+                // The worker's own wiring: without platform-jobs-spring (IntegrationJobsTest has the jobs).
+                .withClassLoader(new FilteredClassLoader("com.documentplatform.jobs.spring"))
                 .withPropertyValues(properties);
     }
 

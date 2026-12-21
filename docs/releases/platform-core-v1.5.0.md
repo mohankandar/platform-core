@@ -8,6 +8,17 @@
 
 ## Also changed
 
+- `platform-integration-spring`: with `platform-jobs-spring` in the app, the background work runs as the jobs
+  `integration.callbacks`, `integration.credentials` and `integration.purge` in place of the integration worker's own
+  thread. **Callbacks now pause after a database restore** (until the erase replay) **and once the licence's grace period
+  has ended**, and go out when the gate opens. The two one-instance jobs need the jobs table. Without platform-jobs-spring,
+  or with `platform.jobs.enabled=false`, nothing changes. `docs/install/integration.md` section 1.
+- `platform-notifications-spring`: with `platform-jobs-spring` in the app, the regular check (alerts for ongoing
+  problems, due summaries, the approval links' expiry notices and clean-up) runs as the job `notifications.tick` on
+  every instance, every `tick-interval` as before. **Notifications now pause after a database restore** (until the
+  erase replay): neither the check nor the sender runs while the work gate's `erase-log` condition is closed, and the
+  waiting messages go out when it opens. The licence does not hold them back. Without platform-jobs-spring, or with
+  `platform.jobs.enabled=false`, nothing changes. `docs/install/notifications.md` section 6.
 - `platform-identity-core`, `-spring`: test sign-ins for SAML and LDAP login systems, `SamlTestSignIn` (metadata from its
   address or a file: entity ID, signing certificates in their dates, the signature against a pinned certificate, an https
   single sign-on address, the groups attribute) and `LdapTestSignIn` (ldaps or StartTLS on the configured name, bind,
