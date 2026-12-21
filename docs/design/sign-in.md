@@ -10,6 +10,8 @@ Owner of the work: session A. Written 2026-12-20 / 21.
   when two customers' login connections share one key (provider ID, issuer, API audience), one customer's people reach
   the other's entities and staff role.
 - **Owner, 21:14:** no extra mandatory infrastructure. **Authentication is native in the app; the hub is not used.**
+- **Owner, 2026-12-21 00:32 (D-053):** permanent group IDs are mandatory; no group name grants anything
+  (section 14).
 - **Revision 2 (`2c30e69`)** proposed an embedded Spring Security Authorization Server issuing the app's own tokens,
   with a backend-for-frontend session as a later step.
 - **Owner, 22:07:** platform-core 1.4.0 withdrawn (D-046 released unfixed); the fix comes in 1.4.1.
@@ -173,7 +175,7 @@ What a signed-in person may do (roles, permissions, document rules, workflows) s
 | **Frozen scope** | Changes the browser flow (`auth.ts`): it becomes smaller, not larger | Keeps the browser flow, but adds a token issuer the app must then run for ever |
 | **What we must build and keep** | Session wiring and two chains; no keys, no JWKS, no token store | Authorization Server wiring, a hashed authorisation store, refresh-token reuse detection, signing keys in Vault with rotation and withdrawal drills, a JWKS, then a BFF anyway for cookies |
 | **Security** | No token in the browser. A database copy holds live session IDs until they expire (section 7: stored as hashes where Spring Session allows, else the DML-only user and short idle time) | Tokens in the browser until the BFF step; a stolen signing key forges any token |
-| **Effort, implementation** | **59–88 person-days** (section 25) | about **61–90** without cookies, **67–100** with the BFF step that sessions give from the start |
+| **Effort, implementation** | **60–90 person-days** (section 25) | about **62–92** without cookies, **68–102** with the BFF step that sessions give from the start |
 | **Effort, hardening** | **27–43** | about **30–48** (key rotation and withdrawal drills, token attacks) |
 | **Upkeep** | Spring Session's tables and one setting; no key ceremonies | Signing keys, JWKS rotation, the authorisation server's upgrades and advisories |
 
@@ -330,7 +332,9 @@ OpenSAML's.
 - **Groups:** from the ID token or userinfo claim configured per connection, as immutable IDs (section 14).
   - **Entra** emits group object IDs by default (Microsoft's documentation; not verified on a tenant here). More than
     200 groups gives an overage link instead (question 4).
-  - **Okta's** `groups` claim gives names (not verified); question 5.
+  - **Okta's** default `groups` claim gives names (not verified). An Okta connection must still deliver permanent
+    group IDs (section 14): through a claim that carries the IDs, or by reading the person's group IDs from Okta's API
+    at sign-in (question 5).
 - **Discovery and checks before activation:** today's `OidcTestSignIn`, unchanged.
 
 ## 11. SAML 2.0
@@ -443,12 +447,16 @@ Kept to what enterprise installations need: customers without a usable directory
 2. **Admission** gives vendor roles only to:
    - a person of the installation's **operator connection** (hosted), a connection that belongs to no customer;
    - or a person named in an open **support window** (on premises).
-3. **Groups by immutable ID, never by name alone:**
-   - a grant stores the group's ID from the provider (Entra object ID, AD `objectGUID` / SID, SAML attribute value as
-     configured, LDAP `entryUUID`), and the screen shows the name beside it;
-   - today's name-based grants are converted at the switch, with the names checked for uniqueness in that connection;
-   - a provider that only sends names (Okta, question 5) is marked, and its grants are refused for customer admin
-     roles unless IT confirms the name.
+3. **Permanent group IDs are mandatory, for every role kind** (owner 2026-12-21 00:32, D-053). No group name ever
+   grants anything:
+   - a grant stores only the provider's permanent group ID (Entra object ID, Okta group ID, AD `objectGUID` or SID,
+     LDAP `entryUUID`, a SAML attribute carrying one of these). The name is shown beside it, for people only;
+   - each connection declares the ID form it expects (GUID, SID, Okta ID). The test sign-in refuses a connection
+     whose groups don't have that form (`IDN_TEST_GROUP_IDS_MISSING`, new), so a connection that sends only names
+     can't be activated. There is no fallback to names;
+   - today's name-based grants are converted at the switch: each name is looked up once in the customer's system and
+     IT confirms the list. A name that maps to no ID, or to more than one, blocks the switch for that grant. It is
+     never kept as a name.
 4. **Roles are read per request from the database** (the session holds groups, not roles), so a revoked grant counts
    at the next request.
 5. **D-046's lesson:** a platform or vendor role is never derived from a group name that two connections could share.
@@ -774,7 +782,7 @@ The reuse column is what each component builds on; nothing there is rebuilt.
 | C3 | Browser session: chain, Spring Session JDBC, hashed IDs, absolute limit, revocation by index, CSRF, fixation, headers | platform | Spring Security, Spring Session (Boot-managed) | yes | 6–9 |
 | C4 | OIDC on the server: registrations from the database, PKCE + `nonce`, secret or `private_key_jwt`, RP-initiated and back-channel logout | platform | `OidcTestSignIn`, `IssuerFetch`, platform-outbound, `IntegrationCredentials`' key pattern, `MockIssuer` | yes | 4–6 |
 | C5 | Machine chain on its own routes; bearer refused on browser routes | app, platform helper | today's resource server chain, `PushCaller`, `RequiredAudienceValidator`, bindings | yes | 2–3 |
-| C6 | Role separation: role kinds, refusals in the grant stores, group IDs, support windows | platform, app | `EntityRoleCatalog`, `GrantHistory`, the grant stores, `PlatformGroupAuthorization` | yes | 4–6 |
+| C6 | Role separation: role kinds, refusals in the grant stores, mandatory group IDs (form check, conversion at the switch), support windows | platform, app | `EntityRoleCatalog`, `GrantHistory`, the grant stores, `PlatformGroupAuthorization` | yes | 5–8 |
 | C7 | Sign-in audit (D-048): events, port, insert-only chained table | platform | `ReferenceId`, the model-governance triggers, the erase log's chain | yes | 3–4 |
 | C8 | LDAP / AD provider | platform | D's `LdapTestSignIn`, the private CA setting | yes (approved 21:14) | 4–6 |
 | C9 | Local accounts, TOTP, recovery, emergency administrator (platform part) | platform | `ValueCipher`, platform-notifications for links, Bouncy Castle | yes (approved 21:14) | 7–10 |
@@ -782,7 +790,7 @@ The reuse column is what each component builds on; nothing there is rebuilt.
 | C11 | The app's screens: login page, IT Admin forms per type, local accounts, support windows, the setting | app | today's draft → test → activate → rollback screens | yes | 10–15 |
 | C12 | The app's frontend: `auth.ts` to cookie + CSRF, token mode kept for the rollback window | app | today's API client | yes | 3–5 |
 | C13 | Guides and design updates | both | the existing guides | yes | 3–4 |
-| | **Mandatory implementation** | | | | **59–88** |
+| | **Mandatory implementation** | | | | **60–90** |
 
 **Optional (not in the total):**
 
@@ -808,13 +816,13 @@ The reuse column is what each component builds on; nothing there is rebuilt.
 | Supply chain: repository filter proof, SBOM, dependency check, OpenSAML licence review | 2–3 |
 | **Total** | **27–43** |
 
-**Altogether: 86–131 person-days** (implementation 59–88, hardening 27–43).
+**Altogether: 87–133 person-days** (implementation 60–90, hardening 27–43).
 
 ### Phases, each shippable
 
 | Phase | What ships | Components | Implementation | Hardening |
 |---|---|---|---|---|
-| **1. Sessions with OIDC** | Today's customers (Entra, Okta) move to server-side sessions, machines on their own chain, role separation, audit, migration and rollback | C1–C7, the OIDC and setting parts of C11, C12, C13 part | 34–51 | 16–25 |
+| **1. Sessions with OIDC** | Today's customers (Entra, Okta) move to server-side sessions, machines on their own chain, role separation, audit, migration and rollback | C1–C7, the OIDC and setting parts of C11, C12, C13 part | 35–53 | 16–25 |
 | **2. LDAP / AD and local accounts** | directories, local accounts with MFA, emergency administrator, local support accounts for windows | C8, C9, C11 part, C13 part | 15–22 | 6–10 |
 | **3. SAML** | SAML customers (AD FS and others) | C10, C11 part, C13 part | 10–15 | 5–8 |
 
@@ -846,8 +854,8 @@ elapsed working days**, if looks are turned round the same day and nothing urgen
 
 | | Implementation | Hardening |
 |---|---|---|
-| Without cookies | about 61–90 | about 30–48 |
-| With the later BFF step for cookies | about 67–100 | about 30–48 |
+| Without cookies | about 62–92 | about 30–48 |
+| With the later BFF step for cookies | about 68–102 | about 30–48 |
 
 How that comparison is reached:
 
@@ -866,9 +874,9 @@ How that comparison is reached:
    UnboundID, in the LDAP provider only.*
 4. **Entra group overage** (more than 200 groups): require "groups assigned to the application" in Entra, or read
    Microsoft Graph? *Recommendation: require the Entra setting; Graph optional later.*
-5. **Okta group IDs:** Okta's `groups` claim gives names. Accept names for entity roles with a uniqueness check, and
-   ask for a confirmed name for customer admin roles; or read group IDs through Okta's API? *Recommendation: the
-   first, to be proven on a developer tenant in phase 1.*
+5. **Okta group IDs** (IDs are mandatory, section 14): a token claim that carries the group IDs, or the person's group
+   IDs read from Okta's API at sign-in (an API token by secret reference, one call per sign-in)? *Recommendation: the
+   claim if Okta can emit IDs in it (to be proven on a developer tenant in phase 1's first step), else the API.*
 6. **Row-level security** as a second wall? *Recommendation: yes, after phase 1, in its own design note.*
 7. **Dependency scanning in CI:** GitHub's dependency review or OWASP Dependency-Check? *Recommendation: GitHub's, plus
    an SBOM per release.*
