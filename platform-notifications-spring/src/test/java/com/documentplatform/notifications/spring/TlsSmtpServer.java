@@ -80,7 +80,7 @@ final class TlsSmtpServer implements AutoCloseable {
                 if (line == null) return;
                 String cmd = line.toUpperCase();
                 if (cmd.startsWith("EHLO") || cmd.startsWith("HELO")) {
-                    reply(out, secure || implicit ? "250-test\r\n250 AUTH LOGIN PLAIN"
+                    reply(out, secure || implicit ? "250-test\r\n250 AUTH LOGIN PLAIN XOAUTH2"
                             : "250-test\r\n250 STARTTLS");
                 } else if (cmd.startsWith("STARTTLS")) {
                     reply(out, "220 go ahead");
@@ -93,6 +93,21 @@ final class TlsSmtpServer implements AutoCloseable {
                     String user = decode(line(in));
                     reply(out, "334 UGFzc3dvcmQ6");
                     logins.add(user + ":" + decode(line(in)));
+                    reply(out, "235 2.7.0 ok");
+                } else if (cmd.startsWith("AUTH XOAUTH2")) {
+                    String rest = line.length() > 12 ? line.substring(13).trim() : "";
+                    if (rest.isEmpty()) {
+                        reply(out, "334 ");
+                        rest = line(in);
+                    }
+                    // "user=<mailbox>\u0001auth=Bearer <token>\u0001\u0001"
+                    String user = "";
+                    String bearer = "";
+                    for (String part : decode(rest).split("\u0001")) {
+                        if (part.startsWith("user=")) user = part.substring(5);
+                        if (part.startsWith("auth=Bearer ")) bearer = part.substring(12);
+                    }
+                    logins.add("xoauth2 " + user + ":" + bearer);
                     reply(out, "235 2.7.0 ok");
                 } else if (cmd.startsWith("AUTH PLAIN")) {
                     String rest = line.length() > 10 ? line.substring(11).trim() : "";

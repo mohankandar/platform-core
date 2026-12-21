@@ -25,7 +25,9 @@ sends nothing.
    and port, and choose the security:
    - **STARTTLS on port 587**: recommended.
    - **TLS on port 465.**
-   - **None on port 25**: only for a relay inside your own network.
+   - **None on port 25**: only for a relay inside your own network. With a login as well, the login and password
+     travel unencrypted, so the app logs a warning at start-up naming the setting (`mail.security is NONE with a
+     login`); use STARTTLS or TLS, or a relay that takes mail without a login.
 2. **Create a sender address** for the app, for example `notifications@yourcompany.com`. Then either:
    - give it a login that may send mail (SMTP AUTH), or
    - allow the app server's address on the relay, with no login.

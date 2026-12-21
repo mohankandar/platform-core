@@ -200,6 +200,8 @@ public record NotificationsConfig(Optional<MailServer> mail, Map<String, MailFor
         Map<String, MicrosoftOAuth> outboundSignIns = new LinkedHashMap<>();
         Map<String, OutboundMail> outboundMail = new LinkedHashMap<>();
         List<String> notes = new ArrayList<>();
+        mail.ifPresent(s -> clearLogin(PREFIX + ".mail.", s, notes));
+        mailServers.forEach((name, f) -> clearLogin(PREFIX + ".mail-servers." + name + ".", f.server(), notes));
         viaOutbound("mail", p.getMail(), mail, outboundSignIns, outboundMail, problems);
         if (p.getMailServers() != null) {
             p.getMailServers().forEach((name, s) -> viaOutbound("mail-servers." + name, s,
@@ -434,6 +436,15 @@ public record NotificationsConfig(Optional<MailServer> mail, Map<String, MailFor
      * The Entra app's settings. Values are not repeated in messages: a client secret pasted into the wrong field
      * would otherwise reach the startup log.
      */
+    /** A login over a connection without TLS: allowed (some internal relays need it), but IT should know. */
+    private static void clearLogin(String key, MailServer server, List<String> notes) {
+        if (server.security() == MailSecurity.NONE && server.username() != null) {
+            notes.add(key + "security is NONE with a login (" + key + "username): the mail server's login and "
+                    + "password travel unencrypted, through the proxy tunnel too. Use STARTTLS or TLS, or a relay "
+                    + "that takes mail without a login.");
+        }
+    }
+
     private static MicrosoftOAuth oauth(NotificationsProperties.Oauth o, String key, List<String> problems) {
         int before = problems.size();
         String directory = o.getDirectoryId() == null ? null : o.getDirectoryId().trim();

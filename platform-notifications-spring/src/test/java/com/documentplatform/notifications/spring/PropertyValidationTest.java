@@ -67,6 +67,26 @@ class PropertyValidationTest {
         assertEquals(Duration.ofMinutes(1), c.tickInterval());
     }
 
+    @Test
+    void securityNoneWithALoginStartsWithANoteAndWithoutALoginOrWithTlsWithNone() {
+        NotificationsConfig clear = config(concat(GOOD_MAIL, P + "mail.security=NONE"));
+        assertEquals(1, clear.notes().size(), clear.notes().toString());
+        String note = clear.notes().getFirst();
+        assertTrue(note.startsWith(P + "mail.security is NONE with a login"), note);
+        assertTrue(note.contains("unencrypted"), note);
+        assertFalse(note.contains("smtp.customer.example") || note.contains("notifications/mail-password")
+                || note.contains("notifications@customer.example"), "names the settings, never their values: " + note);
+        assertEquals(java.util.List.of(), config(GOOD_MAIL).notes(), "STARTTLS: nothing to say");
+        assertEquals(java.util.List.of(), config(P + "mail.host=relay.customer.example", P + "mail.security=NONE",
+                P + "mail.from-address=n@customer.example").notes(), "a relay without a login: nothing to say");
+        NotificationsConfig server = config(concat(relay("internal", "relay.customer.example",
+                P + "mail-servers.internal.security=NONE", P + "mail-servers.internal.username=svc-mail",
+                P + "mail-servers.internal.password-secret=notifications/relay-password",
+                P + "mail-servers.internal.tenants=T1")));
+        assertTrue(server.notes().stream().anyMatch(n -> n.startsWith(P + "mail-servers.internal.security is NONE")),
+                server.notes().toString());
+    }
+
     // ---- P056 (LV-24.2): several mail servers
 
     private static com.documentplatform.notifications.email.MailServer server(NotificationsConfig c, String tenant,
