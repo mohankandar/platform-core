@@ -65,6 +65,7 @@ final class NotificationWorkers implements SmartLifecycle {
     private final BooleanSupplier maySend;
 
     private volatile boolean running;
+    private boolean gateUnanswered;
     private ScheduledExecutorService ticker;
     private Thread sender;
     private Instant lastPurge;
@@ -223,8 +224,15 @@ final class NotificationWorkers implements SmartLifecycle {
     /** Whether the gate lets the sender start a batch; a failure to answer holds it back. */
     private boolean maySend() {
         try {
-            return maySend.getAsBoolean();
+            boolean open = maySend.getAsBoolean();
+            gateUnanswered = false;
+            return open;
         } catch (RuntimeException e) {
+            if (!gateUnanswered) {
+                gateUnanswered = true;
+                LOG.log(Level.WARNING, "Notifications held back: the work gate could not be asked ({0}); nothing is "
+                        + "sent until it answers", e.getClass().getSimpleName());
+            }
             return false;
         }
     }

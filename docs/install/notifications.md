@@ -345,11 +345,13 @@ is needed.
 
 **With `platform-jobs-spring` in the app** (`docs/install/jobs.md`), the regular check (`tick-interval`: alerts for
 ongoing problems, due summaries, the approval links' expiry notices and their daily clean-up) runs as the job
-`notifications.tick` on every instance, as before, and the sender stays its own thread. Both wait while the work
-gate's `erase-log` condition is closed: after a database restore, nothing is sent until the erase replay has run;
-the messages waiting are sent when it opens. The licence does not hold them back, so the licence notices still go
-out. The job has its check `job:notifications.tick`; `platform.jobs.jobs[notifications.tick].enabled=false` stops
-the regular check, not the sending. With `platform.jobs.enabled=false` everything runs as without platform-jobs-spring.
+`notifications.tick` on every instance, as before, and the sender stays its own thread. Both wait while the work gate's
+`erase-log` condition is closed: after a database restore, nothing is sent until the erase replay has run; the messages
+waiting are sent when it opens, within `platform.jobs.gate-cache` plus `sender.poll-interval`. The licence does not hold
+them back, so the licence notices still go out. The job runs every `tick-interval`, unless
+`platform.jobs.jobs[notifications.tick].every` is set, which then wins. The job has its check `job:notifications.tick`;
+`platform.jobs.jobs[notifications.tick].enabled=false` stops the regular check, not the sending. With
+`platform.jobs.enabled=false` everything runs as without platform-jobs-spring.
 
 ## 7. Checking that it works
 
