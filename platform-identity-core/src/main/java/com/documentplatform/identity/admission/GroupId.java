@@ -16,8 +16,8 @@ import java.util.Optional;
  */
 public final class GroupId {
 
-    /** The longest group ID stored in a grant. */
-    public static final int MAX_LENGTH = 200;
+    /** The longest group ID: the stores add a 3-character mark, and the column holds 200. */
+    public static final int MAX_LENGTH = 197;
 
     private GroupId() {
     }

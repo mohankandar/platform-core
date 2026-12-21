@@ -209,6 +209,11 @@ never has a granted group's ID.
   name is refused with an `IllegalArgumentException` (`GroupId.require` says why, without the value). An app's own
   `EntityGroupGrants` / `PlatformGroupGrants` keyed by names grants nothing. Show the ID on the app's grant screens,
   with a name beside it only as a label people can read.
+- **Grants written before 1.4.1 grant nothing, whatever their text**, an ID included. The stores keep each group ID
+  with a mark of their own and list and match only marked rows, so an older row, or one inserted with SQL, never
+  grants. Run `setup apply` with the IDs to write the grants anew; the older rows stay in the table, are not listed,
+  and go when their group is removed by name. Write grants only through setup or the stores. A group ID is at most
+  197 characters.
 
 What stays: the login system itself decides who is in a group, and these IDs only work under your customer's
 ACTIVE login connection for the product (section 6).

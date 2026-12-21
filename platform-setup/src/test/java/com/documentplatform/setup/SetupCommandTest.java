@@ -248,7 +248,7 @@ class SetupCommandTest {
         Result remove = run(db, "apply", A, "--remove-unlisted-grants");
         assertEquals(0, remove.exit(), remove.all());
         assertEquals(3, db.count("select count(*) from idn_group_grant"));
-        assertEquals(0, db.count("select count(*) from idn_group_grant where external_group = '2a9e7b5c-0d1f-4c38-a6b4-9f3e1d7c8a52'"));
+        assertEquals(0, db.count("select count(*) from idn_group_grant where external_group = 'id:2a9e7b5c-0d1f-4c38-a6b4-9f3e1d7c8a52'"));
         assertTrue(Files.readAllLines(dir.resolve("setup-runs.log")).get(4).contains(" remove=1 "),
                 "the run log counts it");
     }

@@ -26,8 +26,11 @@ is the login system's **permanent group ID**, never its name, and there is no se
 section 6a).
 
 **Breaking.** Before upgrading, set the login system to send permanent group IDs in the groups claim, and put those IDs in
-the role mapping file; then run `setup apply --remove-unlisted-grants`. Grants stored as names stop granting at the upgrade.
-IDs typed in another upper and lower case than the token carries grant nothing either.
+the role mapping file; then run `setup apply --remove-unlisted-grants`. **Every grant stored before 1.4.1 stops granting
+at the upgrade, whatever its text**, an ID included: the stores now keep each group ID with a mark of their own and read
+and match only marked rows. The older rows are kept, are no longer listed, and go when their group is removed by name;
+`setup apply` with the IDs writes the grants anew. IDs typed in another upper and lower case than the token carries
+grant nothing either. A group ID is at most 197 characters.
 
 ## Behaviour change
 
@@ -39,8 +42,10 @@ IDs typed in another upper and lower case than the token carries grant nothing e
 | `platform-setup` (`setup identity rollback-login-connection`) | Went back to an earlier connection whose key another customer now had | Refused: `SETUP_OTHER_CUSTOMER_INSTALLED`. `setup plan` / `apply` already refused a second customer | None |
 | `platform-identity-core` (`EntityGroupAuthorization`, `PlatformGroupAuthorization`) | A claim value matched a grant holding the same text, names included | A value that holds white space, `/`, `\` or `,` (a name, a path or a directory name) never matches, even a grant holding the same text. Every other value matches only a grant holding exactly the same ID | None |
 | `platform-identity-jdbc`, `platform-identity-testkit` (`GroupGrantStore`, `PlatformGrantStore`) | Stored any group text | Adding a grant whose group is plainly a name is refused (`IllegalArgumentException`, nothing written). Removing old name rows works as before | None |
+| `platform-identity-jdbc` (stores and sign-in lookups) | A row granted whatever its text | Each group ID is stored with the stores' own mark, and only marked rows are listed and matched: a row written before 1.4.1, or inserted with SQL, grants nothing whatever its text. Such rows are kept; removing their group removes them. No schema change | None |
 | `platform-setup` (role mapping file) | Any group text was stored | A group that is plainly a name or a path refuses the file: `SETUP_GROUP_NOT_AN_ID`, with the lines; nothing written. The demo files use made-up group IDs | None |
 | An app's own `EntityGroupGrants` / `PlatformGroupGrants`, and apps that show or write grants | — | Grants keyed by names grant nothing. Write permanent IDs (`GroupId.require` refuses names); show the ID on grant screens, with a name only as a label | None |
+| Scripts or tests that write `idn_group_grant` / `idn_platform_grant` with SQL | Those rows granted | They grant nothing. Write grants through `setup apply` or the stores | None |
 | An app's own `LoginConnectionStore` | — | It implements the new `keyActiveForAnotherCustomer(LoginConnection)`. Until it does, `LoginConnections.activate` and `rollback` refuse with `IDN_CONNECTION_KEY_IN_USE` (a store that cannot tell is treated as "in use") | Implement the method |
 
 **Matching follows OIDC.** At sign-in, the token's `iss` is matched exactly against the connection's issuer, as OpenID Connect

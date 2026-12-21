@@ -101,7 +101,8 @@ ENT-…,,6f1c2e7a-0d3b-4c55-9a1e-2b7d8c9e0f11,READER
   `docs/install/identity.md` section 6a). A group that holds a space, a `/`, a `\` or a `,` (a name, a path or a
   directory name) refuses the whole file (`SETUP_GROUP_NOT_AN_ID`, with the lines). A value that passes this check
   is not trusted for its look: it grants only when the token's value is exactly the same. Keep the name in a `#`
-  comment line if your people need it.
+  comment line if your people need it. Grants stored before 1.4.1 grant nothing, whatever their text: `setup apply`
+  with this file writes them anew (`docs/install/identity.md` section 6a).
 - `entity_id` is the entity's slot ID from the licence (`ENT-…`). Leave `entity_name` empty: your Business Admin names
   each entity when activating it. If you do fill it in later, it must match.
 - `role` must be one of the product's roles (`product-roles.json`), written exactly, **or one of its aliases**. A

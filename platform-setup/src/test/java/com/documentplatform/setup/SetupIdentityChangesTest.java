@@ -544,7 +544,7 @@ class SetupIdentityChangesTest {
 
         Result apply = run(db, "apply");
         assertEquals(0, apply.exit(), apply.all());
-        assertEquals(List.of(TENANT + " PRODUCT_A f4b8c2e6-9a1d-4e73-8c5f-3b0a7d9e2c61 PLATFORM_ADMIN"), db.strings("select "
+        assertEquals(List.of(TENANT + " PRODUCT_A id:f4b8c2e6-9a1d-4e73-8c5f-3b0a7d9e2c61 PLATFORM_ADMIN"), db.strings("select "
                 + "tenant_id || ' ' || product_code || ' ' || external_group || ' ' || role from idn_platform_grant"));
         assertEquals(List.of("PLATFORM ADDED " + apply.runId()), db.strings("select scope || ' ' || change || ' ' || "
                 + "setup_run_id from idn_grant_history where scope = 'PLATFORM'"));

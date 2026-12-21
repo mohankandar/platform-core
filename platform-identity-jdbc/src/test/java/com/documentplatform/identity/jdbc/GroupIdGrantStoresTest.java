@@ -18,13 +18,12 @@ import static com.documentplatform.identity.jdbc.SharedLoginKeyTest.KEY;
 import static com.documentplatform.identity.jdbc.SharedLoginKeyTest.ONE;
 import static com.documentplatform.identity.jdbc.SharedLoginKeyTest.ONE_SLOT;
 import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 
 /**
  * A grant's group is the login system's permanent group ID. The stores refuse to write a value that is plainly a group
- * name, and a name row from before (written straight into the table) grants nothing. In memory and in Postgres as the
- * DML-only app user. Made-up customer, groups and IDs.
+ * name, and every row written before group IDs were required grants nothing, whatever its text. In memory and in
+ * Postgres as the DML-only app user. Made-up customer, groups and IDs.
  */
 class GroupIdGrantStoresTest {
 
@@ -73,27 +72,39 @@ class GroupIdGrantStoresTest {
     }
 
     @Test
-    void nameRowsFromBeforeGrantNothingAndCanStillBeRemoved() {
+    void everyRowFromBeforeGrantsNothingWhateverItsTextAndCanStillBeRemoved() {
         SharedLoginKeyTest.World w = oneCustomer("postgres");
         w.grants().add(ONE_SLOT, "PRODUCT_A", ISSUER, List.of(new Grant(UNDERWRITERS_ID, "READER")));
-        // Rows as setup wrote them before group IDs were required, straight into the tables.
-        w.db().exec("insert into idn_group_grant (slot_id, product_code, issuer_uri, external_group, role) values ('"
-                + ONE_SLOT + "', 'PRODUCT_A', '" + ISSUER + "', 'Underwriters Team', 'READER')");
-        w.db().exec("insert into idn_platform_grant (tenant_id, product_code, issuer_uri, external_group, role) "
-                + "values ('" + ONE + "', 'PRODUCT_A', '" + ISSUER + "', 'Platform Staff', 'PLATFORM_OPS')");
+        // Rows as written before group IDs were required, straight into the tables: names with and without spaces,
+        // and one whose text happens to look like an ID.
+        for (String old : List.of("Underwriters Team", "Alpha-Admins", STAFF_ID)) {
+            w.db().exec("insert into idn_group_grant (slot_id, product_code, issuer_uri, external_group, role) values ('"
+                    + ONE_SLOT + "', 'PRODUCT_A', '" + ISSUER + "', '" + old + "', 'EDITOR')");
+            w.db().exec("insert into idn_platform_grant (tenant_id, product_code, issuer_uri, external_group, role) "
+                    + "values ('" + ONE + "', 'PRODUCT_A', '" + ISSUER + "', '" + old + "', 'PLATFORM_OPS')");
+        }
 
         EntityId one = EntityId.of(EntityUuid.fromSlotId(ONE_SLOT));
-        assertEquals(Map.of(), w.resolver().authorizedEntities(ISSUER, List.of("Underwriters Team")),
-                "a stored name never matches, even the same name");
-        assertEquals(Set.of(), w.platformAuthorization().platformRoles(KEY, List.of("Platform Staff")));
+        List<String> sent = List.of("Underwriters Team", "Alpha-Admins", STAFF_ID);
+        assertEquals(Map.of(), w.resolver().authorizedEntities(ISSUER, sent),
+                "a row from before never matches, even the same text");
+        assertEquals(Set.of(), w.platformAuthorization().platformRoles(KEY, sent));
         assertEquals(Map.of(one, Set.of("READER")),
-                w.resolver().authorizedEntities(ISSUER, List.of(UNDERWRITERS_ID, "Underwriters Team")));
+                w.resolver().authorizedEntities(ISSUER, List.of(UNDERWRITERS_ID, "Alpha-Admins")));
+        assertEquals(Set.of(new Grant(UNDERWRITERS_ID, "READER")), w.grants().grants(ONE_SLOT, "PRODUCT_A", ISSUER),
+                "rows from before are not listed as grants");
+        assertEquals(Set.of(), w.platform().platformGrants(ONE, "PRODUCT_A", ISSUER));
+
+        // Granted again through the store, the ID grants.
+        w.platform().changePlatform(ONE, "PRODUCT_A", ISSUER, List.of(new Grant(STAFF_ID, "PLATFORM_OPS")),
+                List.of(), GrantAuthor.setup("setup", "run-2"));
+        assertEquals(Set.of("PLATFORM_OPS"), w.platformAuthorization().platformRoles(KEY, List.of(STAFF_ID)));
 
         assertEquals(1, w.grants().remove(ONE_SLOT, "PRODUCT_A", ISSUER,
-                List.of(new Grant("Underwriters Team", "READER"))), "an old name row can still be removed");
+                List.of(new Grant("Underwriters Team", "EDITOR"))), "a row from before can still be removed");
         assertEquals(1, w.platform().changePlatform(ONE, "PRODUCT_A", ISSUER, List.of(),
-                List.of(new Grant("Platform Staff", "PLATFORM_OPS")), GrantAuthor.setup("setup", "run-2")));
-        assertFalse(w.grants().grants(ONE_SLOT, "PRODUCT_A", ISSUER).contains(new Grant("Underwriters Team",
-                "READER")));
+                List.of(new Grant("Alpha-Admins", "PLATFORM_OPS")), GrantAuthor.setup("setup", "run-3")));
+        assertEquals(3, w.db().count("select count(*) from idn_group_grant"), "the others kept");
+        assertEquals(3, w.db().count("select count(*) from idn_platform_grant"));
     }
 }
