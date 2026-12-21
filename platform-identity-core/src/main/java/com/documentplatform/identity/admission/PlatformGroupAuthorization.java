@@ -45,7 +45,7 @@ public final class PlatformGroupAuthorization {
         }
         Set<String> out = new LinkedHashSet<>();
         for (Object g : groups) {
-            if (!(g instanceof String group) || group.isBlank()) continue;
+            if (!(g instanceof String group) || !GroupId.isAllowed(group)) continue; // never a plain name
             Set<String> forGroup = granted.get(group); // exactly as the token gives it (SEC-44)
             if (forGroup == null) continue;
             for (String role : forGroup) {

@@ -1,5 +1,6 @@
 package com.documentplatform.identity.inmemory;
 
+import com.documentplatform.identity.admission.GroupId;
 import com.documentplatform.identity.EntityUuid;
 import com.documentplatform.identity.IdentityConnectionStatus;
 import com.documentplatform.identity.OidcConnectionBinding;
@@ -475,6 +476,7 @@ public final class InMemoryIdentityStore implements EntityStore, LoginConnection
         LoginConnection.requireProductCode(productCode);
         Objects.requireNonNull(issuer, "issuer");
         Objects.requireNonNull(author, "author");
+        for (Grant g : add) GroupId.require(g.group()); // a permanent group ID, never a name, as in Postgres
         if (add.isEmpty() && remove.isEmpty()) return 0;
         EntityRecord entity = entities.get(slotId);
         if (entity == null) throw new IllegalStateException("slot " + slotId + " is not stored");
@@ -518,6 +520,7 @@ public final class InMemoryIdentityStore implements EntityStore, LoginConnection
         LoginConnection.requireProductCode(productCode);
         Objects.requireNonNull(issuer, "issuer");
         Objects.requireNonNull(author, "author");
+        for (Grant g : add) GroupId.require(g.group()); // a permanent group ID, never a name, as in Postgres
         if (add.isEmpty() && remove.isEmpty()) return 0;
         if (!customers.containsKey(tenantId)) throw new IllegalStateException("customer is not stored");
         Set<Grant> set = platformGrants.computeIfAbsent(new PlatformKey(tenantId, productCode, issuer.toString()),

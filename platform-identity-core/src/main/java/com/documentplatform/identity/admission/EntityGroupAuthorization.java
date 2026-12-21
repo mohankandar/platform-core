@@ -15,6 +15,7 @@ import static com.documentplatform.identity.admission.IdentityAdmissionException
 /**
  * Turns verified login-system group memberships into roles for one entity, from that entity's grants only:
  * a group granted in another entity never adds a role here. Grants come from server configuration, never the request.
+ * A group is the login system's permanent group ID ({@link GroupId}); a value that is plainly a name never matches.
  */
 public final class EntityGroupAuthorization {
 
@@ -33,7 +34,8 @@ public final class EntityGroupAuthorization {
             throw new IdentityAdmissionException(NO_ADMISSION_POLICY, "The entity has no group grants");
         }
         for (Object candidate : groups) {
-            if (candidate instanceof String group && grants.containsKey(group)) return true; // exactly (SEC-44)
+            // Exactly as sent, and never a value that is plainly a group name: names never grant a role.
+            if (candidate instanceof String group && GroupId.isAllowed(group) && grants.containsKey(group)) return true;
         }
         return false;
     }
@@ -51,7 +53,7 @@ public final class EntityGroupAuthorization {
         Set<String> external = new LinkedHashSet<>();
         if (signedGroups instanceof Collection<?> groups) {
             for (Object group : groups) {
-                if (group instanceof String value && !value.isBlank()) external.add(value); // exactly (SEC-44)
+                if (group instanceof String value && GroupId.isAllowed(value)) external.add(value); // exactly (SEC-44)
             }
         } else {
             throw new IdentityAdmissionException(GROUPS_NOT_A_COLLECTION, "The verified groups claim is not a list");

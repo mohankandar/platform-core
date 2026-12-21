@@ -1,5 +1,6 @@
 package com.documentplatform.identity.jdbc;
 
+import com.documentplatform.identity.admission.GroupId;
 import com.documentplatform.identity.EntityUuid;
 import com.documentplatform.identity.mapping.Grant;
 import com.documentplatform.identity.store.GrantAuthor;
@@ -50,13 +51,14 @@ public final class PostgresGroupGrantStore implements GroupGrantStore, PlatformG
     public Set<Grant> grants(String slotId, String productCode, URI issuer) {
         return db.read("read group grants", c -> {
             Set<Grant> out = new LinkedHashSet<>();
-            try (PreparedStatement ps = c.prepareStatement("select external_group, role from idn_group_grant "
-                    + "where slot_id = ? and product_code = ? and issuer_uri = ? order by external_group, role")) {
+            try (PreparedStatement ps = c.prepareStatement("select g.external_group, g.role from idn_group_grant g "
+                    + "where g.slot_id = ? and g.product_code = ? and g.issuer_uri = ? and " + StoredGroup.marked("g")
+                    + " order by g.external_group, g.role")) {
                 ps.setString(1, slotId);
                 ps.setString(2, productCode);
                 ps.setString(3, issuer.toString());
                 try (ResultSet rs = ps.executeQuery()) {
-                    while (rs.next()) out.add(new Grant(rs.getString(1), rs.getString(2)));
+                    while (rs.next()) out.add(new Grant(StoredGroup.idOf(rs.getString(1)), rs.getString(2)));
                 }
             }
             return Set.copyOf(out);
@@ -69,14 +71,15 @@ public final class PostgresGroupGrantStore implements GroupGrantStore, PlatformG
             Map<String, Set<Grant>> out = new TreeMap<>();
             try (PreparedStatement ps = c.prepareStatement("select g.slot_id, g.external_group, g.role "
                     + "from idn_group_grant g join idn_entity e on e.slot_id = g.slot_id "
-                    + "where e.tenant_id = ? and g.product_code = ? and g.issuer_uri = ?")) {
+                    + "where e.tenant_id = ? and g.product_code = ? and g.issuer_uri = ? "
+                    + "and " + StoredGroup.marked("g"))) {
                 ps.setString(1, tenantId);
                 ps.setString(2, productCode);
                 ps.setString(3, issuer.toString());
                 try (ResultSet rs = ps.executeQuery()) {
                     while (rs.next()) {
                         out.computeIfAbsent(rs.getString(1), s -> new LinkedHashSet<>())
-                                .add(new Grant(rs.getString(2), rs.getString(3)));
+                                .add(new Grant(StoredGroup.idOf(rs.getString(2)), rs.getString(3)));
                     }
                 }
             }
@@ -106,13 +109,14 @@ public final class PostgresGroupGrantStore implements GroupGrantStore, PlatformG
             Slot slot = slot(c, slotId);
             List<Grant> removed = new ArrayList<>();
             try (PreparedStatement ps = c.prepareStatement("delete from idn_group_grant where slot_id = ? "
-                    + "and product_code = ? and issuer_uri = ? and external_group = ? and role = ?")) {
+                    + "and product_code = ? and issuer_uri = ? and " + StoredGroup.ROW + " and role = ?")) {
                 for (Grant g : new LinkedHashSet<>(remove)) {
                     ps.setString(1, slotId);
                     ps.setString(2, productCode);
                     ps.setString(3, issuer.toString());
-                    ps.setString(4, g.group());
-                    ps.setString(5, g.role());
+                    ps.setString(4, StoredGroup.of(g.group()));
+                    ps.setString(5, g.group()); // a row from before group IDs were required
+                    ps.setString(6, g.role());
                     if (ps.executeUpdate() > 0) removed.add(g);
                 }
             }
@@ -123,7 +127,7 @@ public final class PostgresGroupGrantStore implements GroupGrantStore, PlatformG
                     ps.setString(1, slotId);
                     ps.setString(2, productCode);
                     ps.setString(3, issuer.toString());
-                    ps.setString(4, g.group());
+                    ps.setString(4, StoredGroup.of(g.group()));
                     ps.setString(5, g.role());
                     if (ps.executeUpdate() > 0) added.add(g);
                 }
@@ -159,6 +163,7 @@ public final class PostgresGroupGrantStore implements GroupGrantStore, PlatformG
         LoginConnection.requireProductCode(productCode);
         Objects.requireNonNull(issuer, "issuer");
         Objects.requireNonNull(grants, "grants");
+        for (Grant g : grants) GroupId.require(g.group()); // a permanent group ID, never a name
     }
 
     private static Slot slot(Connection c, String slotId) throws SQLException {
@@ -180,13 +185,14 @@ public final class PostgresGroupGrantStore implements GroupGrantStore, PlatformG
         Objects.requireNonNull(issuer, "issuer");
         return db.read("read platform grants", c -> {
             Set<Grant> out = new LinkedHashSet<>();
-            try (PreparedStatement ps = c.prepareStatement("select external_group, role from idn_platform_grant "
-                    + "where tenant_id = ? and product_code = ? and issuer_uri = ? order by external_group, role")) {
+            try (PreparedStatement ps = c.prepareStatement("select g.external_group, g.role from idn_platform_grant g "
+                    + "where g.tenant_id = ? and g.product_code = ? and g.issuer_uri = ? and " + StoredGroup.marked("g")
+                    + " order by g.external_group, g.role")) {
                 ps.setString(1, tenantId);
                 ps.setString(2, productCode);
                 ps.setString(3, issuer.toString());
                 try (ResultSet rs = ps.executeQuery()) {
-                    while (rs.next()) out.add(new Grant(rs.getString(1), rs.getString(2)));
+                    while (rs.next()) out.add(new Grant(StoredGroup.idOf(rs.getString(1)), rs.getString(2)));
                 }
             }
             return Set.copyOf(out);
@@ -200,6 +206,7 @@ public final class PostgresGroupGrantStore implements GroupGrantStore, PlatformG
         LoginConnection.requireProductCode(productCode);
         Objects.requireNonNull(issuer, "issuer");
         Objects.requireNonNull(add, "add");
+        for (Grant g : add) GroupId.require(g.group()); // a permanent group ID, never a name
         Objects.requireNonNull(remove, "remove");
         Objects.requireNonNull(author, "author");
         if (add.isEmpty() && remove.isEmpty()) return 0;
@@ -212,13 +219,14 @@ public final class PostgresGroupGrantStore implements GroupGrantStore, PlatformG
             }
             List<Grant> removed = new ArrayList<>();
             try (PreparedStatement ps = c.prepareStatement("delete from idn_platform_grant where tenant_id = ? "
-                    + "and product_code = ? and issuer_uri = ? and external_group = ? and role = ?")) {
+                    + "and product_code = ? and issuer_uri = ? and " + StoredGroup.ROW + " and role = ?")) {
                 for (Grant g : new LinkedHashSet<>(remove)) {
                     ps.setString(1, tenantId);
                     ps.setString(2, productCode);
                     ps.setString(3, issuer.toString());
-                    ps.setString(4, g.group());
-                    ps.setString(5, g.role());
+                    ps.setString(4, StoredGroup.of(g.group()));
+                    ps.setString(5, g.group()); // a row from before group IDs were required
+                    ps.setString(6, g.role());
                     if (ps.executeUpdate() > 0) removed.add(g);
                 }
             }
@@ -229,7 +237,7 @@ public final class PostgresGroupGrantStore implements GroupGrantStore, PlatformG
                     ps.setString(1, tenantId);
                     ps.setString(2, productCode);
                     ps.setString(3, issuer.toString());
-                    ps.setString(4, g.group());
+                    ps.setString(4, StoredGroup.of(g.group()));
                     ps.setString(5, g.role());
                     if (ps.executeUpdate() > 0) added.add(g);
                 }

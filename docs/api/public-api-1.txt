@@ -1967,6 +1967,11 @@ com.documentplatform.identity.admission.EntityRoleCatalog type interface extends
 com.documentplatform.identity.admission.EntitySelection method com.documentplatform.identity.admission.EntityId select[java.lang.String, java.util.Map<com.documentplatform.identity.admission.EntityId, java.util.Set<java.lang.String>>]
 com.documentplatform.identity.admission.EntitySelection new []
 com.documentplatform.identity.admission.EntitySelection type class final extends java.lang.Object implements []
+com.documentplatform.identity.admission.GroupId field static int MAX_LENGTH
+com.documentplatform.identity.admission.GroupId method static boolean isAllowed[java.lang.String]
+com.documentplatform.identity.admission.GroupId method static java.lang.String require[java.lang.String]
+com.documentplatform.identity.admission.GroupId method static java.util.Optional<java.lang.String> problem[java.lang.String]
+com.documentplatform.identity.admission.GroupId type class final extends java.lang.Object implements []
 com.documentplatform.identity.admission.IdentityAdmissionException method com.documentplatform.errors.PlatformCode platformCode[]
 com.documentplatform.identity.admission.IdentityAdmissionException method com.documentplatform.identity.admission.IdentityAdmissionException$Reason reason[]
 com.documentplatform.identity.admission.IdentityAdmissionException new [com.documentplatform.identity.admission.IdentityAdmissionException$Reason, java.lang.String]
@@ -8672,6 +8677,7 @@ com.documentplatform.setup.SetupRefusal field static com.documentplatform.setup.
 com.documentplatform.setup.SetupRefusal field static com.documentplatform.setup.SetupRefusal SETUP_ENTITY_ROLE_PLATFORM_WIDE
 com.documentplatform.setup.SetupRefusal field static com.documentplatform.setup.SetupRefusal SETUP_FAILED
 com.documentplatform.setup.SetupRefusal field static com.documentplatform.setup.SetupRefusal SETUP_FILE_UNREADABLE
+com.documentplatform.setup.SetupRefusal field static com.documentplatform.setup.SetupRefusal SETUP_GROUP_NOT_AN_ID
 com.documentplatform.setup.SetupRefusal field static com.documentplatform.setup.SetupRefusal SETUP_HTTP_ISSUER_NOT_ALLOWED
 com.documentplatform.setup.SetupRefusal field static com.documentplatform.setup.SetupRefusal SETUP_KEYS_INVALID
 com.documentplatform.setup.SetupRefusal field static com.documentplatform.setup.SetupRefusal SETUP_KEY_SERVICE_FAILED

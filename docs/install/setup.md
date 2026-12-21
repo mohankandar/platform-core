@@ -89,10 +89,20 @@ This version sets up **direct sign-in**: your people sign in with your own login
 ```
 # Format: platform-role-mapping/1
 # Product: PRODUCT_A
+# group: the group's permanent ID; the name is for people only (Finance Readers)
 entity_id,entity_name,group,role
-ENT-…,,Finance Readers,READER
+ENT-…,,6f1c2e7a-0d3b-4c55-9a1e-2b7d8c9e0f11,READER
 ```
 
+- **`group` is the group's permanent ID, never its name.** Group names can be created, renamed and reused by
+  anyone who manages your directory's groups, so a name never grants a role. Put in each group's permanent ID
+  (a GUID, a SID or the login system's own group ID), exactly as your login system sends it in the groups claim,
+  same upper and lower case. Your login system must send these IDs in the groups claim, not names (see
+  `docs/install/identity.md` section 6a). A group that holds a space, a `/`, a `\` or a `,` (a name, a path or a
+  directory name) refuses the whole file (`SETUP_GROUP_NOT_AN_ID`, with the lines). A value that passes this check
+  is not trusted for its look: it grants only when the token's value is exactly the same. Keep the name in a `#`
+  comment line if your people need it. Grants stored before 1.4.1 grant nothing, whatever their text: `setup apply`
+  with this file writes them anew (`docs/install/identity.md` section 6a).
 - `entity_id` is the entity's slot ID from the licence (`ENT-…`). Leave `entity_name` empty: your Business Admin names
   each entity when activating it. If you do fill it in later, it must match.
 - `role` must be one of the product's roles (`product-roles.json`), written exactly, **or one of its aliases**. A
@@ -104,7 +114,7 @@ ENT-…,,Finance Readers,READER
   ```
 
   An alias is written exactly as listed. Setup turns it into the role when it reads the file and stores the role; the
-  plan shows both (`group "Finance Readers" -> Reviewer -> READER`, and one `checked  role alias "Reviewer" -> READER`
+  plan shows both (`group "6f1c…" -> Reviewer -> READER`, and one `checked  role alias "Reviewer" -> READER`
   line per alias used). A name that is neither a role nor an alias is refused, as before.
 - The file is the complete list of grants for this product. Grants in the database that are not in the file are
   shown in the plan as `not removed` and kept, unless you add `--remove-unlisted-grants`; then the plan shows them as
@@ -118,11 +128,11 @@ ENT-…,,Finance Readers,READER
   granted once, for all entities, on a row with `*` as its `entity_id` (leave `entity_name` empty):
 
   ```
-  *,,Platform Operations,PLATFORM_ADMIN
+  *,,0b9a8c7d-6e5f-4a3b-8c2d-1e0f9a8b7c6d,PLATFORM_ADMIN
   ```
 
   Give platform roles only to the small group of people who run the product for the whole organisation, never to
-  a department's group. A `*` row takes only a platform role (`SETUP_ENTITY_ROLE_PLATFORM_WIDE` otherwise), and a
+  a department's group, and only to a group that only your top administrators can manage. A `*` row takes only a platform role (`SETUP_ENTITY_ROLE_PLATFORM_WIDE` otherwise), and a
   platform role is never granted on an entity's row (`SETUP_PLATFORM_ROLE_ON_ENTITY`); both refuse the whole file.
   The plan shows `platform grant PRODUCT_A (every entity): group "…" -> PLATFORM_ADMIN`. `*` rows follow the same
   rules as the other rows: a `*` grant no longer in the file is kept unless you add `--remove-unlisted-grants`, and
@@ -267,7 +277,7 @@ The plan lists every item as `create`, `unchanged`, `update`, `conflict`, `remov
   create      customer TEN-…
   create      entity slot ENT-… (NOT_ACTIVATED)
   create      login connection PRODUCT_A: provider okta, issuer https://…, browser client ID …, API audience api://…
-  create      grant ENT-… PRODUCT_A: group "Finance Readers" -> READER
+  create      grant ENT-… PRODUCT_A: group "6f1c2e7a-0d3b-4c55-9a1e-2b7d8c9e0f11" -> READER
   create      client binding PRODUCT_A: client "0oa1b2c3d4E5f6G7h8i9" -> ENT-…, source loan-system
   create      config platform-tenant.properties (platform.licensing.tenant-id=TEN-…)
 Customer keys:

@@ -10,6 +10,7 @@ import com.documentplatform.identity.mapping.ClientBindingsFile;
 import com.documentplatform.identity.push.PushCaller;
 import com.documentplatform.identity.mapping.Grant;
 import com.documentplatform.identity.mapping.MappingError;
+import com.documentplatform.identity.admission.GroupId;
 import com.documentplatform.identity.mapping.MappingPlan;
 import com.documentplatform.identity.mapping.MappingRow;
 import com.documentplatform.identity.mapping.RoleMappingFile;
@@ -351,6 +352,14 @@ final class SetupRun {
                     ? SetupRefusal.SETUP_ENTITY_ROLE_PLATFORM_WIDE : SetupRefusal.SETUP_MAPPING_INVALID;
             throw new SetupException(refusal, "The role mapping file "
                     + in.mappingName() + " has " + r.errors().size() + " error(s) " + codes + ".", lines);
+        }
+        List<String> names = new ArrayList<>();
+        for (MappingRow row : r.rows()) {
+            GroupId.problem(row.group()).ifPresent(reason -> names.add("line " + row.line() + ": " + reason));
+        }
+        if (!names.isEmpty()) {
+            throw new SetupException(SetupRefusal.SETUP_GROUP_NOT_AN_ID, "The role mapping file " + in.mappingName()
+                    + " names " + names.size() + " group(s) instead of giving their permanent group IDs.", names);
         }
         return r.rows();
     }

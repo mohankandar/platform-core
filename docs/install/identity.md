@@ -186,6 +186,40 @@ the same machine may use `http` (`localhost`, `127.0.0.1` or `[::1]`), and only 
 licence signed by a development key. Otherwise the connection is refused with `IDN_HTTP_ISSUER_NOT_ALLOWED`; a
 production release lists no development key, so there it is always refused.
 
+## 6a. Groups: permanent IDs, never names (1.4.1)
+
+A grant gives a role to a group of your login system. **The group is always the group's permanent ID, never its
+name.** Anyone who manages your directory's groups can create a group with a granted name, rename a group to it,
+or delete and recreate it; a name would then hand that group's role, a platform role too, to people nobody granted
+it to. A permanent ID is assigned by the login system and cannot be chosen, so a new, renamed or recreated group
+never has a granted group's ID.
+
+- **Set your login system to send permanent group IDs in the groups claim** of the tokens the product receives:
+  for example a directory's group object ID (a GUID), a security identifier (SID), or the login system's own
+  group ID through a claim mapping. Never the display name, the path, the last part of a path or a directory
+  name (DN). Check what a test user's token carries: your login system's own token preview, or decode a token on
+  your own machine, **never on a website**.
+- **The role mapping file lists those IDs**, exactly as the token carries them, same upper and lower case
+  (`docs/install/setup.md` section 3). A group that holds a space, a `/`, a `\` or a `,` is plainly a name, a path
+  or a DN: setup refuses the file (`SETUP_GROUP_NOT_AN_ID`), the stores refuse to write it, and a stored one never
+  matches. Passing that check is not trust: a grant matches only a token value that is exactly the same.
+- **Directory names from an LDAP or SAML login system are names too**: a rename or a move changes them, and a
+  recreated group gets the old one. Map the directory's permanent ID (for example `objectGUID` or a SID) instead.
+- **Apps that write grants** through `GroupGrantStore` or `PlatformGrantStore` must pass the permanent ID; a plain
+  name is refused with an `IllegalArgumentException` (`GroupId.require` says why, without the value). Show the ID
+  on the app's grant screens, with a name beside it only as a label people can read.
+- **Grants written before 1.4.1 grant nothing, whatever their text**, an ID included. The stores keep each group ID
+  with a mark of their own and list and match only marked rows, so an older row, or one inserted with SQL, never
+  grants. Run `setup apply` with the IDs to write the grants anew; the older rows stay in the table, are not listed,
+  and go when their group is removed by name. Write grants only through setup or the stores. A group ID is at most
+  197 characters.
+- **An app's own `EntityGroupGrants` / `PlatformGroupGrants`** (instead of the Postgres lookup) is outside that
+  mark: it must return permanent group IDs only, never names. A key that `GroupId` refuses never matches, but a name
+  without a space, `/`, `\` or `,` would still grant.
+
+What stays: the login system itself decides who is in a group, and these IDs only work under your customer's
+ACTIVE login connection for the product (section 6).
+
 ## 7. Grant history
 
 Every change to which group gets which role is kept in `idn_grant_history`: one row per entity and grant, with the
@@ -207,6 +241,8 @@ section 3). Setup stores those rows in `idn_platform_grant` (schema version 4).
 
 When someone signs in, the app asks which platform roles their groups have under your active login connection for
 the product. Nobody gets a platform role through an entity's grants, and an entity role is never platform-wide.
+Grant a platform role only to a group that only your top administrators can manage, by its permanent ID (section
+6a).
 
 ## 9. Push-API callers (other systems that send to the product)
 
@@ -294,7 +330,7 @@ are not case folded, trimmed of slashes or normalised (see `ConnectionKey`).
 
 - **Group names count exactly as your login system sends them** (since 0.7.0): no trimming, and a groups claim that is
   one text is **one** group, never split on spaces or commas. `Finance Admins` is no longer also `Admins`. Check that
-  your login system sends groups as a list, and that the names in the role mapping file match them character by
-  character.
+  your login system sends groups as a list, and that the groups in the role mapping file match them character by
+  character. Since 1.4.1 those groups are permanent group IDs, never names (section 6a).
 - **Push callers must be machines:** a sending system that signed in through a person's session, or whose client ID is
   only in `sub`, is refused until you set `user-claims` / `client-id-claims` (section 9) or give it a client of its own.

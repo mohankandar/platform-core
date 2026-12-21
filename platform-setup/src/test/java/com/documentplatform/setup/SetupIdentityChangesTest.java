@@ -177,18 +177,18 @@ class SetupIdentityChangesTest {
         write("product-roles-product-a.json", read("product-roles-product-a.json")
                 .replace("\"platformRoles\"", "\"aliases\": {\"Reviewer\": \"READER\", \"Checker\": \"AUDITOR\"},\n  \"platformRoles\""));
         write("role-mapping-product-a.csv", read("role-mapping-product-a.csv")
-                .replace("Demo Finance Readers,READER", "Demo Finance Readers,Reviewer"));
+                .replace("5e3a1c9f-2b7d-4e80-9a61-0c4d8f2b7e13,READER", "5e3a1c9f-2b7d-4e80-9a61-0c4d8f2b7e13,Reviewer"));
         Pg db = Pg.migrated();
         Result plan = run(db, "plan");
         assertEquals(0, plan.exit(), plan.all());
-        assertTrue(plan.out().contains("create      grant " + S1 + " " + A + ": group \"Demo Finance Readers\" -> "
+        assertTrue(plan.out().contains("create      grant " + S1 + " " + A + ": group \"5e3a1c9f-2b7d-4e80-9a61-0c4d8f2b7e13\" -> "
                 + "Reviewer -> READER"), plan.out());
         assertTrue(plan.out().contains("checked     role alias \"Reviewer\" -> READER (1 row of role-mapping-product-a.csv; "
                 + "stored as READER)"), plan.out());
         assertFalse(plan.out().contains("Checker"), "an alias the file does not use is not listed");
         assertEquals(0, run(db, "apply").exit());
         assertTrue(new PostgresGroupGrantStore(db.appDataSource(PASSWORD)).grants(S1, A, ISSUER)
-                .contains(new Grant("Demo Finance Readers", "READER")));
+                .contains(new Grant("5e3a1c9f-2b7d-4e80-9a61-0c4d8f2b7e13", "READER")));
         Result rerun = run(db, "apply");
         assertEquals(0, rerun.exit(), rerun.all());
         assertTrue(rerun.out().contains("Setup done (0 created, 0 updated"), rerun.out());
@@ -237,7 +237,7 @@ class SetupIdentityChangesTest {
 
         // A group's role changes in the file: without the flag the new grant is added, the old kept.
         write("role-mapping-product-a.csv", read("role-mapping-product-a.csv")
-                .replace("Demo Finance Readers,READER", "Demo Finance Readers,AUDITOR"));
+                .replace("5e3a1c9f-2b7d-4e80-9a61-0c4d8f2b7e13,READER", "5e3a1c9f-2b7d-4e80-9a61-0c4d8f2b7e13,AUDITOR"));
         Result added = run(db, "apply");
         assertEquals(SetupCommand.EXIT_NEEDS_FLAG, added.exit(), added.all());
         assertEquals(List.of("ADDED"), db.strings("select change from idn_grant_history where setup_run_id = '"
@@ -250,7 +250,7 @@ class SetupIdentityChangesTest {
 
         // Both in one run: one CHANGED row.
         write("role-mapping-product-a.csv", read("role-mapping-product-a.csv")
-                .replace("Demo Finance Readers,AUDITOR", "Demo Finance Readers,EDITOR"));
+                .replace("5e3a1c9f-2b7d-4e80-9a61-0c4d8f2b7e13,AUDITOR", "5e3a1c9f-2b7d-4e80-9a61-0c4d8f2b7e13,EDITOR"));
         Result changed = run(db, "apply", "--remove-unlisted-grants");
         assertEquals(0, changed.exit(), changed.all());
         assertEquals(List.of("CHANGED:AUDITOR>EDITOR"), db.strings("select change || ':' || role_before || '>' || "
@@ -503,6 +503,31 @@ class SetupIdentityChangesTest {
                 c.issuer(), c.browserClientId(), c.apiAudience(), c.secretReference(), s, c.configurationVersion());
     }
 
+    // ---- permanent group IDs only
+
+    @Test
+    void aGroupNameOrPathInTheMappingFileIsRefusedWithItsLinesAndNothingIsWritten() throws Exception {
+        demo();
+        Pg db = Pg.migrated();
+        String mapping = read("role-mapping-product-a.csv");
+        write("role-mapping-product-a.csv", mapping + "ENT-DEMO-0001,,Demo Underwriters,READER\n"
+                + "*,,Platform Operations,PLATFORM_ADMIN\n" + "ENT-DEMO-0002,,/demo/legal,READER\n"
+                + "ENT-DEMO-0002,,\"CN=Legal,OU=Groups\",READER\n");
+        for (String step : List.of("plan", "apply")) {
+            Result r = run(db, step);
+            assertEquals(SetupCommand.EXIT_REFUSED, r.exit(), r.all());
+            assertTrue(r.all().contains("SETUP_GROUP_NOT_AN_ID"), r.all());
+            for (int line = 10; line <= 13; line++) {
+                assertTrue(r.all().contains("line " + line + ": "), "line " + line + " is listed: " + r.all());
+            }
+            assertFalse(r.all().contains("Demo Underwriters") || r.all().contains("Platform Operations"),
+                    "the refusal never repeats a group");
+        }
+        assertEquals(0, db.count("select count(*) from idn_group_grant"), "nothing written");
+        assertEquals(0, db.count("select count(*) from idn_platform_grant"));
+        assertEquals(0, db.count("select count(*) from idn_customer"));
+    }
+
     // ---- P028 B5 platform-wide grants
 
     @Test
@@ -510,16 +535,16 @@ class SetupIdentityChangesTest {
         demo();
         Pg db = Pg.migrated();
         String mapping = read("role-mapping-product-a.csv");
-        write("role-mapping-product-a.csv", mapping + "*,,Demo Platform Operations,PLATFORM_ADMIN\n");
+        write("role-mapping-product-a.csv", mapping + "*,,f4b8c2e6-9a1d-4e73-8c5f-3b0a7d9e2c61,PLATFORM_ADMIN\n");
         Result plan = run(db, "plan");
         assertEquals(0, plan.exit(), plan.all());
-        assertTrue(plan.out().contains("create      platform grant PRODUCT_A (every entity): group \"Demo Platform "
-                + "Operations\" -> PLATFORM_ADMIN"), plan.out());
+        assertTrue(plan.out().contains("create      platform grant PRODUCT_A (every entity): group \"f4b8c2e6-9a1d-4e73-8c5f-3b0a7d9e2c61\" "
+                + "-> PLATFORM_ADMIN"), plan.out());
         assertEquals(0, db.count("select count(*) from idn_platform_grant"), "plan writes nothing");
 
         Result apply = run(db, "apply");
         assertEquals(0, apply.exit(), apply.all());
-        assertEquals(List.of(TENANT + " PRODUCT_A Demo Platform Operations PLATFORM_ADMIN"), db.strings("select "
+        assertEquals(List.of(TENANT + " PRODUCT_A id:f4b8c2e6-9a1d-4e73-8c5f-3b0a7d9e2c61 PLATFORM_ADMIN"), db.strings("select "
                 + "tenant_id || ' ' || product_code || ' ' || external_group || ' ' || role from idn_platform_grant"));
         assertEquals(List.of("PLATFORM ADDED " + apply.runId()), db.strings("select scope || ' ' || change || ' ' || "
                 + "setup_run_id from idn_grant_history where scope = 'PLATFORM'"));
@@ -536,8 +561,8 @@ class SetupIdentityChangesTest {
         write("role-mapping-product-a.csv", mapping);
         Result kept = run(db, "apply");
         assertEquals(SetupCommand.EXIT_NEEDS_FLAG, kept.exit(), kept.all());
-        assertTrue(kept.out().contains("not removed platform grant PRODUCT_A (every entity): group \"Demo Platform "
-                + "Operations\" -> PLATFORM_ADMIN (not in the mapping file); kept."), kept.out());
+        assertTrue(kept.out().contains("not removed platform grant PRODUCT_A (every entity): group \"f4b8c2e6-9a1d-4e73-8c5f-3b0a7d9e2c61\" "
+                + "-> PLATFORM_ADMIN (not in the mapping file); kept."), kept.out());
         assertEquals(1, db.count("select count(*) from idn_platform_grant"));
         Result removed = run(db, "apply", "--remove-unlisted-grants");
         assertEquals(0, removed.exit(), removed.all());
@@ -546,12 +571,12 @@ class SetupIdentityChangesTest {
                 + "role_before from idn_grant_history where setup_run_id = '" + removed.runId() + "'"));
 
         // The wrong role kind on either kind of row: refused with its own code, nothing written.
-        write("role-mapping-product-a.csv", mapping + "*,,Demo Platform Operations,READER\n");
+        write("role-mapping-product-a.csv", mapping + "*,,f4b8c2e6-9a1d-4e73-8c5f-3b0a7d9e2c61,READER\n");
         Result entityRole = run(db, "apply");
         assertNotEquals(0, entityRole.exit());
         assertTrue(entityRole.err().contains("SETUP_ENTITY_ROLE_PLATFORM_WIDE"), entityRole.all());
         assertTrue(entityRole.err().contains("ENTITY_ROLE_PLATFORM_WIDE"), entityRole.all());
-        write("role-mapping-product-a.csv", mapping + S1 + ",,Demo Platform Operations,PLATFORM_ADMIN\n");
+        write("role-mapping-product-a.csv", mapping + S1 + ",,f4b8c2e6-9a1d-4e73-8c5f-3b0a7d9e2c61,PLATFORM_ADMIN\n");
         Result platformRole = run(db, "apply");
         assertNotEquals(0, platformRole.exit());
         assertTrue(platformRole.err().contains("SETUP_PLATFORM_ROLE_ON_ENTITY"), platformRole.all());

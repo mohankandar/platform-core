@@ -47,6 +47,10 @@ public enum SetupRefusal implements com.documentplatform.errors.PlatformCode {
             + "platformRoles; grant entity roles per entity slot (ENT-...). Nothing was written."),
     SETUP_MAPPING_INVALID(SetupCommand.EXIT_REFUSED, "Correct the role mapping file at the lines listed; nothing was "
             + "written."),
+    /** A group in the role mapping file is plainly a name or a path, not the login system's permanent group ID. */
+    SETUP_GROUP_NOT_AN_ID(SetupCommand.EXIT_REFUSED, "Put each group's permanent ID, as the login system sends it in "
+            + "the groups claim, in the group column at the lines listed, and set the login system to send IDs. "
+            + "Nothing was written."),
     /** The client-binding file has errors (each with its line number and code), or a client is bound elsewhere. */
     SETUP_CLIENT_BINDINGS_INVALID(SetupCommand.EXIT_REFUSED, "Correct the client-binding file at the lines listed "
             + "(header client_id,entity_slot,source,description; client IDs only, never secrets; each client ID once; "
