@@ -2,6 +2,7 @@ package com.documentplatform.appcheck;
 
 import com.documentplatform.database.spring.DatabaseProperties;
 import com.documentplatform.outbound.spring.OutboundProperties;
+import com.documentplatform.web.spring.WebProperties;
 import org.junit.jupiter.api.Test;
 
 import java.lang.reflect.Modifier;
@@ -51,6 +52,7 @@ class StableNamesTest {
     @Test
     void theOutboundPropertiesKeepTheirNames() {
         assertEquals("platform.outbound", OutboundProperties.PREFIX);
+        assertEquals("platform.web", WebProperties.PREFIX);
         Set<String> names = new TreeSet<>();
         for (var m : OutboundProperties.class.getMethods()) if (m.getName().startsWith("set")) names.add(m.getName());
         for (var m : OutboundProperties.Proxy.class.getMethods()) if (m.getName().startsWith("set")) names.add("proxy." + m.getName());

@@ -2,7 +2,7 @@
 
 Generated from the code enums (`PlatformCode`, module `platform-errors`); do not edit by hand. Regenerate with `mvn -pl platform-error-catalogue -am verify -Dplatform.errors.write=true`. The shape and the API error format: `docs/design/error-codes.md`.
 
-Kinds: REFUSED (the request is not allowed), FAILED (we or a dependency failed), NEEDS_PERSON (sent to a person for review), INFO (a result). 731 codes.
+Kinds: REFUSED (the request is not allowed), FAILED (we or a dependency failed), NEEDS_PERSON (sent to a person for review), INFO (a result). 733 codes.
 
 ## platform-crypto
 
@@ -849,3 +849,15 @@ Kinds: REFUSED (the request is not allowed), FAILED (we or a dependency failed),
 | `SYS_STOPPED` | SyslogCode | REFUSED | Security events are not being sent because the app is stopping. | An event was sent after syslog out was stopped. | Nothing to do while the app stops; if it happens while the app is running, report it to the app's supplier. | Ask the customer's IT for the code and the destination's name; the syslog install guide says what each code means. |
 | `SYS_TLS_REFUSED` | SyslogCode | FAILED | Security events could not be sent to the monitoring system this time. IT has the details. | The TLS handshake with the collector failed: its certificate is not trusted or does not name the host, the protocol was refused, or the collector refused the client certificate. | Check the collector's certificate (trusted by this server, the private CA in platform.outbound.private-ca-file, the host name in it, not expired) and, when it requires one, the client certificate. | Ask the customer's IT for the code and the destination's name; the syslog install guide says what each code means. |
 | `SYS_WRITE_FAILED` | SyslogCode | FAILED | Security events could not be sent to the monitoring system this time. IT has the details. | The connection to the collector broke while writing. The sender reconnects; a message written just before the break may be lost, and the sequence numbers show the gap. | Check the collector's address, that it is running, and the network between this server and it (firewall, port, platform.outbound.private-ca-file for TLS). | Ask the customer's IT for the code and the destination's name; the syslog install guide says what each code means. |
+
+## platform-web
+
+| Code | Family | Kind | Message (to the person) | Cause (for IT) | Fix (what IT does) | Support note |
+|---|---|---|---|---|---|---|
+| `WEB_REQUEST_TOO_LARGE` | WebCode | REFUSED (HTTP 413) | The request is too large. Send less at a time. | The request body is larger than the limit for requests that are not files (platform.web.max-request-body), so it was refused before it was read in full. | Send a smaller request, for example fewer items at a time. If requests of this size are expected, IT raises platform.web.max-request-body (docs/install/web.md), or sends files as files (multipart or a file type the limit leaves to the endpoint). | The limit protects the app's memory; files have their own limits. Ask which request was refused (its reference) and how large it was. |
+
+## platform-web-spring
+
+| Code | Family | Kind | Message (to the person) | Cause (for IT) | Fix (what IT does) | Support note |
+|---|---|---|---|---|---|---|
+| `WEB_SETTINGS_INVALID` | WebSettingsCode | REFUSED | The application did not start: its web settings are not valid. IT has the details. | A platform.web.* setting is not valid (a request limit below one byte, or a content type that is not type/subtype or type/*); the start-up message lists every problem. | Correct each platform.web.* setting the start-up message names (docs/install/web.md), then start the app again. | The app refuses to start until its web settings are valid; ask the customer's IT for the start-up message. |
