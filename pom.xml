@@ -52,6 +52,8 @@
         <module>platform-syslog-testkit</module>
         <module>platform-syslog-spring</module>
         <module>platform-app-check</module>
+        <!-- Proof 2 (Spring Session JDBC), on its own branch only: never merged, not in the BOM. -->
+        <module>proof-2-session-jdbc</module>
         <module>platform-error-catalogue</module>
         <module>platform-images</module>
         <module>platform-images-testkit</module>
