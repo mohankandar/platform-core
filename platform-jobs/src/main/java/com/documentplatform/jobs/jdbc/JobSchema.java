@@ -1,5 +1,9 @@
 package com.documentplatform.jobs.jdbc;
 
+import com.documentplatform.database.schema.SchemaCheck;
+import com.documentplatform.jobs.JobCode;
+
+import javax.sql.DataSource;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.UncheckedIOException;
@@ -23,6 +27,16 @@ public final class JobSchema {
 
     private static final List<String> SCRIPTS = List.of("V1__jobs.sql");
 
+    private static final SchemaCheck CHECK = SchemaCheck.of("Job tables", VERSION_TABLE, VERSION,
+                    new SchemaCheck.Codes(JobCode.JOB_TABLES_MISSING, JobCode.JOB_VERSION_UNKNOWN,
+                            JobCode.JOB_VERSION_OLDER, JobCode.JOB_VERSION_NEWER, JobCode.JOB_TABLES_INCOMPLETE,
+                            JobCode.JOB_PRIVILEGES_MISSING, JobCode.JOB_CHECK_FAILED))
+            .table("job_lease", "SELECT", "INSERT", "UPDATE")
+            .runStep("run the jobs schema step (Flyway location " + LOCATION + ", history table " + HISTORY_TABLE
+                    + ") before starting the app")
+            .grants("grant SELECT, INSERT, UPDATE on job_lease and SELECT on " + VERSION_TABLE
+                    + " to the app's database user");
+
     private JobSchema() {
     }
 
@@ -39,6 +53,21 @@ public final class JobSchema {
             return new String(in.readAllBytes(), StandardCharsets.UTF_8);
         } catch (IOException e) {
             throw new UncheckedIOException(e);
+        }
+    }
+
+    /**
+     * Checks, without changing anything, that {@code job_lease} is there at {@link #VERSION} and that the app's user has
+     * its rights.
+     *
+     * @throws JobSchemaException with the {@code JOB_TABLES_*}, {@code JOB_VERSION_*}, {@code JOB_PRIVILEGES_MISSING} or
+     *                            {@code JOB_CHECK_FAILED} code
+     */
+    public static void verify(DataSource dataSource) {
+        try {
+            CHECK.verify(dataSource);
+        } catch (SchemaCheck.Failed e) {
+            throw new JobSchemaException((JobCode) e.code(), e.getMessage());
         }
     }
 }
