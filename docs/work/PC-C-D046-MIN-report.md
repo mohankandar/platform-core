@@ -20,6 +20,16 @@ The log line gives the number of customers and no names.
 
 The fix adds no new type, code or schema, and no public API change (`StableApiTest` is green). One customer per key behaves as before.
 
+## Fix, part 2: activation refuses the key
+
+As the design chat's 21:30 line asked: a connection does not become ACTIVE while another customer's ACTIVE connection for the product has the same provider ID, issuer and API audience.
+
+- `LoginConnections.activate` and `rollback` refuse with the new code `IDN_CONNECTION_KEY_IN_USE` (`ConnectionOutcome.Result`, with message, cause and fix; catalogue regenerated; `code-names.txt`). Nothing is switched.
+- The check is the new `LoginConnectionStore.keyActiveForAnotherCustomer`, implemented by the Postgres and in-memory stores. Its default throws, and `LoginConnections` treats a store that cannot tell as "in use", so it refuses (fail closed).
+- The setup command: `setup plan|apply` already refuses a second customer in its database (`SETUP_OTHER_CUSTOMER_INSTALLED`, preflight), so it cannot create the shared key. `setup identity rollback-login-connection` now checks the key too, with the same `SETUP_OTHER_CUSTOMER_INSTALLED` code and a line naming the reason. **No test of its own**: it is only reachable when the app has added another customer to the setup command's database.
+- No schema change. Two activations by different customers at the same moment can both pass the check. The part-1 refusal in the lookups is the fail-closed backstop for that, and for data that already exists.
+- API record: 4 lines added (the store method on the interface and the two stores, and the enum constant). No line changed.
+
 ## Tests
 
 `SharedLoginKeyTest` (identity-jdbc), in memory and in Postgres as the DML-only user:
@@ -27,8 +37,11 @@ The fix adds no new type, code or schema, and no public API change (`StableApiTe
 - `aSameNamedGroupInTwoCustomersOnOneKeyAdmitsNeither`: finding 1.
 - `oneCustomersPlatformGroupNameGivesNoOneOnTheSharedKeyThePlatformRole`: finding 2.
 - `oneCustomerOnTheKeyIsAdmittedAsBefore`: the single-customer path is unchanged.
+- `activationRefusesAKeyAnotherCustomerHasActive`: refused, the draft stays VALIDATED, and the customer's own audience then activates.
+- `rollbackRefusesAKeyAnotherCustomerHasTakenMeanwhile`: refused while the other customer holds the key, and rolled back once it has moved.
+- `aStoreThatCannotTellRefusesActivation`: a store without the check refuses.
 
-On the unchanged candidate, the 4 refusal cases fail (both customers' entities are returned, and the platform grant crosses customers) and the 2 single-customer cases pass. With the fix, 6 of 6 pass. The full identity-core, -testkit, -jdbc and -spring suites pass, and so does `StableApiTest`.
+Part 2's tests use the new code, so on the candidate they do not compile (red). Part 1: on the unchanged candidate, the 4 refusal cases fail (both customers' entities are returned, and the platform grant crosses customers) and the 2 single-customer cases pass. With both parts, `SharedLoginKeyTest` passes 11 of 11. The full identity-core, -testkit, -jdbc and -spring suites pass, and so do platform-setup, platform-error-catalogue and platform-app-check, except `SetupJarTest` (it needs the jar that `mvn verify` packages; CI runs it).
 
 ## Release note
 

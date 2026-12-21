@@ -2,7 +2,7 @@
 
 Generated from the code enums (`PlatformCode`, module `platform-errors`); do not edit by hand. Regenerate with `mvn -pl platform-error-catalogue -am verify -Dplatform.errors.write=true`. The shape and the API error format: `docs/design/error-codes.md`.
 
-Kinds: REFUSED (the request is not allowed), FAILED (we or a dependency failed), NEEDS_PERSON (sent to a person for review), INFO (a result). 760 codes.
+Kinds: REFUSED (the request is not allowed), FAILED (we or a dependency failed), NEEDS_PERSON (sent to a person for review), INFO (a result). 761 codes.
 
 ## platform-crypto
 
@@ -236,6 +236,7 @@ Kinds: REFUSED (the request is not allowed), FAILED (we or a dependency failed),
 | `DRAFT_CREATED` | ConnectionOutcome.Result | INFO | Draft created. | A new DRAFT: a copy of the ACTIVE connection, or the first connection. | Nothing to do. | Ask the customer's IT Admin to read the message on the login-connection screen (identity install guide, section 6). |
 | `DRAFT_DISCARDED` | ConnectionOutcome.Result | INFO | Draft discarded. | The draft was dropped (DISABLED, kept in the history). | Nothing to do. | Ask the customer's IT Admin to read the message on the login-connection screen (identity install guide, section 6). |
 | `DRAFT_UPDATED` | ConnectionOutcome.Result | INFO | Draft saved. | The draft has the new values; it is DRAFT again (a VALIDATED one must be tested again). | Nothing to do. | Ask the customer's IT Admin to read the message on the login-connection screen (identity install guide, section 6). |
+| `IDN_CONNECTION_KEY_IN_USE` | ConnectionOutcome.Result | REFUSED | The login connection could not be changed. The screen says why. | Another customer's active login connection for this product has the same provider, issuer and API audience, so a signed-in person could not be told apart. | Give each customer its own login connection: its own app registration (API audience) or its own issuer. Two customers on the same provider, issuer and audience cannot sign in; nothing was switched. | Ask the customer's IT Admin to read the message on the login-connection screen (identity install guide, section 6). |
 | `IDN_CONNECTION_UNKNOWN` | ConnectionOutcome.Result | REFUSED | The login connection could not be changed. The screen says why. | No such connection for this customer and product. | Reload the screen; the connection may have been removed. | Ask the customer's IT Admin to read the message on the login-connection screen (identity install guide, section 6). |
 | `IDN_CUSTOMER_UNKNOWN` | ConnectionOutcome.Result | REFUSED | The login connection could not be changed. The screen says why. | The setup command has not stored the customer yet. | Run the setup command first; it stores the customer from the licence. | Ask the customer's IT Admin to read the message on the login-connection screen (identity install guide, section 6). |
 | `IDN_DRAFT_EXISTS` | ConnectionOutcome.Result | REFUSED | The login connection could not be changed. The screen says why. | The customer already has a DRAFT or VALIDATED connection for the product (at most one). | Continue with the existing draft, or discard it first. | Ask the customer's IT Admin to read the message on the login-connection screen (identity install guide, section 6). |

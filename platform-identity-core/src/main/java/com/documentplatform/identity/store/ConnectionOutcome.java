@@ -59,7 +59,12 @@ public record ConnectionOutcome(Result result, LoginConnection connection, TestR
         /** A value is missing or not valid (the message names the field). */
         IDN_VALUES_INVALID(true),
         /** The setup command has not stored the customer yet. */
-        IDN_CUSTOMER_UNKNOWN(true);
+        IDN_CUSTOMER_UNKNOWN(true),
+        /**
+         * Another customer's ACTIVE connection for the product has the same provider ID, issuer and API audience: a
+         * signed-in person could not be told apart, so this one is not made ACTIVE.
+         */
+        IDN_CONNECTION_KEY_IN_USE(true);
 
         private final boolean refused;
 
@@ -115,6 +120,8 @@ public record ConnectionOutcome(Result result, LoginConnection connection, TestR
             case IDN_VALUES_INVALID -> "A value of the login connection is missing or not valid"
                     + (detail == null ? "." : ": " + detail + ".");
             case IDN_CUSTOMER_UNKNOWN -> "The customer is not set up in this installation; run setup with the licence.";
+            case IDN_CONNECTION_KEY_IN_USE -> "Another customer's active login connection for this product has the same "
+                    + "provider, issuer and API audience; " + which + " was not made active.";
         };
     }
 }

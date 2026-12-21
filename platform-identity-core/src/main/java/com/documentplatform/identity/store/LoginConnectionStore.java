@@ -100,6 +100,14 @@ public interface LoginConnectionStore {
     }
 
     /**
+     * Whether another customer's ACTIVE connection for the connection's product has its provider ID, issuer and API
+     * audience. A store that cannot tell throws; the caller then refuses.
+     */
+    default boolean keyActiveForAnotherCustomer(LoginConnection connection) {
+        throw new UnsupportedOperationException("this store cannot tell whether another customer uses the key");
+    }
+
+    /**
      * What {@link #rollback} would make ACTIVE, without writing: the connection that had the previous ACTIVE values,
      * carrying those values (at its stored version). Empty when there is no previous ACTIVE version.
      */

@@ -13,7 +13,15 @@ import com.documentplatform.identity.admission.PlatformGroupAuthorization;
 import com.documentplatform.identity.admission.PlatformGroupGrants;
 import com.documentplatform.identity.inmemory.InMemoryIdentityStore;
 import com.documentplatform.identity.mapping.Grant;
+import com.documentplatform.identity.signin.DevelopmentLicence;
+import com.documentplatform.identity.signin.OidcTestSignIn;
 import com.documentplatform.identity.store.ChangeSource;
+import com.documentplatform.identity.store.ConnectionOutcome;
+import com.documentplatform.identity.IdentityConnectionStatus;
+import com.documentplatform.identity.IdentityProviderType;
+import com.documentplatform.identity.store.LoginConnection;
+import com.documentplatform.identity.store.LoginConnections;
+import com.documentplatform.identity.testkit.MockIssuer;
 import com.documentplatform.identity.store.EntityStore;
 import com.documentplatform.identity.store.GrantAuthor;
 import com.documentplatform.identity.store.GroupGrantStore;
@@ -23,12 +31,17 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
 
 import javax.sql.DataSource;
+import java.time.Clock;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
+import java.util.UUID;
 
 import static com.documentplatform.identity.admission.IdentityAdmissionException.Reason.NO_ADMISSION_POLICY;
+import static com.documentplatform.identity.store.ConnectionOutcome.Result.ACTIVATED;
+import static com.documentplatform.identity.store.ConnectionOutcome.Result.IDN_CONNECTION_KEY_IN_USE;
+import static com.documentplatform.identity.store.ConnectionOutcome.Result.ROLLED_BACK;
 import static com.documentplatform.identity.admission.IdentityAdmissionException.Reason.POLICY_UNAVAILABLE;
 import static com.documentplatform.identity.jdbc.PostgresIdentityStoresTest.DML;
 import static com.documentplatform.identity.jdbc.PostgresIdentityStoresTest.ISSUER;
@@ -76,6 +89,28 @@ class SharedLoginKeyTest {
 
         PlatformGroupAuthorization platformAuthorization() {
             return new PlatformGroupAuthorization(ROLES, (PlatformGroupGrants) lookup);
+        }
+
+        LoginConnections service() {
+            return new LoginConnections(connections, new OidcTestSignIn(MockIssuer.fetch(), Clock.systemUTC()),
+                    DevelopmentLicence.NONE);
+        }
+
+        /** A VALIDATED connection of the customer for PRODUCT_A, with a passed test sign-in. */
+        LoginConnection validated(String tenant, String audience) {
+            LoginConnection draft = new LoginConnection(UUID.randomUUID(), tenant, "PRODUCT_A", "okta",
+                    IdentityProviderType.OIDC, ISSUER, "product_a-web", audience, null, IdentityConnectionStatus.DRAFT, 1);
+            LoginConnection v1 = connections.insert(draft, ChangeSource.APP, "admin-1");
+            LoginConnection ok = new LoginConnection(v1.connectionId(), tenant, "PRODUCT_A", "okta",
+                    IdentityProviderType.OIDC, ISSUER, "product_a-web", audience, null,
+                    IdentityConnectionStatus.VALIDATED, 1);
+            return connections.updateTested(ok, 1, ChangeSource.APP, "admin-1").orElseThrow();
+        }
+
+        void customerOnly(String tenant, String slot, String name) {
+            entities.saveCustomer(tenant, name + " Customer");
+            entities.syncSlots(tenant, List.of(slot));
+            entities.activate(slot, name, "admin-1", T);
         }
 
         void customer(String tenant, String slot, String name) {
@@ -141,5 +176,75 @@ class SharedLoginKeyTest {
         EntityId one = EntityId.of(EntityUuid.fromSlotId(ONE_SLOT));
         assertEquals(Map.of(one, Set.of("READER")), w.resolver().authorizedEntities(ISSUER, List.of("underwriters")));
         assertEquals(Set.of("PLATFORM_OPS"), w.platformAuthorization().platformRoles(KEY, List.of("platform-staff")));
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"memory", "postgres"})
+    void activationRefusesAKeyAnotherCustomerHasActive(String kind) {
+        World w = world(kind);
+        w.customer(ONE, ONE_SLOT, "One");
+        w.customerOnly(TWO, TWO_SLOT, "Two");
+        LoginConnection same = w.validated(TWO, AUD);
+
+        ConnectionOutcome refused = w.service().activate(TWO, "PRODUCT_A", same.connectionId(),
+                same.configurationVersion(), "admin-2");
+        assertEquals(IDN_CONNECTION_KEY_IN_USE, refused.result());
+        assertEquals(IdentityConnectionStatus.VALIDATED, w.connections().find(same.connectionId()).orElseThrow().status());
+        assertEquals(java.util.Optional.empty(), w.connections().active(TWO, "PRODUCT_A"));
+
+        w.service().discardDraft(TWO, "PRODUCT_A", same.connectionId(), same.configurationVersion(), "admin-2");
+        LoginConnection own = w.validated(TWO, "api://product-a-two");
+        assertEquals(ACTIVATED, w.service().activate(TWO, "PRODUCT_A", own.connectionId(),
+                own.configurationVersion(), "admin-2").result());
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"memory", "postgres"})
+    void rollbackRefusesAKeyAnotherCustomerHasTakenMeanwhile(String kind) {
+        World w = world(kind);
+        w.customerOnly(ONE, ONE_SLOT, "One");
+        w.customerOnly(TWO, TWO_SLOT, "Two");
+        LoginConnection first = w.validated(ONE, AUD);
+        assertEquals(ACTIVATED, w.service().activate(ONE, "PRODUCT_A", first.connectionId(),
+                first.configurationVersion(), "admin-1").result());
+        LoginConnection moved = w.validated(ONE, "api://product-a-one");
+        assertEquals(ACTIVATED, w.service().activate(ONE, "PRODUCT_A", moved.connectionId(),
+                moved.configurationVersion(), "admin-1").result());
+        LoginConnection two = w.validated(TWO, AUD);
+        assertEquals(ACTIVATED, w.service().activate(TWO, "PRODUCT_A", two.connectionId(),
+                two.configurationVersion(), "admin-2").result());
+
+        assertEquals(IDN_CONNECTION_KEY_IN_USE, w.service().rollback(ONE, "PRODUCT_A", "admin-1").result());
+        assertEquals("api://product-a-one", w.connections().active(ONE, "PRODUCT_A").orElseThrow().apiAudience());
+
+        LoginConnection twoMoved = w.validated(TWO, "api://product-a-two");
+        assertEquals(ACTIVATED, w.service().activate(TWO, "PRODUCT_A", twoMoved.connectionId(),
+                twoMoved.configurationVersion(), "admin-2").result());
+        assertEquals(ROLLED_BACK, w.service().rollback(ONE, "PRODUCT_A", "admin-1").result());
+    }
+
+    @org.junit.jupiter.api.Test
+    void aStoreThatCannotTellRefusesActivation() {
+        InMemoryIdentityStore s = new InMemoryIdentityStore();
+        s.saveCustomer(TWO, "Two Customer");
+        LoginConnectionStore blind = new LoginConnectionStore() {
+            public java.util.Optional<LoginConnection> active(String t, String p) { return s.active(t, p); }
+            public java.util.Optional<LoginConnection> find(UUID id) { return s.find(id); }
+            public LoginConnection insert(LoginConnection c, ChangeSource src, String by) { return s.insert(c, src, by); }
+            public java.util.Optional<LoginConnection> update(LoginConnection c, long v, ChangeSource src, String by) {
+                return s.update(c, v, src, by);
+            }
+            public List<com.documentplatform.identity.store.ConnectionChange> history(UUID id) { return s.history(id); }
+            public java.util.Optional<LoginConnection> activate(UUID id, long v, ChangeSource src, String by) {
+                return s.activate(id, v, src, by);
+            }
+        };
+        LoginConnection v1 = blind.insert(new LoginConnection(UUID.randomUUID(), TWO, "PRODUCT_A", "okta",
+                IdentityProviderType.OIDC, ISSUER, "product_a-web", AUD, null, IdentityConnectionStatus.VALIDATED, 1),
+                ChangeSource.APP, "admin-2");
+        LoginConnections service = new LoginConnections(blind, new OidcTestSignIn(MockIssuer.fetch(),
+                Clock.systemUTC()), DevelopmentLicence.NONE);
+        assertEquals(IDN_CONNECTION_KEY_IN_USE, service.activate(TWO, "PRODUCT_A", v1.connectionId(), 1, "admin-2")
+                .result());
     }
 }
