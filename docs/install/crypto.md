@@ -26,7 +26,11 @@ policies:
   customer's entity keys; names only). Without `list` the command refuses and destroys nothing. The offboarding run
   gets a login with **only**
   `platform-crypto-offboard`; no other login ever gets it.
-- The set-up and offboard policies are for the Transit mount that holds the customer keys (keep other keys in other
+- `platform-crypto-raise` (since 1.4.0) for the app's raise command only (section 4): `read` on a key and `update`
+  on its `…/config` limited by `allowed_parameters` to `min_decryption_version`. It cannot rotate, trim, delete,
+  encrypt or decrypt, and cannot change any other setting (`deletion_allowed`, `exportable`,
+  `min_encryption_version`). The raise run gets a login with **only** this policy.
+- The set-up, offboard and raise policies are for the Transit mount that holds the customer keys (keep other keys in other
   mounts). Do not write them with a trailing `*` (`transit/keys/customer-*`): in a Vault policy that also covers every
   path below a key, its `config` and `trim` included.
 
@@ -43,6 +47,9 @@ policies:
   path "transit/keys/+" { capabilities = ["read", "delete"] }
   path "transit/keys/+/config" { capabilities = ["update"] }
   path "transit/keys" { capabilities = ["list"] }
+  # platform-crypto-raise
+  path "transit/keys/+" { capabilities = ["read"] }
+  path "transit/keys/+/config" { capabilities = ["update"] allowed_parameters = { "min_decryption_version" = [] } }
   # platform-crypto-setup
   path "transit/keys/+" { capabilities = ["create", "update", "read"] }
   path "transit/keys/+/rotate" { capabilities = ["update"] }
@@ -96,7 +103,25 @@ check (section 4a), which reads each active entity's key at start; there too onl
 Rotating a customer's wrapping key (`transit/keys/customer-<hex>/rotate`, with the set-up policy) is safe at any time:
 new data uses the new version and every older version still opens. Before switching an old version off
 (`min_decryption_version`), the app rewraps what uses it (`FieldValues.rewrap` per record; `ValueCipher.rewrap`,
-`StreamCipher.rewrap`). The fingerprint key is normally never rotated; if it is, search keeps finding values
+`StreamCipher.rewrap`).
+
+**Switching old versions off** (since 1.4.0) goes only through the app's raise command (`KeyVersionRaise`), with a
+login that has only `platform-crypto-raise`. It asks for the new lowest version, the date the last complete rewrap
+ended and the backup retention (30 to 90 days, the installation's own: the app's command reads it from the
+installation's setting, `platform.erase-log.backup-retention-days` where the erase log is used, and does not ask for
+it, so a raise cannot count 30 days while backups are kept 90), and refuses while any store still holds data
+under an older version or items of unknown version (`CRYPTO_KEY_VERSION_IN_USE`, `CRYPTO_KEY_VERSIONS_UNKNOWN`), and
+until the backups from before the rewrap have expired (`CRYPTO_RAISE_INSIDE_BACKUP_RETENTION`): those backups hold
+the old wrapped keys. Uploaded client certificates are never rewrapped; they keep their version until replaced.
+
+**The daily check `key-versions`** (with platform-monitoring): DOWN with `CRYPTO_KEY_VERSION_CUT_OFF` when a key's
+lowest version is above what stored data still uses (raised in Vault directly, for example: lower it back), and
+HAVING_PROBLEMS with `CRYPTO_KEY_VERSIONS_UNKNOWN` when a store cannot answer or holds records written before 1.4.0
+whose version is not recorded yet (a rewrap records it). The app names its stores as `KeyVersionsInUse` beans: case
+fields (`FieldValues.keyVersionsInUse()`), uploaded certificates (`CredentialKeyVersions`) and its own tables.
+
+Limits: an administrator can still change `min_decryption_version` in Vault directly (the daily check finds it); a
+raise can be undone in Vault (`min_decryption_version` lowered again) as long as nobody trimmed the old versions. The fingerprint key is normally never rotated; if it is, search keeps finding values
 fingerprinted with older versions.
 
 ## 4a. A wrapping key per entity (`platform.crypto.entity-keys.enabled`)

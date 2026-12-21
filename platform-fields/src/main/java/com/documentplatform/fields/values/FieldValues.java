@@ -6,6 +6,7 @@ import com.documentplatform.crypto.KeyScope;
 import com.documentplatform.crypto.KeyScopes;
 import com.documentplatform.crypto.KeyService;
 import com.documentplatform.crypto.envelope.RecordCipher;
+import com.documentplatform.crypto.versions.KeyVersionsInUse;
 import com.documentplatform.crypto.fingerprint.Fingerprinter;
 import com.documentplatform.fields.FieldKey;
 import com.documentplatform.fields.FieldScope;
@@ -260,7 +261,7 @@ public final class FieldValues {
                 StoredRecord record = new StoredRecord(UUID.randomUUID(), customer.value(), candidate,
                         drafts.identities.isEmpty() ? null : drafts.identities.get(0), sealed.envelope, 1, now, now,
                         sealed.rows);
-                ValueStore.Inserted inserted = store.insert(record);
+                ValueStore.Inserted inserted = store.insert(stamped(record));
                 if (inserted.created()) {
                     return new Claim(candidate, true, true);
                 }
@@ -317,7 +318,8 @@ public final class FieldValues {
             }
             String identity = identityOf(set, sealed.rows);
             try {
-                return store.replace(current.with(identity, sealed.envelope, clock.instant(), sealed.rows)).version();
+                return store.replace(stamped(current.with(identity, sealed.envelope, clock.instant(), sealed.rows)))
+                        .version();
             } catch (FieldValuesException e) {
                 if (e.code() != FieldValuesError.VALUES_CHANGED_MEANWHILE) {
                     throw e;
@@ -336,13 +338,60 @@ public final class FieldValues {
     public boolean rewrap(RecordRef ref) {
         StoredRecord current = mine(store.find(ref).orElseThrow(() -> unknown(ref)));
         KeyScope target = scope(ref);
-        if (current.envelope() == null || RecordCipher.keyOf(current.envelope()).equals(target)
-                && cipher().keyVersion(current.envelope()) == keys().wrappingKey(target).latest()) {
+        if (current.envelope() == null) {
             return false;
         }
+        if (RecordCipher.keyOf(current.envelope()).equals(target)
+                && cipher().keyVersion(current.envelope()) == keys().wrappingKey(target).latest()) {
+            if (current.wrapVersion() > 0) {
+                return false;
+            }
+            // Written before the store kept the envelope's key and version: record them, so the record counts.
+            store.replace(stamped(current));
+            return true;
+        }
         String again = cipher().rewrap(target, current.envelope());
-        store.replace(current.with(current.identity(), again, clock.instant(), current.values()));
+        store.replace(stamped(current.with(current.identity(), again, clock.instant(), current.values())));
         return true;
+    }
+
+    /** The record with its envelope's wrap key and version, as the store keeps them beside the envelope. */
+    private StoredRecord stamped(StoredRecord r) {
+        if (r.envelope() == null) {
+            return r.withWrapKey(null, 0);
+        }
+        return r.withWrapKey(RecordCipher.keyOf(r.envelope()).entity().orElse(null), cipher().keyVersion(r.envelope()));
+    }
+
+    /**
+     * Which key versions this customer's record envelopes still use ({@code case-fields}): the oldest version per key
+     * and how many records use it, and how many records were written before the store kept their key version (a
+     * {@link #rewrap} records it). For the daily key versions check and the raise of a key's lowest version. Counts only.
+     */
+    public KeyVersionsInUse keyVersionsInUse() {
+        return new KeyVersionsInUse() {
+            @Override
+            public String name() {
+                return "case-fields";
+            }
+
+            @Override
+            public Report report() {
+                java.util.Map<KeyScope, ValueStore.WrapCount> oldest = new java.util.LinkedHashMap<>();
+                long unknown = 0;
+                for (ValueStore.WrapCount c : store.wrapCounts(customer.value())) {
+                    if (c.version() == 0) {
+                        unknown += c.count();
+                        continue;
+                    }
+                    KeyScope key = c.entity() == null ? KeyScope.customer(customer)
+                            : KeyScope.entity(customer, c.entity());
+                    oldest.merge(key, c, (a, b) -> a.version() <= b.version() ? a : b);
+                }
+                return new Report(oldest.entrySet().stream()
+                        .map(e -> new InUse(e.getKey(), e.getValue().version(), e.getValue().count())).toList(), unknown);
+            }
+        };
     }
 
     /**
@@ -857,7 +906,8 @@ public final class FieldValues {
             return new Claim(current.ref(), false, false);
         }
         Sealed sealed = sealOnto(set, current, current.values(), added);
-        store.replace(current.with(identityOf(set, sealed.rows), sealed.envelope, clock.instant(), sealed.rows));
+        store.replace(stamped(current.with(identityOf(set, sealed.rows), sealed.envelope, clock.instant(),
+                sealed.rows)));
         return new Claim(current.ref(), false, true);
     }
 

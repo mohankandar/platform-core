@@ -25,7 +25,7 @@ class PolicyTextInDocsTest {
 
     private static final Path RESOURCES = Path.of("src", "test", "resources", "vault");
     private static final Pattern RULE = Pattern.compile("path\\s+\"([^\"]+)\"\\s*\\{\\s*capabilities\\s*=\\s*\\[([^]]*)]"
-            + "\\s*}");
+            + "\\s*(allowed_parameters\\s*=\\s*\\{([^}]*)}\\s*)?}");
     private static final Pattern HEADING = Pattern.compile("^#\\s*(platform-crypto-[a-z]+)(:.*)?$");
 
     @Test
@@ -50,7 +50,7 @@ class PolicyTextInDocsTest {
                 policies.put(name, rules(Files.readString(file)));
             }
         }
-        assertEquals(3, policies.size(), "the app, set-up and offboard policies: " + policies.keySet());
+        assertEquals(4, policies.size(), "the app, set-up, offboard and raise policies: " + policies.keySet());
         policies.values().forEach(r -> assertFalse(r.isEmpty()));
         return policies;
     }
@@ -86,8 +86,10 @@ class PolicyTextInDocsTest {
         List<String> rules = new ArrayList<>();
         Matcher m = RULE.matcher(hcl.replaceAll("(?m)^\\s*#.*$", ""));
         while (m.find()) {
+            String allowed = m.group(4) == null ? "" : " allowed_parameters = {"
+                    + m.group(4).replaceAll("\\s+", " ").strip() + "}";
             rules.add("path \"" + m.group(1) + "\" { capabilities = [" + m.group(2).replaceAll("\\s+", " ").strip()
-                    + "] }");
+                    + "]" + allowed + " }");
         }
         return rules;
     }
