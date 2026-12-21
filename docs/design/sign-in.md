@@ -24,6 +24,8 @@ Owner of the work: session A. Written 2026-12-20 / 21.
     product is cut.
 - **Owner, 2026-12-21 00:32 (D-053):** permanent group IDs are mandatory; no group name grants anything
   (section 14).
+- **Owner, 2026-12-21 01:36 (pre-production rule):** no production installations, so every compatibility layer,
+  migration path and fallback that served only earlier versions is removed (sections 18 and 25 list what and how much).
 
 ## Contents
 
@@ -44,7 +46,7 @@ Owner of the work: session A. Written 2026-12-20 / 21.
 15. **The sign-in audit (D-048)**
 16. Tenant isolation at every layer, and role changes during a live session
 17. Keys and secrets that remain
-18. Migration and rollback
+18. Replacing today's sign-in, and rollback
 19. Licences, vulnerability scanning, supply chain
 20. Automated tests: integration, regression, negative security tests
 21. Disconnected (air-gapped) installations
@@ -171,12 +173,12 @@ What a signed-in person may do (roles, permissions, document rules, workflows) s
 | **Several instances; where sessions live** | **Existing database only:** Spring Session JDBC (`spring-boot-starter-session-jdbc`, managed by Boot 4.2: Spring Session 4.2.0, Apache-2.0, verified in the BOM and `spring-session-bom`'s POM). No sticky routing. Tables made by the identity schema step, never by Boot (`initialize-schema=never`), DML-only user. Cost: one read, and usually one write, of a small row per request (not measured; section 20 measures it) | Stateless API; the server's authorisation, session and key tables in the same database |
 | **Tenant isolation, role changes in a live session** | The customer is fixed in the session from the connection; every request re-checks the entity and reads grants as today, so a grant change counts at the next request. Group changes made in the customer's system count at the next sign-in (≤ 8 h), or at once when IT signs the person out (section 16) | The same, with the `tid` claim; group changes count at the next refresh |
 | **Logout and the upstream IdP** | Session deleted, cookie cleared (`Clear-Site-Data`), then OIDC RP-initiated logout or SAML single logout. OIDC back-channel logout lets the customer's system end our sessions (Spring Security 7 has it: `OidcBackChannelLogout*`, verified in the 7.2.0 jar) | The same, plus revoking our refresh token |
-| **Migration and rollback** | Per installation, one setting: `browser-sign-in` = `TOKENS` (today) or `SESSION`. The SPA reads it from `config.json`; both paths stay in the code for the rollback window (section 18) | Only the issuer changes; the SPA's code stays |
+| **Migration and rollback** | None needed (owner 01:36: no production installations). The release replaces today's sign-in; rollback is the previous release with its database backup (section 18) | The same under the rule: only the issuer changes |
 | **Frozen scope** | Changes the browser flow (`auth.ts`): it becomes smaller, not larger | Keeps the browser flow, but adds a token issuer the app must then run for ever |
 | **What we must build and keep** | Session wiring and two chains; no keys, no JWKS, no token store | Authorization Server wiring, a hashed authorisation store, refresh-token reuse detection, signing keys in Vault with rotation and withdrawal drills, a JWKS, then a BFF anyway for cookies |
 | **Security** | No token in the browser. A database copy holds live session IDs until they expire (section 7: stored as hashes where Spring Session allows, else the DML-only user and short idle time) | Tokens in the browser until the BFF step; a stolen signing key forges any token |
-| **Effort, implementation** | **60–90 person-days** (section 25) | about **62–92** without cookies, **68–102** with the BFF step that sessions give from the start |
-| **Effort, hardening** | **27–43** | about **30–48** (key rotation and withdrawal drills, token attacks) |
+| **Effort, implementation** | **57–85 person-days** (section 25) | about **60–89** without cookies, **66–99** with the BFF step that sessions give from the start |
+| **Effort, hardening** | **25–40** | about **28–45** (key rotation and withdrawal drills, token attacks) |
 | **Upkeep** | Spring Session's tables and one setting; no key ceremonies | Signing keys, JWKS rotation, the authorisation server's upgrades and advisories |
 
 **Recommendation: server-side sessions.**
@@ -454,9 +456,9 @@ Kept to what enterprise installations need: customers without a usable directory
    - each connection declares the ID form it expects (GUID, SID, Okta ID). The test sign-in refuses a connection
      whose groups don't have that form (`IDN_TEST_GROUP_IDS_MISSING`, new), so a connection that sends only names
      can't be activated. There is no fallback to names;
-   - today's name-based grants are converted at the switch: each name is looked up once in the customer's system and
-     IT confirms the list. A name that maps to no ID, or to more than one, blocks the switch for that grant. It is
-     never kept as a name.
+   - no conversion of old name grants (owner 01:36): they grant nothing, and IT maps the IDs at set-up. The
+     platform-core part is C's D-053 fix (a grant stored as `id:<ID>`, matched only as an ID), which this design
+     builds on.
 4. **Roles are read per request from the database** (the session holds groups, not roles), so a revoked grant counts
    at the next request.
 5. **D-046's lesson:** a platform or vendor role is never derived from a group name that two connections could share.
@@ -574,37 +576,33 @@ There are no token signing keys, because the app issues no tokens. What remains:
 - **The LDAP service account password:** by secret reference.
 - **TOTP secrets:** `ValueCipher`. Password hashes are not secrets but are never shown.
 
-## 18. Migration and rollback
+## 18. Replacing today's sign-in, and rollback
 
-**Today:** the SPA signs in directly at the customer's OIDC system (the first customer's Okta, others on Entra ID), and
-the API trusts that issuer.
+**Owner 2026-12-21 01:36 (pre-production rule):** there are no production installations, so the new sign-in
+**replaces** today's direct OIDC sign-in in one release. There is no second mode, no transition window, no mapping of
+old person IDs and no conversion of old grants. What this removes is listed in section 25.
 
-**Per installation:**
+**What an installation does:**
 
-1. **Install the release.** `browser-sign-in=TOKENS`, which is today's flow; nothing changes. The session tables
-   exist, and the machine chain already runs on its own routes.
-2. **Set up:**
-   - The customer's IT registers the app once at its system as a **confidential web client**, with the redirect URI
-     from step 10. Their existing SPA registration stays untouched for the rollback.
-   - IT enters the client ID and secret reference on the IT Admin screen.
-   - The test sign-in passes.
-3. **Switch:** `browser-sign-in=SESSION`.
-   - The SPA reads the mode from `config.json`; open tabs sign in once more.
-   - The person ID maps the old `(issuer, sub)` to `(connection, subject)`.
-     - **Okta:** `sub` is the user's ID, the same for every client.
-     - **Entra:** `sub` differs per application (pairwise), so the new registration gives a new `sub`. The mapping uses
-       `oid`, the object ID Entra keeps across applications.
+1. **Install the release.** The browser signs in through the app from then on. The SPA's token code is gone, and the
+   machine chain runs on its own routes.
+2. **Set up the login connection** (once):
+   - IT registers the app at its login system as a **confidential web client**, with the redirect URI from section
+     10;
+   - IT enters the client ID and secret reference on the IT Admin screen, maps **permanent group IDs** (section 14),
+     and the test sign-in passes.
 
-     Both are from the vendors' documentation, not verified on a tenant here. The rehearsal in section 25 proves them.
-   - Grants are converted to group IDs (section 14).
-4. **Rollback:** the setting back to `TOKENS`.
-   - The SPA and the API trust the customer's issuer again, through the old registration.
-   - Nothing was deleted, and sessions are simply dropped.
-   - It stays possible for two minor releases after the switch, on the owner's word for removal.
-   - Local accounts, LDAP and SAML have no equivalent in the token mode, so a rollback is refused while any are active,
-     unless IT accepts losing them.
+   Until this is done, nobody can sign in through the browser. That fails closed, and it is the install guide's first
+   step.
+3. **Person IDs** are `(connection, subject)` from the first sign-in. Nothing is carried over from the old
+   `(issuer, sub)`: the audit keeps its old rows as they are, and new rows use the new ID.
 
-**Machines:** unchanged throughout.
+**Rollback** is a release rollback, as for any release: the previous version from its own install bundle, with the
+database restored from the backup taken before the upgrade (the upgrade guide's standing first step). Nothing in this
+design keeps the old sign-in alive for it.
+
+**Real dependencies kept:** the machine routes (push-API intake, the scan bridge), which exist today and keep their
+bearer chain unchanged (section 9).
 
 ## 19. Licences, vulnerability scanning, supply chain
 
@@ -645,8 +643,7 @@ OpenLDAP.
 
 **Regression:**
 
-- Today's `e2e-oidc` tests in the `TOKENS` mode, unchanged, as long as the rollback window lasts.
-- The same journeys in the `SESSION` mode.
+- Today's `e2e-oidc` journeys, rewritten for the session sign-in (the token flow they tested is removed).
 - Every refusal code has a test.
 
 **Negative security tests, each a written attack that must fail:**
@@ -696,7 +693,7 @@ That is the open cost question of section 4.
 - **No mandatory extra server, container or database:** everything runs in the app process and the existing database
   and key service.
 - **No major framework upgrade:** none needed (section 6).
-- **Migration and rollback:** section 18.
+- **Migration and rollback:** none beyond a release rollback (section 18, owner 01:36).
 
 ## 23. Threat model
 
@@ -753,7 +750,7 @@ Assets:
 
 - the login page (look, texts, the customer choice);
 - the IT Admin forms per provider type, local accounts, support windows;
-- the `browser-sign-in` setting and the SPA's two modes for the rollback window;
+- the SPA without its token code (cookie and CSRF only);
 - the machine and browser route lists;
 - its role catalogue with kinds;
 - its audit screen;
@@ -782,15 +779,15 @@ The reuse column is what each component builds on; nothing there is rebuilt.
 | C3 | Browser session: chain, Spring Session JDBC, hashed IDs, absolute limit, revocation by index, CSRF, fixation, headers | platform | Spring Security, Spring Session (Boot-managed) | yes | 6–9 |
 | C4 | OIDC on the server: registrations from the database, PKCE + `nonce`, secret or `private_key_jwt`, RP-initiated and back-channel logout | platform | `OidcTestSignIn`, `IssuerFetch`, platform-outbound, `IntegrationCredentials`' key pattern, `MockIssuer` | yes | 4–6 |
 | C5 | Machine chain on its own routes; bearer refused on browser routes | app, platform helper | today's resource server chain, `PushCaller`, `RequiredAudienceValidator`, bindings | yes | 2–3 |
-| C6 | Role separation: role kinds, refusals in the grant stores, mandatory group IDs (form check, conversion at the switch), support windows | platform, app | `EntityRoleCatalog`, `GrantHistory`, the grant stores, `PlatformGroupAuthorization` | yes | 5–8 |
+| C6 | Role separation: role kinds, refusals in the grant stores, the ID form per connection checked at the test sign-in, support windows | platform, app | `EntityRoleCatalog`, `GrantHistory`, the grant stores, `PlatformGroupAuthorization`, C's D-053 fix (`id:` grants) | yes | 4–6 |
 | C7 | Sign-in audit (D-048): events, port, insert-only chained table | platform | `ReferenceId`, the model-governance triggers, the erase log's chain | yes | 3–4 |
 | C8 | LDAP / AD provider | platform | D's `LdapTestSignIn`, the private CA setting | yes (approved 21:14) | 4–6 |
 | C9 | Local accounts, TOTP, recovery, emergency administrator (platform part) | platform | `ValueCipher`, platform-notifications for links, Bouncy Castle | yes (approved 21:14) | 7–10 |
 | C10 | SAML provider, separate module, repository filter, request store, replay cache, metadata refresh | platform | D's `SamlTestSignIn`, Spring Security SAML | yes (approved 21:14) | 7–11 |
-| C11 | The app's screens: login page, IT Admin forms per type, local accounts, support windows, the setting | app | today's draft → test → activate → rollback screens | yes | 10–15 |
-| C12 | The app's frontend: `auth.ts` to cookie + CSRF, token mode kept for the rollback window | app | today's API client | yes | 3–5 |
+| C11 | The app's screens: login page, IT Admin forms per type, local accounts, support windows | app | today's draft → test → activate → rollback screens | yes | 9–14 |
+| C12 | The app's frontend: `auth.ts`'s token code removed, cookie + CSRF | app | today's API client | yes | 2–3 |
 | C13 | Guides and design updates | both | the existing guides | yes | 3–4 |
-| | **Mandatory implementation** | | | | **60–90** |
+| | **Mandatory implementation** | | | | **57–85** |
 
 **Optional (not in the total):**
 
@@ -810,19 +807,19 @@ The reuse column is what each component builds on; nothing there is rebuilt.
 | Interoperability: Entra ID, Okta, AD FS / another SAML IdP, Active Directory, OpenLDAP | 5–8 |
 | Several instances, failover, session table load, key service down | 3–5 |
 | SAML certificate and SP key rotation drill | 1–2 |
-| Migration rehearsal on a copy of a real installation, rollback drill | 3–5 |
+| Clean install from scratch, and a release rollback (previous version + database backup) | 1–2 |
 | Air-gapped install proof | 2–3 |
 | Threat model review by an independent session, fixes | 3–5 |
 | Supply chain: repository filter proof, SBOM, dependency check, OpenSAML licence review | 2–3 |
-| **Total** | **27–43** |
+| **Total** | **25–40** |
 
-**Altogether: 87–133 person-days** (implementation 60–90, hardening 27–43).
+**Altogether: 82–125 person-days** (implementation 57–85, hardening 25–40).
 
 ### Phases, each shippable
 
 | Phase | What ships | Components | Implementation | Hardening |
 |---|---|---|---|---|
-| **1. Sessions with OIDC** | Today's customers (Entra, Okta) move to server-side sessions, machines on their own chain, role separation, audit, migration and rollback | C1–C7, the OIDC and setting parts of C11, C12, C13 part | 35–53 | 16–25 |
+| **1. Sessions with OIDC** | Server-side sessions with OIDC (Entra, Okta), machines on their own chain, role separation, audit; replaces today's sign-in | C1–C7, the OIDC part of C11, C12, C13 part | 32–48 | 14–22 |
 | **2. LDAP / AD and local accounts** | directories, local accounts with MFA, emergency administrator, local support accounts for windows | C8, C9, C11 part, C13 part | 15–22 | 6–10 |
 | **3. SAML** | SAML customers (AD FS and others) | C10, C11 part, C13 part | 10–15 | 5–8 |
 
@@ -843,19 +840,48 @@ Phases 2 and 3 depend only on C2 (the interface), so they run in parallel with p
 |---|---|
 | C1 and C2 | 6–9 |
 | C3 and C4 in parallel | 6–9 |
-| The app's switch and frontend | 3–5 |
-| Phase 1 hardening tail (interoperability, migration rehearsal, several instances) | 5–9 |
-| **Phase 1** | **20–32** |
+| The app's frontend | 2–3 |
+| Phase 1 hardening tail (interoperability, several instances, clean install) | 4–7 |
+| **Phase 1** | **18–28** |
 
-Phases 2 and 3 then need their own interoperability and hardening: **5–8 more** elapsed days. **All three: about 25–40
+Phases 2 and 3 then need their own interoperability and hardening: **5–8 more** elapsed days. **All three: about 23–36
 elapsed working days**, if looks are turned round the same day and nothing urgent stops the sessions.
+
+### What the pre-production rule removed (owner 2026-12-21 01:36)
+
+| Dropped | Only there for | Saving |
+|---|---|---|
+| The `browser-sign-in` setting with two modes (`TOKENS` / `SESSION`), the SPA keeping its token code for a rollback window of two minor releases, and the regression run of the old flow | installations already on the old sign-in: none in production | C11 1 day, C12 1–2 days |
+| Mapping old person IDs (`(issuer, sub)` → `(connection, subject)`, Entra's pairwise `sub` → `oid`) | keeping person IDs of existing installations | inside C11 / C12 |
+| Converting today's name grants to IDs at the switch (look-up, IT confirmation, blocking rules) | existing grants written as names | C6 1–2 days |
+| The migration rehearsal on a copy of a real installation, and the mode-switch rollback drill | the same | hardening 3–5 days, replaced by a clean-install and release-rollback proof of 1–2 |
+| Owner question 12 (the rollback window) | the same | – |
+
+**Kept, because a real dependency or a security requirement needs them:**
+
+- the machine chain on its own routes (push-API intake and the scan bridge exist today);
+- role separation and vendor support windows;
+- the D-048 audit;
+- permanent group IDs (D-053; the platform part is C's fix);
+- D-046's one-customer key;
+- a release rollback from backup.
+
+| | Before the rule (rev 3, `ccb5729`) | Now |
+|---|---|---|
+| Implementation | 60–90 | **57–85** |
+| Hardening | 27–43 | **25–40** |
+| **Total** | 87–133 | **82–125** |
+| Phase 1 (implementation + hardening) | 35–53 + 16–25 | **32–48 + 14–22** |
+| Elapsed, phase 1 | 20–32 | **18–28** |
+| Elapsed, all three phases | 25–40 | **23–36** |
+| Embedded server for comparison (implementation; hardening) | 62–92 / 68–102 with BFF; 30–48 | 60–89 / 66–99 with BFF; 28–45 |
 
 ### Embedded authorisation server, for comparison
 
 | | Implementation | Hardening |
 |---|---|---|
-| Without cookies | about 62–92 | about 30–48 |
-| With the later BFF step for cookies | about 68–102 | about 30–48 |
+| Without cookies | about 60–89 | about 28–45 |
+| With the later BFF step for cookies | about 66–99 | about 28–45 |
 
 How that comparison is reached:
 
@@ -888,6 +914,5 @@ How that comparison is reached:
     *Recommendation: yes.*
 11. **Hashed session IDs:** if Spring Session JDBC can't take them cleanly, accept plain IDs behind the DML-only user
     and the short idle limit? *Recommendation: decide after the first step of phase 1 proves or disproves it.*
-12. **Rollback window:** two minor releases after a customer's switch? *Recommendation: yes.*
 
 No code, schema, version or library was added for this note.
