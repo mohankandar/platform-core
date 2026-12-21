@@ -1,0 +1,30 @@
+{
+  "realm": "c2-login",
+  "enabled": true,
+  "sslRequired": "none",
+  "groups": [{"name": "Supervisors"}, {"name": "Entity-A-Staff"}, {"name": "Entity-B-Staff"}],
+  "users": [
+    {"username": "dave", "email": "dave@c2.example", "emailVerified": true, "firstName": "Dave", "lastName": "Two",
+     "enabled": true, "groups": ["/Supervisors"], "credentials": [{"type": "password", "value": "poc-pass-dave", "temporary": false}]},
+    {"username": "erin", "email": "erin@c2.example", "emailVerified": true, "firstName": "Erin", "lastName": "Two",
+     "enabled": true, "groups": ["/Entity-A-Staff"], "credentials": [{"type": "password", "value": "poc-pass-erin", "temporary": false}]},
+    {"username": "gina", "email": "gina@c2.example", "emailVerified": true, "firstName": "Gina", "lastName": "Two",
+     "enabled": true, "groups": ["/Entity-A-Staff", "/Entity-B-Staff"], "credentials": [{"type": "password", "value": "poc-pass-gina", "temporary": false}]}
+  ],
+  "clients": [
+    {"clientId": "__BASE__/realms/hub", "protocol": "saml", "enabled": true, "frontchannelLogout": false,
+     "redirectUris": ["__BASE__/realms/hub/broker/c2-saml/endpoint*"],
+     "attributes": {"saml.client.signature": "false", "saml.server.signature": "true", "saml.assertion.signature": "true",
+                    "saml_force_name_id_format": "true", "saml_name_id_format": "email", "saml.authnstatement": "true",
+                    "saml_assertion_consumer_url_post": "__BASE__/realms/hub/broker/c2-saml/endpoint"},
+     "protocolMappers": [
+       {"name": "groups", "protocol": "saml", "protocolMapper": "saml-group-membership-mapper",
+        "config": {"attribute.name": "groups", "full.path": "false", "single": "false", "attribute.nameformat": "Basic"}},
+       {"name": "email", "protocol": "saml", "protocolMapper": "saml-user-property-mapper",
+        "config": {"user.attribute": "email", "attribute.name": "email", "attribute.nameformat": "Basic"}},
+       {"name": "firstName", "protocol": "saml", "protocolMapper": "saml-user-property-mapper",
+        "config": {"user.attribute": "firstName", "attribute.name": "firstName", "attribute.nameformat": "Basic"}},
+       {"name": "lastName", "protocol": "saml", "protocolMapper": "saml-user-property-mapper",
+        "config": {"user.attribute": "lastName", "attribute.name": "lastName", "attribute.nameformat": "Basic"}}]}
+  ]
+}

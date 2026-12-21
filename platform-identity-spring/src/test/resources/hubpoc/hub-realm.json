@@ -1,0 +1,211 @@
+{
+  "realm": "hub",
+  "enabled": true,
+  "sslRequired": "none",
+  "organizationsEnabled": true,
+  "groups": [
+    {
+      "name": "c1",
+      "subGroups": [
+        {
+          "name": "Supervisors"
+        }
+      ]
+    },
+    {
+      "name": "c2",
+      "subGroups": [
+        {
+          "name": "Supervisors"
+        },
+        {
+          "name": "Entity-A-Staff"
+        },
+        {
+          "name": "Entity-B-Staff"
+        }
+      ]
+    },
+    {
+      "name": "c3",
+      "subGroups": [
+        {
+          "name": "Reviewers"
+        },
+        {
+          "name": "Platform-Operators"
+        }
+      ]
+    },
+    {
+      "name": "ops",
+      "subGroups": [
+        {
+          "name": "Platform-Operators"
+        }
+      ]
+    }
+  ],
+  "users": [
+    {
+      "username": "carol@c3.example",
+      "email": "carol@c3.example",
+      "emailVerified": true,
+      "firstName": "Carol",
+      "lastName": "Three",
+      "enabled": true,
+      "groups": [
+        "/c3/Reviewers"
+      ],
+      "credentials": [
+        {
+          "type": "password",
+          "value": "poc-pass-carol",
+          "temporary": false
+        }
+      ]
+    },
+    {
+      "username": "sam@ops.example",
+      "email": "sam@ops.example",
+      "emailVerified": true,
+      "firstName": "Sam",
+      "lastName": "Staff",
+      "enabled": true,
+      "groups": [
+        "/ops/Platform-Operators"
+      ],
+      "credentials": [
+        {
+          "type": "password",
+          "value": "poc-pass-sam",
+          "temporary": false
+        },
+        {
+          "type": "otp",
+          "userLabel": "poc",
+          "secretData": "{\"value\":\"poc-staff-totp-key-0001\"}",
+          "credentialData": "{\"subType\":\"totp\",\"digits\":6,\"counter\":0,\"period\":30,\"algorithm\":\"HmacSHA1\"}"
+        }
+      ]
+    },
+    {
+      "username": "carl@c3.example",
+      "email": "carl@c3.example",
+      "emailVerified": true,
+      "firstName": "Carl",
+      "lastName": "Three",
+      "enabled": true,
+      "groups": [
+        "/c3/Platform-Operators"
+      ],
+      "credentials": [
+        {
+          "type": "password",
+          "value": "poc-pass-carl",
+          "temporary": false
+        }
+      ]
+    },
+    {
+      "username": "olga@c3.example",
+      "email": "olga@c3.example",
+      "emailVerified": true,
+      "firstName": "Olga",
+      "lastName": "Three",
+      "enabled": true,
+      "groups": [
+        "/c3/Reviewers"
+      ],
+      "credentials": [
+        {
+          "type": "password",
+          "value": "poc-pass-olga",
+          "temporary": false
+        }
+      ]
+    }
+  ],
+  "clients": [
+    {
+      "clientId": "poc-web",
+      "publicClient": true,
+      "standardFlowEnabled": true,
+      "directAccessGrantsEnabled": false,
+      "redirectUris": [
+        "http://127.0.0.1:1/callback"
+      ],
+      "attributes": {
+        "pkce.code.challenge.method": "S256"
+      },
+      "protocolMappers": [
+        {
+          "name": "groups",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-group-membership-mapper",
+          "config": {
+            "claim.name": "groups",
+            "full.path": "false",
+            "id.token.claim": "true",
+            "access.token.claim": "true",
+            "userinfo.token.claim": "true"
+          }
+        },
+        {
+          "name": "audience",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-audience-mapper",
+          "config": {
+            "included.custom.audience": "api://poc-product",
+            "access.token.claim": "true",
+            "id.token.claim": "false"
+          }
+        }
+      ]
+    },
+    {
+      "clientId": "c2-a-sender",
+      "publicClient": false,
+      "secret": "poc-sender-secret-a",
+      "serviceAccountsEnabled": true,
+      "standardFlowEnabled": false,
+      "directAccessGrantsEnabled": false,
+      "fullScopeAllowed": false,
+      "defaultClientScopes": [],
+      "optionalClientScopes": [],
+      "protocolMappers": [
+        {
+          "name": "audience",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-audience-mapper",
+          "config": {
+            "included.custom.audience": "api://poc-product",
+            "access.token.claim": "true"
+          }
+        }
+      ]
+    },
+    {
+      "clientId": "c2-b-sender",
+      "publicClient": false,
+      "secret": "poc-sender-secret-b",
+      "serviceAccountsEnabled": true,
+      "standardFlowEnabled": false,
+      "directAccessGrantsEnabled": false,
+      "fullScopeAllowed": false,
+      "defaultClientScopes": [],
+      "optionalClientScopes": [],
+      "protocolMappers": [
+        {
+          "name": "audience",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-audience-mapper",
+          "config": {
+            "included.custom.audience": "api://poc-product",
+            "access.token.claim": "true"
+          }
+        }
+      ]
+    }
+  ]
+}

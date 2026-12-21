@@ -1,0 +1,17 @@
+{
+  "realm": "c1-login",
+  "enabled": true,
+  "sslRequired": "none",
+  "groups": [{"name": "Supervisors"}],
+  "users": [
+    {"username": "alice", "email": "alice@c1.example", "emailVerified": true, "firstName": "Alice", "lastName": "One",
+     "enabled": true, "groups": ["/Supervisors"],
+     "credentials": [{"type": "password", "value": "poc-pass-alice", "temporary": false}]}
+  ],
+  "clients": [
+    {"clientId": "hub-broker", "publicClient": false, "secret": "poc-broker-secret-1", "standardFlowEnabled": true,
+     "redirectUris": ["__BASE__/realms/hub/broker/c1-oidc/endpoint"],
+     "protocolMappers": [{"name": "groups", "protocol": "openid-connect", "protocolMapper": "oidc-group-membership-mapper",
+        "config": {"claim.name": "groups", "full.path": "false", "id.token.claim": "true", "access.token.claim": "true", "userinfo.token.claim": "true"}}]}
+  ]
+}
