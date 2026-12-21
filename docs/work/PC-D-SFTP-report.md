@@ -78,5 +78,6 @@ of the secret store.
   app's server to the SFTP server.
 - `AddressGuard.forInstallation` (named internal hosts) for SFTP hosts, once the module reads the installation's named
   hosts.
-- Local folders follow a link at the configured folder (`LocalFiles.isDirectory`), while SFTP no longer does. This is
-  worth a decision for local folders too; it is not changed here.
+- Local folders follow a link at the configured folder (`LocalFiles.isDirectory`), while SFTP no longer does. E's
+  judgement: leave it, since a link there is often a mount on purpose and nothing below it is followed. Install guide
+  section 6 now says the difference in one paragraph.

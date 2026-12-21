@@ -229,6 +229,10 @@ another account on the server could swap a folder for a link between the app's c
 follow it. So give the account a folder tree no one else can change, ideally a chroot (OpenSSH `ChrootDirectory`) to
 that tree.
 
+**Links, local and SFTP.** On a local folder or share, the configured folder may itself be a link (a mount IT set
+up on purpose); nothing below it is ever followed. On an SFTP server no link is followed anywhere, the configured
+folder included.
+
 **Network.** The app connects to the server directly (outbound TCP to its SSH port). SFTP through the outbound proxy
 is not there yet; open the firewall from the app's server to the SFTP server's port.
 
