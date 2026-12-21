@@ -166,6 +166,53 @@ class PostgresIntegrationStoreTest {
         assertTrue(gone.getMessage().contains("int_callback_outbox"), gone.getMessage());
     }
 
+    private static final String RUN_STEP = "run the integration schema step (Flyway location db/platform/integration, "
+            + "history table int_schema_history) before starting the app";
+
+    private static String refusal(DataSource ds) {
+        return assertThrows(IntegrationSchemaException.class, () -> IntegrationSchema.verify(ds)).getMessage();
+    }
+
+    /** The full text of each refusal: what IT reads at a failed start, the same before and after the shared check. */
+    @Test
+    void eachRefusalSaysWhatIsWrongAndWhatToDo() {
+        assertEquals("INT_TABLES_MISSING: Integration tables missing (expected version 3): int_integration, "
+                + "int_integration_version, int_credential, int_credential_change, int_callback_outbox do not exist in "
+                + "the database schema the app connects to; " + RUN_STEP + ".", refusal(Pg.empty().owner));
+
+        Pg unknown = Pg.migrated();
+        unknown.exec("drop table int_schema_version");
+        assertEquals("INT_VERSION_UNKNOWN: Integration tables at an unknown version (table int_schema_version missing), "
+                + "expected version 3: " + RUN_STEP + ".", refusal(unknown.owner));
+
+        Pg empty = Pg.migrated();
+        empty.exec("delete from int_schema_version");
+        assertEquals("INT_VERSION_UNKNOWN: Integration tables at an unknown version (int_schema_version is empty), "
+                + "expected version 3: " + RUN_STEP + ".", refusal(empty.owner));
+
+        Pg older = Pg.migrated();
+        older.exec("delete from int_schema_version", "insert into int_schema_version (version) values (2)");
+        assertEquals("INT_VERSION_OLDER: Integration tables at version 2, expected version 3: " + RUN_STEP + ".",
+                refusal(older.owner));
+
+        Pg newer = Pg.migrated();
+        newer.exec("insert into int_schema_version (version) values (4)");
+        assertEquals("INT_VERSION_NEWER: Integration tables at version 4, newer than this app expects (version 3): "
+                + "install the app release that matches the database, or restore the database.", refusal(newer.owner));
+
+        Pg incomplete = Pg.migrated();
+        incomplete.exec("drop table int_credential_change", "drop table int_callback_outbox");
+        assertEquals("INT_TABLES_INCOMPLETE: Integration tables missing at version 3: int_credential_change, "
+                + "int_callback_outbox; " + RUN_STEP + ".", refusal(incomplete.owner));
+
+        Pg lacking = Pg.migrated();
+        assertEquals("INT_PRIVILEGES_MISSING: The app's database user lacks INSERT, UPDATE on int_integration: grant "
+                + "SELECT, INSERT, UPDATE on int_integration and int_credential, SELECT, INSERT on "
+                + "int_integration_version and int_credential_change, SELECT, INSERT, UPDATE, DELETE on "
+                + "int_callback_outbox and SELECT on int_schema_version to that user.",
+                refusal(lacking.appUser("select", "select, insert")));
+    }
+
     /** xc-schemas-10 (P037): a database failing during the check gives INT_CHECK_FAILED, never the driver's text. */
     @Test
     void aDatabaseThatFailsDuringTheCheckGivesCheckFailed() {

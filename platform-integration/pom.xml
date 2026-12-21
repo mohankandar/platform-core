@@ -44,6 +44,13 @@
             <version>${project.version}</version>
         </dependency>
 
+        <!-- The start-up check of the integration tables (SchemaCheck). -->
+        <dependency>
+            <groupId>com.documentplatform.platform</groupId>
+            <artifactId>platform-database</artifactId>
+            <version>${project.version}</version>
+        </dependency>
+
         <!-- Every outbound call (destinations, tokens, health, callbacks, scanners) goes through the shared outbound
              rules: installation, address guard with connection pinning, proxy, private CA, mutual TLS. -->
         <dependency>
