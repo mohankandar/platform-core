@@ -107,7 +107,9 @@ new data uses the new version and every older version still opens. Before switch
 
 **Switching old versions off** (since 1.4.0) goes only through the app's raise command (`KeyVersionRaise`), with a
 login that has only `platform-crypto-raise`. It asks for the new lowest version, the date the last complete rewrap
-ended and the backup retention (30 to 90 days, the installation's own), and refuses while any store still holds data
+ended and the backup retention (30 to 90 days, the installation's own: the app's command reads it from the
+installation's setting, `platform.erase-log.backup-retention-days` where the erase log is used, and does not ask for
+it, so a raise cannot count 30 days while backups are kept 90), and refuses while any store still holds data
 under an older version or items of unknown version (`CRYPTO_KEY_VERSION_IN_USE`, `CRYPTO_KEY_VERSIONS_UNKNOWN`), and
 until the backups from before the rewrap have expired (`CRYPTO_RAISE_INSIDE_BACKUP_RETENTION`): those backups hold
 the old wrapped keys. Uploaded client certificates are never rewrapped; they keep their version until replaced.

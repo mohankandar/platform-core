@@ -21,7 +21,10 @@ The tables are created only by the app's schema step, never at app startup.
   an index, so the key versions in use are counted without opening any envelope; no new rights). An app of 1.4.0
   starts only on version 4 (`FLD_VERSION_OLDER` otherwise), and an app of 1.3.x does not start on it (`FLD_VERSION_NEWER`):
   run the step while every instance is stopped. Records written before version 4 count as "version not known" in the
-  daily `key-versions` check until `FieldValues.rewrap` records their version.
+  daily `key-versions` check until `FieldValues.rewrap` records their version. Version 4 adds a check and an index
+  on `fld_record`, which read the whole table and hold its writes meanwhile: on a large table allow for that time in
+  the stop. A rewrap that only records the version of such a record writes the record again (`updated_at` moves,
+  its values do not change).
 - **Tables:** `fld_schema_version`, `fld_field_definition`, `fld_field_definition_history`, `fld_field_extension`,
   `fld_record` (one row per record of the app that has field values), `fld_value` (one row per value).
 - **Runtime user:** data rights only:
