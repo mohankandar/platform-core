@@ -290,6 +290,7 @@ public final class InMemoryIdentityStore implements EntityStore, LoginConnection
             throw new IllegalStateException("login connection " + v1.connectionId() + " already exists");
         }
         requireNoOtherActive(v1);
+        requireKeyFree(v1);
         connections.put(v1.connectionId(), v1);
         record(v1, source, changedBy);
         return v1;
@@ -311,11 +312,43 @@ public final class InMemoryIdentityStore implements EntityStore, LoginConnection
         if (t.status() == IdentityConnectionStatus.ACTIVE) {
             throw new IllegalStateException("login connection " + connectionId + " is already ACTIVE");
         }
+        LoginConnection on = with(t, IdentityConnectionStatus.ACTIVE, t.configurationVersion() + 1);
+        requireKeyFree(on);
         active(t.tenantId(), t.productCode()).ifPresent(old -> put(with(old, IdentityConnectionStatus.DISABLED,
                 old.configurationVersion() + 1), source, changedBy));
-        LoginConnection on = with(t, IdentityConnectionStatus.ACTIVE, t.configurationVersion() + 1);
         put(on, source, changedBy);
         return Optional.of(on);
+    }
+
+    @Override
+    public synchronized boolean keyActiveForAnotherCustomer(LoginConnection connection) {
+        return connections.values().stream().anyMatch(c -> c.status() == IdentityConnectionStatus.ACTIVE
+                && !c.tenantId().equals(connection.tenantId()) && c.productCode().equals(connection.productCode())
+                && c.providerId().equals(connection.providerId())
+                && issuerKey(c.issuer().toString()).equals(issuerKey(connection.issuer().toString()))
+                && c.apiAudience().equals(connection.apiAudience()));
+    }
+
+    /** The database's {@code idn_issuer_key} (identity schema version 7), the same regular expressions. */
+    private static final java.util.regex.Pattern ISSUER = java.util.regex.Pattern.compile(
+            "^([A-Za-z][A-Za-z0-9+.-]*)://(\\[[^\\]]*\\]|[^/:?#]*)(?::([0-9]+))?([^?#]*)");
+
+    /**
+     * The issuer as the one-customer-per-key rule compares it, as the Postgres store's database does: scheme and host
+     * in lower case, the default port dropped, trailing slashes removed; the path keeps its case.
+     */
+    private static String issuerKey(String issuer) {
+        java.util.regex.Matcher m = ISSUER.matcher(issuer);
+        if (!m.lookingAt()) return issuer;
+        String scheme = m.group(1).toLowerCase(java.util.Locale.ROOT);
+        String port = m.group(3);
+        boolean dropPort = port == null || scheme.equals("https") && port.equals("443")
+                || scheme.equals("http") && port.equals("80");
+        String path = m.group(4);
+        int end = path.length();
+        while (end > 0 && path.charAt(end - 1) == '/') end--;
+        return (scheme + "://" + m.group(2)).toLowerCase(java.util.Locale.ROOT) + (dropPort ? "" : ":" + port)
+                + path.substring(0, end);
     }
 
     @Override
@@ -343,6 +376,7 @@ public final class InMemoryIdentityStore implements EntityStore, LoginConnection
         Optional<LoginConnection> pick = rollbackCandidate(tenantId, productCode);
         if (pick.isEmpty()) return Optional.empty();
         LoginConnection restore = pick.get();
+        requireKeyFree(with(restore, IdentityConnectionStatus.ACTIVE, restore.configurationVersion() + 1));
         active(tenantId, productCode).filter(c -> !c.connectionId().equals(restore.connectionId()))
                 .ifPresent(old -> put(with(old, IdentityConnectionStatus.DISABLED, old.configurationVersion() + 1),
                         source, changedBy));
@@ -377,6 +411,7 @@ public final class InMemoryIdentityStore implements EntityStore, LoginConnection
         }
         LoginConnection next = connection.withVersion(expectedVersion + 1);
         requireNoOtherActive(next);
+        requireKeyFree(next);
         put(next, source, changedBy);
         return Optional.of(next);
     }
@@ -672,6 +707,7 @@ public final class InMemoryIdentityStore implements EntityStore, LoginConnection
 
         @Override
         public Set<EntityId> find(ConnectionKey key) {
+            if (sharedByCustomers(key)) return null; // as Postgres: never joined across customers
             Set<EntityId> out = new LinkedHashSet<>();
             for (Match m : matches(key)) out.add(m.entity().entity());
             return Set.copyOf(out);
@@ -679,6 +715,7 @@ public final class InMemoryIdentityStore implements EntityStore, LoginConnection
 
         @Override
         public Map<EntityId, Map<String, Set<String>>> activeGrants(ConnectionKey key) {
+            if (sharedByCustomers(key)) return null; // as Postgres: never joined across customers
             Map<EntityId, Map<String, Set<String>>> out = new LinkedHashMap<>();
             synchronized (InMemoryIdentityStore.this) {
                 for (Match m : matches(key)) {
@@ -701,6 +738,7 @@ public final class InMemoryIdentityStore implements EntityStore, LoginConnection
                     || key.audience() == null || key.audience().isBlank()) {
                 return Map.of();
             }
+            if (sharedByCustomers(key)) return null; // as Postgres: never joined across customers
             synchronized (InMemoryIdentityStore.this) {
                 Map<String, Map<String, Set<String>>> byTenant = new LinkedHashMap<>();
                 for (LoginConnection c : connections.values()) {
@@ -726,6 +764,7 @@ public final class InMemoryIdentityStore implements EntityStore, LoginConnection
 
         @Override
         public Optional<OidcConnectionBinding> findActive(String providerId, URI issuer, String audience) {
+            if (sharedByCustomers(new ConnectionKey(providerId, issuer, audience))) return Optional.empty();
             List<Match> m = matches(new ConnectionKey(providerId, issuer, audience));
             if (m.size() != 1) return Optional.empty();
             LoginConnection c = m.get(0).connection();
@@ -734,6 +773,23 @@ public final class InMemoryIdentityStore implements EntityStore, LoginConnection
         }
 
         private record Match(LoginConnection connection, EntityRecord entity) {
+        }
+
+        /** More than one customer's ACTIVE connection for the product matches the key. */
+        private boolean sharedByCustomers(ConnectionKey key) {
+            if (key == null || key.issuer() == null || key.providerId() == null || key.audience() == null) return false;
+            Set<String> tenants = new java.util.HashSet<>();
+            synchronized (InMemoryIdentityStore.this) {
+                for (LoginConnection c : connections.values()) {
+                    if (c.status() == IdentityConnectionStatus.ACTIVE && c.productCode().equals(productCode)
+                            && c.providerId().equals(key.providerId())
+                            && c.issuer().toString().equals(key.issuer().toString())
+                            && c.apiAudience().equals(key.audience())) {
+                        tenants.add(c.tenantId());
+                    }
+                }
+            }
+            return tenants.size() > 1;
         }
 
         private List<Match> matches(ConnectionKey key) {
@@ -771,6 +827,14 @@ public final class InMemoryIdentityStore implements EntityStore, LoginConnection
 
     private void requireCustomer(String tenantId) {
         if (!customers.containsKey(tenantId)) throw new IllegalStateException("customer " + tenantId + " is not stored");
+    }
+
+    /** One customer per key for an ACTIVE connection (as the Postgres store). */
+    private void requireKeyFree(LoginConnection conn) {
+        if (conn.status() == IdentityConnectionStatus.ACTIVE && keyActiveForAnotherCustomer(conn)) {
+            throw new IllegalStateException("another customer's ACTIVE login connection for " + conn.productCode()
+                    + " has this provider, issuer and API audience");
+        }
     }
 
     /** At most one ACTIVE, and at most one DRAFT or VALIDATED, per customer and product (as the database). */
