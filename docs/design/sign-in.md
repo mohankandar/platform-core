@@ -227,8 +227,8 @@ public interface SignInProvider {
   the same connection ID; only the connection's version moves. So "person disabled in the app", per-person locks and
   the audit's continuity survive a replacement, and a disabled person cannot sign in again after IT replaces the
   connection. Test: disable a person, replace the connection, the person is still refused. Changing the provider's
-  key (issuer, entity ID, LDAP URL) is a new connection, not a replacement, and IT re-enables people there
-  deliberately.
+  key (issuer, entity ID, LDAP URL) is a new connection, not a replacement: its people are new person IDs with no
+  grants and no carried-over state until IT maps their groups there.
 - **Every refusal is a `PlatformCode`** (`IDN_LOGIN_*`). The text never names the person, the group or the password.
 
 ## 6. Compatibility: Java 21, Spring Boot 4.2, Spring Security 7, Spring Session
@@ -259,8 +259,9 @@ OpenSAML's.
   - **The SAML return is still bound to the browser that started it** (E D4, login CSRF): starting a SAML sign-in
     sets a short-lived pre-login cookie `__Host-saml-pre` (`Secure`, `HttpOnly`, `SameSite=None`, 10 minutes, a
     random value), and the stored request carries its hash. A response whose browser does not present the matching
-    cookie is refused (`IDN_LOGIN_SAML_NOT_THIS_BROWSER`). So an insider cannot post their own valid response into a
-    colleague's browser and have the colleague work in the insider's account.
+    cookie is refused (`IDN_LOGIN_SAML_NOT_THIS_BROWSER`). The cookie and its stored hash are single-use: both are
+    cleared when the response is handled, accepted or refused. So an insider cannot post their own valid response
+    into a colleague's browser and have the colleague work in the insider's account.
 - **CSRF:**
   - Spring Security's CSRF token on every state-changing call, in a header the SPA sends.
   - **The token is kept in the session, not in a script-readable cookie** (E D5): the SPA gets it from
@@ -272,7 +273,9 @@ OpenSAML's.
   - GET calls change nothing (a rule the app already follows; checked by test).
 - **Fixation:** a new session ID at sign-in (Spring Security's default, kept). The pre-login session holds nothing but
   the OIDC request. **The session ID is also renewed whenever a person's powers rise inside a live session** (E A7):
-  an MFA step-up, a support window opening for them, the emergency administrator's use.
+  an MFA step-up, a support window opening for them, the emergency administrator's use. **The CSRF token kept in the
+  session is renewed together with it** (Spring renews it only at sign-in), and the SPA reads the new one from
+  `/api/session`.
 - **Pre-login sessions** (anonymous `/login` hits, E D7) live 10 minutes, are rate-limited per source address, and are
   purged on their own schedule, so a flood of `/login` requests cannot grow the session table.
 - **Expiry:**
