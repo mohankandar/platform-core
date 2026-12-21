@@ -337,6 +337,7 @@ public class NotificationsAutoConfiguration {
         }
     }
 
+    /** With platform-jobs-spring running, {@link NotificationJobsAutoConfiguration} makes them first, with the job. */
     @Bean
     @ConditionalOnMissingBean
     NotificationWorkers notificationWorkers(Notifier notifier, SenderSignal signal, NotificationsConfig config,

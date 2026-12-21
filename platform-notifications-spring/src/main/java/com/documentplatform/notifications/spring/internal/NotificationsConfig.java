@@ -206,6 +206,9 @@ public record NotificationsConfig(Optional<MailServer> mail, Map<String, MailFor
                     Optional.ofNullable(mailServers.get(name)).map(MailFor::server), outboundSignIns, outboundMail,
                     problems));
         }
+        mail.ifPresent(s -> clearLogin("mail", s, outboundMail.containsKey("mail"), notes));
+        mailServers.forEach((name, f) -> clearLogin("mail-servers." + name, f.server(),
+                outboundMail.containsKey("mail-servers." + name), notes));
 
         if (!problems.isEmpty()) {
             throw new NotificationsConfigException(problems);
@@ -428,6 +431,16 @@ public record NotificationsConfig(Optional<MailServer> mail, Map<String, MailFor
         MailServer server = new MailServer(host.trim(), port, security, username, password, fromAddress.trim(),
                 m.getFromName(), m.getConnectTimeout(), m.getReadTimeout(), oauth);
         return Optional.of(server);
+    }
+
+    /** A login over a connection without TLS: allowed (some internal relays need it), but IT should know. */
+    private static void clearLogin(String name, MailServer server, boolean throughTunnel, List<String> notes) {
+        if (server.security() == MailSecurity.NONE && server.username() != null) {
+            String key = PREFIX + "." + name + ".";
+            notes.add(key + "security is NONE with a login (" + key + "username): the mail server's login and "
+                    + "password travel unencrypted" + (throughTunnel ? ", through the proxy tunnel too" : "")
+                    + ". Use STARTTLS or TLS, or a relay that takes mail without a login.");
+        }
     }
 
     /**
