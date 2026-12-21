@@ -42,6 +42,16 @@ public enum CryptoError implements com.documentplatform.errors.PlatformCode {
      * message names the slots.
      */
     CRYPTO_ENTITY_KEY_MISSING_AT_START,
+    /** A key's lowest usable version is above the oldest version stored data still uses: that data no longer opens. */
+    CRYPTO_KEY_VERSION_CUT_OFF,
+    /** A store could not say which key versions it uses, or holds items whose version it does not know. */
+    CRYPTO_KEY_VERSIONS_UNKNOWN,
+    /** Raising the lowest version was refused: a store still holds data under an older version. */
+    CRYPTO_KEY_VERSION_IN_USE,
+    /** Raising the lowest version was refused: database backups from before the last full rewrap have not all expired. */
+    CRYPTO_RAISE_INSIDE_BACKUP_RETENTION,
+    /** Raising the lowest version was refused: the version, the retention or the rewrap date may not be used. */
+    CRYPTO_RAISE_REQUEST_INVALID,
     /** The data was protected by another key service than the one configured. */
     CRYPTO_KEY_SERVICE_MISMATCH,
     /** The ciphertext was changed, cut short, or does not belong with its context: authentication failed. */

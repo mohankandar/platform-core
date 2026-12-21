@@ -63,7 +63,8 @@ public final class InMemoryValueStore implements ValueStore {
             return new Inserted(other.get(), false);
         }
         StoredRecord stored = new StoredRecord(record.id(), record.customer(), record.ref(), record.identity(),
-                record.envelope(), 1, record.createdAt(), record.updatedAt(), record.values());
+                record.envelope(), 1, record.createdAt(), record.updatedAt(), record.values(), record.wrapEntity(),
+                record.wrapVersion());
         records.put(stored.id(), stored);
         return new Inserted(stored, true);
     }
@@ -95,6 +96,25 @@ public final class InMemoryValueStore implements ValueStore {
         StoredRecord stored = next.next();
         records.put(stored.id(), stored);
         return stored;
+    }
+
+    @Override
+    public synchronized List<WrapCount> wrapCounts(UUID customer) {
+        Map<List<Object>, Long> counts = new LinkedHashMap<>();
+        for (StoredRecord r : records.values()) {
+            if (r.customer().equals(customer) && r.envelope() != null) {
+                counts.merge(java.util.Arrays.asList(r.wrapEntity(), r.wrapVersion()), 1L, Long::sum);
+            }
+        }
+        List<WrapCount> out = new ArrayList<>();
+        counts.forEach((k, n) -> out.add(new WrapCount((UUID) k.get(0), (Integer) k.get(1), n)));
+        return out;
+    }
+
+    /** Test support: the record as written before the store kept its envelope's key and version (schema V3). */
+    public synchronized void forgetKeyColumns(RecordRef ref) {
+        StoredRecord r = find(ref).orElseThrow();
+        records.put(r.id(), r.withWrapKey(null, 0));
     }
 
     @Override
