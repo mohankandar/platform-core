@@ -1,15 +1,12 @@
 package com.documentplatform.fields.jdbc;
 
+import com.documentplatform.database.schema.SchemaCheck;
+
 import javax.sql.DataSource;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.UncheckedIOException;
 import java.nio.charset.StandardCharsets;
-import java.sql.Connection;
-import java.sql.PreparedStatement;
-import java.sql.ResultSet;
-import java.sql.SQLException;
-import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -58,6 +55,18 @@ public final class FieldSchema {
             "V3__fields_option_names.sql", "V4__fields_wrap_key.sql");
     private static final String RUN_STEP = "run the fields schema step (Flyway location " + LOCATION
             + ", history table " + HISTORY_TABLE + ") before starting the app";
+    private static final SchemaCheck CHECK;
+
+    static {
+        SchemaCheck check = SchemaCheck.of("Field tables", VERSION_TABLE, VERSION, new SchemaCheck.Codes(
+                FLD_TABLES_MISSING, FLD_VERSION_UNKNOWN, FLD_VERSION_OLDER, FLD_VERSION_NEWER, FLD_TABLES_INCOMPLETE,
+                FLD_PRIVILEGES_MISSING, FLD_CHECK_FAILED));
+        for (Map.Entry<String, List<String>> e : RIGHTS.entrySet()) {
+            check = check.table(e.getKey(), e.getValue().toArray(String[]::new));
+        }
+        CHECK = check.runStep(RUN_STEP).grants("grant SELECT, INSERT, UPDATE and DELETE on the fld_ tables (and SELECT "
+                + "on " + VERSION_TABLE + ") to that user");
+    }
 
     private FieldSchema() {
     }
@@ -99,87 +108,10 @@ public final class FieldSchema {
      * @throws FieldSchemaException naming exactly what is wrong and what to do
      */
     public static void verify(DataSource dataSource) {
-        try (Connection c = dataSource.getConnection()) {
-            List<String> missing = new ArrayList<>();
-            for (String table : TABLES) {
-                if (!exists(c, table)) {
-                    missing.add(table);
-                }
-            }
-            if (!exists(c, VERSION_TABLE)) {
-                if (missing.size() == TABLES.size()) {
-                    throw new FieldSchemaException(FLD_TABLES_MISSING, "Field tables missing (expected version "
-                            + VERSION + "): none of the fld_ tables exist in the database schema the app connects to; "
-                            + RUN_STEP + ".");
-                }
-                throw new FieldSchemaException(FLD_VERSION_UNKNOWN, "Field tables at an unknown version (table "
-                        + VERSION_TABLE + " missing), expected version " + VERSION + ": " + RUN_STEP + ".");
-            }
-            requireRights(c, VERSION_TABLE, List.of("SELECT"));
-            int version = version(c);
-            if (version < VERSION) {
-                throw new FieldSchemaException(FLD_VERSION_OLDER, "Field tables at version " + version
-                        + ", expected version " + VERSION + ": " + RUN_STEP + ".");
-            }
-            if (version > VERSION) {
-                throw new FieldSchemaException(FLD_VERSION_NEWER, "Field tables at version " + version
-                        + ", newer than this app expects (version " + VERSION + "): install the app release that "
-                        + "matches the database, or restore the database.");
-            }
-            if (!missing.isEmpty()) {
-                throw new FieldSchemaException(FLD_TABLES_INCOMPLETE, "Field tables incomplete at version "
-                        + version + ", missing: " + String.join(", ", missing) + "; " + RUN_STEP + ".");
-            }
-            for (Map.Entry<String, List<String>> e : RIGHTS.entrySet()) {
-                requireRights(c, e.getKey(), e.getValue());
-            }
-        } catch (SQLException e) {
-            throw new FieldSchemaException(FLD_CHECK_FAILED, "Field tables could not be checked: the database "
-                    + "could not be reached or refused the check (SQL state " + e.getSQLState() + ").", e);
-        }
-    }
-
-    private static boolean exists(Connection c, String table) throws SQLException {
-        try (PreparedStatement ps = c.prepareStatement("select to_regclass(?) is not null")) {
-            ps.setString(1, table);
-            try (ResultSet rs = ps.executeQuery()) {
-                rs.next();
-                return rs.getBoolean(1);
-            }
-        }
-    }
-
-    private static int version(Connection c) throws SQLException {
-        try (PreparedStatement ps = c.prepareStatement("select max(version) from " + VERSION_TABLE);
-             ResultSet rs = ps.executeQuery()) {
-            rs.next();
-            int v = rs.getInt(1);
-            if (rs.wasNull()) {
-                throw new FieldSchemaException(FLD_VERSION_UNKNOWN, "Field tables at an unknown version ("
-                        + VERSION_TABLE + " is empty), expected version " + VERSION + ": " + RUN_STEP + ".");
-            }
-            return v;
-        }
-    }
-
-    private static void requireRights(Connection c, String table, List<String> rights) throws SQLException {
-        List<String> lacking = new ArrayList<>();
-        try (PreparedStatement ps = c.prepareStatement("select has_table_privilege(to_regclass(?), ?)")) {
-            for (String right : rights) {
-                ps.setString(1, table);
-                ps.setString(2, right);
-                try (ResultSet rs = ps.executeQuery()) {
-                    rs.next();
-                    if (!rs.getBoolean(1)) {
-                        lacking.add(right);
-                    }
-                }
-            }
-        }
-        if (!lacking.isEmpty()) {
-            throw new FieldSchemaException(FLD_PRIVILEGES_MISSING, "The app's database user lacks "
-                    + String.join(", ", lacking) + " on " + table + ": grant SELECT, INSERT, UPDATE and DELETE on the "
-                    + "fld_ tables (and SELECT on " + VERSION_TABLE + ") to that user.");
+        try {
+            CHECK.verify(dataSource);
+        } catch (SchemaCheck.Failed f) {
+            throw new FieldSchemaException((FieldSchemaException.Problem) f.code(), f.getMessage());
         }
     }
 }
