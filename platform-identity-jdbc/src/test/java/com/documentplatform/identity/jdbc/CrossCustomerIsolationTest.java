@@ -366,4 +366,193 @@ class CrossCustomerIsolationTest {
         assertEquals(Set.of(EntityId.of(ALPHA_1)), resolver.authorizedEntities(HUB, List.of("reviewers")).keySet(),
                 "control: Alpha's person reaches Alpha's entity");
     }
+
+    // ---- owner 22:07: the further negative cases ----
+
+    /** What a person in the given groups gets: the entities, or "refused" (never both customers). */
+    private static Set<EntityId> admitted(PostgresIdentityLookup lookup, URI issuer, List<String> groups) {
+        try {
+            return new EntityMembershipResolver(lookup, lookup, ROLES, new AdmissionSettings(false, true, PROVIDER,
+                    AUDIENCE)).authorizedEntities(issuer, groups).keySet();
+        } catch (IdentityAdmissionException refused) {
+            return Set.of();
+        }
+    }
+
+    /** Creating a second customer's connection on a key another customer holds: never ACTIVE, nothing moves. */
+    @Test
+    void creatingASecondCustomersConnectionOnAKeyActiveForAnotherLeavesItInactive() {
+        Pg db = world();
+        PostgresLoginConnectionStore store = new PostgresLoginConnectionStore(app(db));
+        store.insert(connection(ALPHA, HUB, IdentityConnectionStatus.ACTIVE), ChangeSource.SETUP, "setup");
+        for (IdentityConnectionStatus status : List.of(IdentityConnectionStatus.DRAFT,
+                IdentityConnectionStatus.VALIDATED, IdentityConnectionStatus.ACTIVE)) {
+            try {
+                store.insert(connection(BETA, HUB, status), ChangeSource.APP, "it-admin");
+            } catch (RuntimeException refused) {
+                // refused: fine
+            }
+            assertFalse(store.active(BETA, PRODUCT).isPresent(), "creating Beta's connection as " + status
+                    + " made it ACTIVE on Alpha's key");
+            PostgresIdentityLookup lookup = new PostgresIdentityLookup(app(db), PRODUCT);
+            assertEquals(Set.of(EntityId.of(ALPHA_1)), admitted(lookup, HUB, List.of("reviewers")),
+                    "after creating Beta's connection as " + status + ": Alpha's people reach Alpha's entity only");
+        }
+    }
+
+    /** Modifying a connection onto a key another customer holds, or straight to ACTIVE, is refused by the store. */
+    @Test
+    void modifyingAConnectionOntoAKeyActiveForAnotherIsRefused() {
+        Pg db = world();
+        PostgresLoginConnectionStore store = new PostgresLoginConnectionStore(app(db));
+        URI own = URI.create("https://beta-idp.example.test/realms/beta");
+        store.insert(connection(ALPHA, HUB, IdentityConnectionStatus.ACTIVE), ChangeSource.SETUP, "setup");
+        LoginConnection beta = store.insert(connection(BETA, own, IdentityConnectionStatus.ACTIVE),
+                ChangeSource.SETUP, "setup");
+
+        LoginConnection ontoHub = new LoginConnection(beta.connectionId(), BETA, PRODUCT, PROVIDER,
+                IdentityProviderType.OIDC, HUB, "browser-client", AUDIENCE, null, IdentityConnectionStatus.ACTIVE,
+                beta.configurationVersion());
+        for (String how : List.of("update", "updateTested")) {
+            long version = store.find(beta.connectionId()).orElseThrow().configurationVersion();
+            try {
+                if (how.equals("update")) store.update(ontoHub, version, ChangeSource.APP, "it-admin");
+                else store.updateTested(ontoHub, version, ChangeSource.APP, "it-admin");
+            } catch (RuntimeException refused) {
+                // refused: fine
+            }
+            assertEquals(own, store.active(BETA, PRODUCT).orElseThrow().issuer(),
+                    "store." + how + " moved Beta's ACTIVE connection onto Alpha's key");
+        }
+
+        Pg db2 = world();
+        PostgresLoginConnectionStore store2 = new PostgresLoginConnectionStore(app(db2));
+        store2.insert(connection(ALPHA, HUB, IdentityConnectionStatus.ACTIVE), ChangeSource.SETUP, "setup");
+        LoginConnection draft = store2.insert(connection(BETA, HUB, IdentityConnectionStatus.VALIDATED),
+                ChangeSource.APP, "it-admin");
+        LoginConnection straightToActive = new LoginConnection(draft.connectionId(), BETA, PRODUCT, PROVIDER,
+                IdentityProviderType.OIDC, HUB, "browser-client", AUDIENCE, null, IdentityConnectionStatus.ACTIVE,
+                draft.configurationVersion());
+        try {
+            store2.update(straightToActive, draft.configurationVersion(), ChangeSource.APP, "it-admin");
+        } catch (RuntimeException refused) {
+            // refused: fine
+        }
+        assertFalse(store2.active(BETA, PRODUCT).isPresent(), "store.update set Beta ACTIVE on Alpha's key");
+    }
+
+    /**
+     * The same login key written another way: the issuer with a trailing slash, its host or scheme in capitals, the
+     * default port. A second customer may not hold any of them while another customer holds the key.
+     */
+    @Test
+    void issuerVariantsOfAKeyActiveForAnotherAreRefusedAsTheSameKey() {
+        List<String> accepted = new ArrayList<>();
+        for (String variant : List.of("https://hub.example.test/realms/shared/",
+                "https://HUB.EXAMPLE.TEST/realms/shared", "HTTPS://hub.example.test/realms/shared",
+                "https://hub.example.test:443/realms/shared")) {
+            Pg db = world();
+            PostgresLoginConnectionStore store = new PostgresLoginConnectionStore(app(db));
+            store.insert(connection(ALPHA, HUB, IdentityConnectionStatus.ACTIVE), ChangeSource.SETUP, "setup");
+            try {
+                store.insert(connection(BETA, URI.create(variant), IdentityConnectionStatus.ACTIVE),
+                        ChangeSource.SETUP, "setup");
+            } catch (RuntimeException refused) {
+                // refused: fine
+            }
+            LoginConnection draft = null;
+            if (store.active(BETA, PRODUCT).isEmpty()) {
+                try {
+                    draft = store.insert(connection(BETA, URI.create(variant), IdentityConnectionStatus.VALIDATED),
+                            ChangeSource.APP, "it-admin");
+                    store.activate(draft.connectionId(), draft.configurationVersion(), ChangeSource.APP, "it-admin");
+                } catch (RuntimeException refused) {
+                    // refused: fine
+                }
+            }
+            if (store.active(BETA, PRODUCT).isPresent()) accepted.add(variant);
+            // whatever the store did: a hub person never reaches both customers
+            PostgresIdentityLookup lookup = new PostgresIdentityLookup(app(db), PRODUCT);
+            for (URI issuer : List.of(HUB, URI.create(variant))) {
+                Set<EntityId> got = admitted(lookup, issuer, List.of("reviewers"));
+                assertFalse(got.contains(EntityId.of(BETA_1)) && got.contains(EntityId.of(ALPHA_1)),
+                        "both customers through " + issuer + ": " + got);
+                assertFalse(issuer.equals(HUB) && got.contains(EntityId.of(BETA_1)),
+                        "a token of Alpha's issuer reached Beta's entity: " + got);
+            }
+        }
+        assertEquals(List.of(), accepted, "Beta made ACTIVE on a variant of the key Alpha holds");
+    }
+
+    /**
+     * Tenant mapping: grants count only through the entity's own customer's ACTIVE connection. Beta's grants on the hub
+     * issuer, Beta's platform grant there and a connection for a customer that does not exist give Alpha's people
+     * nothing of Beta's.
+     */
+    @Test
+    void grantsCountOnlyThroughTheirOwnCustomersConnection() {
+        Pg db = world();
+        db.exec("insert into idn_platform_grant (tenant_id, product_code, issuer_uri, external_group, role) values "
+                + "('" + BETA + "', '" + PRODUCT + "', '" + HUB + "', 'beta-staff', 'PLATFORM_OPS')");
+        PostgresLoginConnectionStore store = new PostgresLoginConnectionStore(app(db));
+        store.insert(connection(ALPHA, HUB, IdentityConnectionStatus.ACTIVE), ChangeSource.SETUP, "setup");
+        PostgresIdentityLookup lookup = new PostgresIdentityLookup(app(db), PRODUCT);
+        // Beta has grants on the hub issuer (world()) but no connection on it
+        assertEquals(Set.of(EntityId.of(ALPHA_1)), admitted(lookup, HUB, List.of("reviewers", "ops-staff")),
+                "Beta's grants on the hub issuer reached through Alpha's connection");
+        assertEquals(Set.of(), new PlatformGroupAuthorization(ROLES, lookup).platformRoles(KEY,
+                List.of("beta-staff")), "Beta's platform grant given to a person behind Alpha's connection");
+
+        boolean ghostStored;
+        try {
+            store.insert(connection("TEN-GHOST", HUB, IdentityConnectionStatus.ACTIVE), ChangeSource.SETUP, "setup");
+            ghostStored = true;
+        } catch (RuntimeException refused) {
+            ghostStored = false;
+        }
+        assertFalse(ghostStored, "a connection was stored for a customer that does not exist");
+        assertEquals(Set.of(EntityId.of(ALPHA_1)), admitted(lookup, HUB, List.of("reviewers")),
+                "after the unknown customer's connection: Alpha's people reach Alpha's entity only");
+
+        // an entity whose customer is changed under its grants stops being reachable by the old customer's people
+        db.exec("update idn_entity set tenant_id = '" + BETA + "' where slot_id = 'ENT-ALPHA-1'");
+        assertFalse(admitted(lookup, HUB, List.of("reviewers")).contains(EntityId.of(ALPHA_1)),
+                "an entity moved to Beta still reached through Alpha's connection");
+    }
+
+    /**
+     * Staff escalation on an installation with one customer: a customer group named like the staff group, and a
+     * customer-side (entity) grant claiming a platform role, give no platform role; only the platform grant does.
+     */
+    @Test
+    void noStaffRoleFromCustomerSideGrantsOnASingleCustomerInstallation() {
+        Pg db = Pg.migrated();
+        db.exec("insert into idn_customer (tenant_id, name) values ('" + ALPHA + "', 'Alpha Test Co')",
+                "insert into idn_entity (slot_id, entity_uuid, tenant_id, status, display_name, activated_by, "
+                        + "activated_at) values ('ENT-ALPHA-1', '" + ALPHA_1 + "', '" + ALPHA + "', 'ACTIVE', "
+                        + "'Alpha One', 'setup', now())",
+                "insert into idn_group_grant (slot_id, product_code, issuer_uri, external_group, role) values "
+                        + "('ENT-ALPHA-1', '" + PRODUCT + "', '" + HUB + "', 'ops-staff-users', 'REVIEWER'), "
+                        + "('ENT-ALPHA-1', '" + PRODUCT + "', '" + HUB + "', 'reviewers', 'PLATFORM_OPS')",
+                "insert into idn_platform_grant (tenant_id, product_code, issuer_uri, external_group, role) values "
+                        + "('" + ALPHA + "', '" + PRODUCT + "', '" + HUB + "', 'ops-staff', 'PLATFORM_OPS')");
+        new PostgresLoginConnectionStore(app(db))
+                .insert(connection(ALPHA, HUB, IdentityConnectionStatus.ACTIVE), ChangeSource.SETUP, "setup");
+        PostgresIdentityLookup lookup = new PostgresIdentityLookup(app(db), PRODUCT);
+        PlatformGroupAuthorization platform = new PlatformGroupAuthorization(ROLES, lookup);
+
+        assertEquals(Set.of(), platform.platformRoles(KEY, List.of("ops-staff-users", "OPS-STAFF", "ops-staff ",
+                "reviewers")), "a customer group named like the staff group, or an entity grant, gave a platform role");
+        try {
+            Map<EntityId, Set<String>> got = new EntityMembershipResolver(lookup, lookup, ROLES,
+                    new AdmissionSettings(false, true, PROVIDER, AUDIENCE)).authorizedEntities(HUB,
+                    List.of("reviewers"));
+            got.values().forEach(roles -> assertFalse(roles.contains("PLATFORM_OPS"),
+                    "an entity grant carried the platform role into the entity: " + got));
+        } catch (IdentityAdmissionException refused) {
+            // refused: fine
+        }
+        assertEquals(Set.of("PLATFORM_OPS"), platform.platformRoles(KEY, List.of("ops-staff")),
+                "control: the platform grant itself gives the staff role");
+    }
 }
