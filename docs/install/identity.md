@@ -186,6 +186,56 @@ the same machine may use `http` (`localhost`, `127.0.0.1` or `[::1]`), and only 
 licence signed by a development key. Otherwise the connection is refused with `IDN_HTTP_ISSUER_NOT_ALLOWED`; a
 production release lists no development key, so there it is always refused.
 
+**SAML and LDAP login systems: their test sign-ins (1.5.0).** The same idea for a SAML login system and for a
+directory (LDAP, for example Active Directory): the IT Admin proves it answers and fits before it is used. The app's
+screen calls them; they are not yet part of the drafts above. Nothing is stored, and the report gives counts only,
+never a person's name, a DN, an address, a group or a certificate.
+
+*SAML.* The admin gives the metadata address (https; fetched over `platform.outbound.*` like the OIDC discovery
+document) or uploads the metadata file, the entity ID, the name of the attribute that carries the groups, and
+optionally the SHA-256 of the certificate that signs the metadata. The test checks: the metadata is at most 1 MiB of
+plain XML (no document type, no entities, nothing fetched from inside it), one login system (`IDPSSODescriptor`)
+with exactly the expected entity ID, at least one signing certificate within its dates (a rollover lists two), the
+signature, a single sign-on address on https (HTTP-POST or HTTP-Redirect), and whether the groups attribute is listed.
+
+The signature must cover the whole document, with SHA-256 or stronger. **Pin the signing certificate**: only then does
+the test prove who signed the metadata. Without a pin the test passes with the note `SIGNED_BY_ITSELF` (it checked
+the signature only against the certificate the metadata carries) or `UNSIGNED`; with a pin, unsigned metadata fails.
+Many login systems send attributes they do not list: a missing groups attribute is the note
+`GROUPS_ATTRIBUTE_NOT_LISTED`, not a failure.
+
+| Code | Means |
+|---|---|
+| `IDN_TEST_SAML_METADATA_UNREACHABLE` | The metadata could not be fetched; the reason says why (an outbound code, `HTTP_<status>`, `HTTP_NOT_ALLOWED` for an http address) |
+| `IDN_TEST_SAML_METADATA_INVALID` | Too large, not readable, a document type, not one login system, no readable signing certificate or no single sign-on address |
+| `IDN_TEST_SAML_ENTITY_ID_MISMATCH` | The metadata names another entity ID: copy it exactly |
+| `IDN_TEST_SAML_SIGNATURE_INVALID` | The signature does not verify (changed, or not the pinned certificate), covers less than the whole document, or is SHA-1; or a pin is set and the metadata is not signed |
+| `IDN_TEST_SAML_CERTIFICATE_EXPIRED` | No signing certificate is within its dates |
+| `IDN_TEST_SAML_SSO_NOT_HTTPS` | The single sign-on address is not https |
+
+*LDAP.* The admin gives the server's name and port with ldaps (usually 636) or ldap with StartTLS (usually 389), the
+service account's bind DN and password, the base DN, a user filter with one `{0}` (the test user's sign-in name,
+escaped, for example `(sAMAccountName={0})`), a test user, and where the groups come from: an attribute of the user
+(`memberOf`) or a search for groups (`(member={0})`, `{0}` being the user's DN). Groups of groups are counted only
+when asked, level by level (at most 10 levels, 1000 groups). The connection goes over `platform.outbound.*`: the
+address check with the checked address used, or your proxy's tunnel; TLS on the configured name, your private CA
+trusted. Referrals are never followed. The password is used for the one bind and never kept, logged or shown; an
+empty one is refused (it would be an anonymous bind). Plain ldap without TLS only for a test directory on the same
+machine under a development-key licence, like the local test login servers above.
+
+| Code | Means |
+|---|---|
+| `IDN_TEST_LDAP_UNREACHABLE` | No connection; the reason says why (an outbound code such as `OUT_ADDRESS_BLOCKED`, or `CANT_CONNECT`) |
+| `IDN_TEST_LDAP_TLS_REQUIRED` | No TLS: plain ldap, or the server does not offer StartTLS |
+| `IDN_TEST_LDAP_CERTIFICATE_REFUSED` | The server's certificate is not trusted or not issued to the configured name |
+| `IDN_TEST_LDAP_BIND_REFUSED` | The service account's bind was refused (or its password is empty) |
+| `IDN_TEST_LDAP_USER_NOT_FOUND` | No user for the filter and test user (or the base DN is not there) |
+| `IDN_TEST_LDAP_USER_NOT_UNIQUE` | More than one user: filter on a unique attribute |
+| `IDN_TEST_LDAP_GROUPS_UNREADABLE` | The user's groups could not be read |
+| `IDN_TEST_LDAP_TIMEOUT` | No connection, TLS or answer in time (10 s to connect, 15 s per answer) |
+
+A user in no group passes with the note `NO_GROUPS`.
+
 ## 7. Grant history
 
 Every change to which group gets which role is kept in `idn_grant_history`: one row per entity and grant, with the
