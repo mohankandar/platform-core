@@ -5470,6 +5470,7 @@ com.documentplatform.jobs.Outcome field static com.documentplatform.jobs.Outcome
 com.documentplatform.jobs.Outcome field static com.documentplatform.jobs.Outcome LEASE_LOST
 com.documentplatform.jobs.Outcome field static com.documentplatform.jobs.Outcome OK
 com.documentplatform.jobs.Outcome field static com.documentplatform.jobs.Outcome SKIPPED_GATE
+com.documentplatform.jobs.Outcome field static com.documentplatform.jobs.Outcome STORE_FAILED
 com.documentplatform.jobs.Outcome method static com.documentplatform.jobs.Outcome valueOf[java.lang.String]
 com.documentplatform.jobs.Outcome method static com.documentplatform.jobs.Outcome[] values[]
 com.documentplatform.jobs.Outcome type enum extends java.lang.Enum implements []
