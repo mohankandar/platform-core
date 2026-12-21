@@ -21,6 +21,7 @@ import javax.xml.crypto.dsig.keyinfo.KeyInfoFactory;
 import javax.xml.crypto.dsig.keyinfo.X509Data;
 import javax.xml.crypto.dsig.spec.C14NMethodParameterSpec;
 import javax.xml.crypto.dsig.spec.TransformParameterSpec;
+import javax.xml.crypto.dsig.spec.XPathFilterParameterSpec;
 import javax.xml.parsers.DocumentBuilderFactory;
 import javax.xml.transform.TransformerFactory;
 import javax.xml.transform.dom.DOMSource;
@@ -38,6 +39,8 @@ import java.security.MessageDigest;
 import java.security.PrivateKey;
 import java.security.cert.X509Certificate;
 import java.time.Clock;
+import java.time.Instant;
+import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
 import java.util.Base64;
 import java.util.HexFormat;
@@ -291,6 +294,80 @@ class SamlTestSignInTest {
         assertTrue(r.passed(), r.message());
     }
 
+    @Test
+    void anRsaSha1SignatureIsRefusedEvenWithASha256Digest() throws Exception {
+        byte[] m = Meta.of().signed(signer, SignatureMethod.RSA_SHA1, DigestMethod.SHA256, "");
+        TestReport r = signIn().test(given(m).withPinnedCertificate(sha256(signer.certificate())));
+        assertEquals(Code.IDN_TEST_SAML_SIGNATURE_INVALID, r.failure());
+        assertTrue(refusedForSha1(r, "algorithm"), r.message());
+    }
+
+    @Test
+    void aSha1DigestIsRefusedEvenUnderAnRsaSha256Signature() throws Exception {
+        byte[] m = Meta.of().signed(signer, SignatureMethod.RSA_SHA256, DigestMethod.SHA1, "");
+        TestReport r = signIn().test(given(m).withPinnedCertificate(sha256(signer.certificate())));
+        assertEquals(Code.IDN_TEST_SAML_SIGNATURE_INVALID, r.failure());
+        assertTrue(refusedForSha1(r, "digest"), r.message());
+    }
+
+    /**
+     * SHA-1 is refused by the JDK's own secure validation policy when the signature is read (Java 21), or else by the
+     * test sign-in's allow-list; either way never verified.
+     */
+    static boolean refusedForSha1(TestReport r, String allowListWord) {
+        return r.message().contains("not readable") || r.message().contains(allowListWord);
+    }
+
+    @Test
+    void anXPathTransformIsRefused() throws Exception {
+        Meta meta = Meta.of();
+        meta.xpath = true;
+        TestReport r = signIn().test(given(meta.signed(signer)).withPinnedCertificate(sha256(signer.certificate())));
+        assertEquals(Code.IDN_TEST_SAML_SIGNATURE_INVALID, r.failure());
+        assertTrue(r.message().contains("transform"), r.message());
+    }
+
+    @Test
+    void twoSignaturesAreRefused() throws Exception {
+        Meta meta = Meta.of();
+        meta.twice = true;
+        TestReport r = signIn().test(given(meta.signed(signer)).withPinnedCertificate(sha256(signer.certificate())));
+        assertEquals(Code.IDN_TEST_SAML_SIGNATURE_INVALID, r.failure());
+        assertTrue(r.message().contains("more than one signature"), r.message());
+    }
+
+    // ---- The validity the metadata states ----
+
+    @Test
+    void metadataWhoseValidUntilHasPassedHasExpired() throws Exception {
+        String past = Instant.now().minus(1, ChronoUnit.DAYS).toString();
+        TestReport r = signIn().test(given(Meta.of().validUntil(past, null).bytes()));
+        assertEquals(Code.IDN_TEST_SAML_METADATA_INVALID, r.failure());
+        assertEquals("EXPIRED", r.reason());
+        TestReport inner = signIn().test(given(Meta.of().validUntil(null, past).bytes()));
+        assertEquals("EXPIRED", inner.reason(), "on the IDPSSODescriptor too");
+        TestReport signed = signIn().test(given(Meta.of().validUntil(past, null).signed(signer))
+                .withPinnedCertificate(sha256(signer.certificate())));
+        assertEquals("EXPIRED", signed.reason(), "a signature does not make expired metadata current");
+    }
+
+    @Test
+    void aValidUntilStillAheadOrAbsentPasses() {
+        String ahead = Instant.now().plus(30, ChronoUnit.DAYS).truncatedTo(ChronoUnit.SECONDS).toString();
+        assertTrue(signIn().test(given(Meta.of().validUntil(ahead, ahead).bytes())).passed());
+        String noOffset = ahead.substring(0, ahead.length() - 1);
+        assertTrue(signIn().test(given(Meta.of().validUntil(noOffset, null).bytes())).passed(), "read as UTC");
+        assertTrue(signIn().test(given(Meta.of().bytes())).passed(), "absent");
+    }
+
+    @Test
+    void aValidUntilThatIsNotADateIsInvalid() {
+        TestReport r = signIn().test(given(Meta.of().validUntil("next year", null).bytes()));
+        assertEquals(Code.IDN_TEST_SAML_METADATA_INVALID, r.failure());
+        assertEquals("VALID_UNTIL_UNREADABLE", r.reason());
+        assertFalse(r.message().contains("next year"), r.message());
+    }
+
     // ---- What a report never holds ----
 
     @Test
@@ -325,6 +402,10 @@ class SamlTestSignInTest {
         List<Credential> certs = new ArrayList<>(List.of(idp));
         String sso = SSO;
         List<String> attributes = List.of();
+        String rootValidUntil;
+        String idpValidUntil;
+        boolean xpath;
+        boolean twice;
 
         static Meta of() {
             return new Meta();
@@ -345,6 +426,12 @@ class SamlTestSignInTest {
             return this;
         }
 
+        Meta validUntil(String onRoot, String onIdp) {
+            rootValidUntil = onRoot;
+            idpValidUntil = onIdp;
+            return this;
+        }
+
         Meta attributes(String... names) {
             attributes = List.of(names);
             return this;
@@ -354,8 +441,11 @@ class SamlTestSignInTest {
             StringBuilder s = new StringBuilder("<?xml version=\"1.0\" encoding=\"UTF-8\"?>")
                     .append("<md:EntityDescriptor xmlns:md=\"").append(MD).append("\" xmlns:saml=\"").append(SAML)
                     .append("\" xmlns:ds=\"http://www.w3.org/2000/09/xmldsig#\" ID=\"root\" entityID=\"")
-                    .append(entityId).append("\">")
-                    .append("<md:IDPSSODescriptor ID=\"inner\" protocolSupportEnumeration=\"urn:oasis:names:tc:SAML:2.0:protocol\">");
+                    .append(entityId).append("\"")
+                    .append(rootValidUntil == null ? "" : " validUntil=\"" + rootValidUntil + "\"").append(">")
+                    .append("<md:IDPSSODescriptor ID=\"inner\"")
+                    .append(idpValidUntil == null ? "" : " validUntil=\"" + idpValidUntil + "\"")
+                    .append(" protocolSupportEnumeration=\"urn:oasis:names:tc:SAML:2.0:protocol\">");
             for (Credential c : certs) {
                 s.append("<md:KeyDescriptor use=\"signing\"><ds:KeyInfo><ds:X509Data><ds:X509Certificate>")
                         .append(Base64.getEncoder().encodeToString(der(c.certificate())))
@@ -384,13 +474,27 @@ class SamlTestSignInTest {
             DocumentBuilderFactory f = DocumentBuilderFactory.newInstance();
             f.setNamespaceAware(true);
             Document doc = f.newDocumentBuilder().parse(new ByteArrayInputStream(bytes()));
+            sign(doc, by, signatureMethod, digestMethod, referenceUri);
+            if (twice) sign(doc, by, signatureMethod, digestMethod, referenceUri);
+            ByteArrayOutputStream out = new ByteArrayOutputStream();
+            TransformerFactory.newInstance().newTransformer().transform(new DOMSource(doc), new StreamResult(out));
+            return out.toByteArray();
+        }
+
+        private void sign(Document doc, Credential by, String signatureMethod, String digestMethod,
+                          String referenceUri) throws Exception {
             Element root = doc.getDocumentElement();
             root.setIdAttribute("ID", true);
             ((Element) root.getElementsByTagNameNS(MD, "IDPSSODescriptor").item(0)).setIdAttribute("ID", true);
             XMLSignatureFactory x = XMLSignatureFactory.getInstance("DOM");
-            Reference ref = x.newReference(referenceUri, x.newDigestMethod(digestMethod, null),
-                    List.of(x.newTransform(Transform.ENVELOPED, (TransformParameterSpec) null),
-                            x.newTransform(CanonicalizationMethod.EXCLUSIVE, (TransformParameterSpec) null)),
+            List<Transform> transforms = new ArrayList<>(List.of(
+                    x.newTransform(Transform.ENVELOPED, (TransformParameterSpec) null),
+                    x.newTransform(CanonicalizationMethod.EXCLUSIVE, (TransformParameterSpec) null)));
+            if (xpath) {
+                transforms.add(1, x.newTransform(Transform.XPATH, new XPathFilterParameterSpec(
+                        "not(ancestor-or-self::ds:Signature)", Map.of("ds", XMLSignature.XMLNS))));
+            }
+            Reference ref = x.newReference(referenceUri, x.newDigestMethod(digestMethod, null), transforms,
                     null, null);
             SignedInfo si = x.newSignedInfo(x.newCanonicalizationMethod(CanonicalizationMethod.EXCLUSIVE,
                     (C14NMethodParameterSpec) null), x.newSignatureMethod(signatureMethod, null), List.of(ref));
@@ -401,9 +505,6 @@ class SamlTestSignInTest {
             ctx.setDefaultNamespacePrefix("ds");
             XMLSignature sig = x.newXMLSignature(si, ki);
             sig.sign(ctx);
-            ByteArrayOutputStream out = new ByteArrayOutputStream();
-            TransformerFactory.newInstance().newTransformer().transform(new DOMSource(doc), new StreamResult(out));
-            return out.toByteArray();
         }
     }
 

@@ -189,6 +189,16 @@ class LdapTestSignInTest {
     }
 
     @Test
+    void jndiIsNeverAskedForItsOwnConnectTimeoutSoEveryConnectionGoesThroughDirectorySockets() {
+        for (LdapTarget t : List.of(ldaps(), startTls())) {
+            var env = signIn().environment(t);
+            assertFalse(env.containsKey("com.sun.jndi.ldap.connect.timeout"), env.keySet().toString());
+            assertEquals(com.documentplatform.identity.signin.internal.DirectorySocketFactory.class.getName(),
+                    env.get("java.naming.ldap.factory.socket"));
+        }
+    }
+
+    @Test
     void groupsFromAGroupSearchAreCountedToo() {
         LdapTarget t = target().withGroups(LdapTarget.Groups.search("ou=groups," + BASE, "(member={0})"));
         TestReport r = signIn().test(t, password());

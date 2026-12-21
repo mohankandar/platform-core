@@ -195,8 +195,8 @@ never a person's name, a DN, an address, a group or a certificate.
 document) or uploads the metadata file, the entity ID, the name of the attribute that carries the groups, and
 optionally the SHA-256 of the certificate that signs the metadata. The test checks: the metadata is at most 1 MiB of
 plain XML (no document type, no entities, nothing fetched from inside it), one login system (`IDPSSODescriptor`)
-with exactly the expected entity ID, at least one signing certificate within its dates (a rollover lists two), the
-signature, a single sign-on address on https (HTTP-POST or HTTP-Redirect), and whether the groups attribute is listed.
+with exactly the expected entity ID, a `validUntil` still ahead when the metadata states one, at least one signing
+certificate within its dates (a rollover lists two), the signature, a single sign-on address on https (HTTP-POST or HTTP-Redirect), and whether the groups attribute is listed.
 
 The signature must cover the whole document, with SHA-256 or stronger. **Pin the signing certificate**: only then does
 the test prove who signed the metadata. Without a pin the test passes with the note `SIGNED_BY_ITSELF` (it checked
@@ -207,7 +207,7 @@ Many login systems send attributes they do not list: a missing groups attribute 
 | Code | Means |
 |---|---|
 | `IDN_TEST_SAML_METADATA_UNREACHABLE` | The metadata could not be fetched; the reason says why (an outbound code, `HTTP_<status>`, `HTTP_NOT_ALLOWED` for an http address) |
-| `IDN_TEST_SAML_METADATA_INVALID` | Too large, not readable, a document type, not one login system, no readable signing certificate or no single sign-on address |
+| `IDN_TEST_SAML_METADATA_INVALID` | Too large, not readable, a document type, not one login system, expired (reason `EXPIRED`: its `validUntil` has passed; `VALID_UNTIL_UNREADABLE`: not a date), no readable signing certificate or no single sign-on address |
 | `IDN_TEST_SAML_ENTITY_ID_MISMATCH` | The metadata names another entity ID: copy it exactly |
 | `IDN_TEST_SAML_SIGNATURE_INVALID` | The signature does not verify (changed, or not the pinned certificate), covers less than the whole document, or is SHA-1; or a pin is set and the metadata is not signed |
 | `IDN_TEST_SAML_CERTIFICATE_EXPIRED` | No signing certificate is within its dates |
