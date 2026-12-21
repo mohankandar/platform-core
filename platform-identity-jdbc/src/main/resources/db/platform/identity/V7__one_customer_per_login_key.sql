@@ -7,25 +7,37 @@ update idn_schema_version set version = 7;
 -- audience and issuer, compared with the scheme and host in lower case, without the default port and without
 -- trailing slashes (the path keeps its case). Sign-in still matches the token's issuer exactly; this form is used only
 -- to refuse a second customer on an issuer written differently.
-alter table idn_login_connection add column issuer_key text generated always as (
-    case
-        when issuer_uri ~ '^[A-Za-z][A-Za-z0-9+.-]*://' then
-            lower(substring(issuer_uri from '^([A-Za-z][A-Za-z0-9+.-]*://(\[[^]]*\]|[^/:?#]*))'))
+create function idn_issuer_key(issuer text) returns text language sql immutable strict parallel safe as $$
+    select case
+        when issuer ~ '^[A-Za-z][A-Za-z0-9+.-]*://' then
+            lower(substring(issuer from '^([A-Za-z][A-Za-z0-9+.-]*://(?:\[[^]]*\]|[^/:?#]*))'))
             || case
-                   when substring(issuer_uri from '^[A-Za-z][A-Za-z0-9+.-]*://(?:\[[^]]*\]|[^/:?#]*):([0-9]+)') is null
+                   when substring(issuer from '^[A-Za-z][A-Za-z0-9+.-]*://(?:\[[^]]*\]|[^/:?#]*):([0-9]+)') is null
                        then ''
-                   when lower(substring(issuer_uri from '^([A-Za-z][A-Za-z0-9+.-]*)://')) = 'https'
-                       and substring(issuer_uri from '^[A-Za-z][A-Za-z0-9+.-]*://(?:\[[^]]*\]|[^/:?#]*):([0-9]+)') = '443'
+                   when lower(substring(issuer from '^([A-Za-z][A-Za-z0-9+.-]*)://')) = 'https'
+                       and substring(issuer from '^[A-Za-z][A-Za-z0-9+.-]*://(?:\[[^]]*\]|[^/:?#]*):([0-9]+)') = '443'
                        then ''
-                   when lower(substring(issuer_uri from '^([A-Za-z][A-Za-z0-9+.-]*)://')) = 'http'
-                       and substring(issuer_uri from '^[A-Za-z][A-Za-z0-9+.-]*://(?:\[[^]]*\]|[^/:?#]*):([0-9]+)') = '80'
+                   when lower(substring(issuer from '^([A-Za-z][A-Za-z0-9+.-]*)://')) = 'http'
+                       and substring(issuer from '^[A-Za-z][A-Za-z0-9+.-]*://(?:\[[^]]*\]|[^/:?#]*):([0-9]+)') = '80'
                        then ''
-                   else ':' || substring(issuer_uri from '^[A-Za-z][A-Za-z0-9+.-]*://(?:\[[^]]*\]|[^/:?#]*):([0-9]+)')
+                   else ':' || substring(issuer from '^[A-Za-z][A-Za-z0-9+.-]*://(?:\[[^]]*\]|[^/:?#]*):([0-9]+)')
                end
-            || rtrim(coalesce(substring(issuer_uri from '^[A-Za-z][A-Za-z0-9+.-]*://(?:\[[^]]*\]|[^/:?#]*)(?::[0-9]+)?([^?#]*)'), ''), '/')
-        else issuer_uri
+            || rtrim(coalesce(substring(issuer from
+                   '^[A-Za-z][A-Za-z0-9+.-]*://(?:\[[^]]*\]|[^/:?#]*)(?::[0-9]+)?([^?#]*)'), ''), '/')
+        else issuer
     end
-) stored;
+$$;
+
+-- As every function of this schema (version 5): pg_catalog and this schema only, pg_temp last.
+do $$
+begin
+    execute pg_catalog.format('alter function idn_issuer_key(text) set search_path = pg_catalog, %I, pg_temp',
+        current_schema());
+end
+$$;
+
+-- The one place the rule is written: the column below, the stores' check and their lock all use this function.
+alter table idn_login_connection add column issuer_key text generated always as (idn_issuer_key(issuer_uri)) stored;
 
 -- Keys that more than one customer already has ACTIVE stop the step here: nothing is changed and no customer is
 -- picked. Give each such customer its own connection (its own API audience or issuer), then run the step again.

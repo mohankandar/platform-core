@@ -320,9 +320,12 @@ public final class PostgresLoginConnectionStore implements LoginConnectionStore 
      */
     private static void requireKeyFree(Connection c, LoginConnection conn) throws SQLException {
         if (conn.status() != IdentityConnectionStatus.ACTIVE) return;
-        try (PreparedStatement ps = c.prepareStatement("select pg_advisory_xact_lock(hashtextextended(?, 0))")) {
-            ps.setString(1, "idn_login_connection_key|" + conn.productCode() + "|" + conn.providerId() + "|"
-                    + issuerKey(conn.issuer().toString()) + "|" + conn.apiAudience());
+        try (PreparedStatement ps = c.prepareStatement("select pg_advisory_xact_lock(hashtextextended("
+                + "'idn_login_connection_key|' || ? || '|' || ? || '|' || idn_issuer_key(?) || '|' || ?, 0))")) {
+            ps.setString(1, conn.productCode());
+            ps.setString(2, conn.providerId());
+            ps.setString(3, conn.issuer().toString());
+            ps.setString(4, conn.apiAudience());
             ps.execute();
         }
         // Under REPEATABLE READ the check could read a snapshot taken before the lock and miss the other customer's
@@ -342,43 +345,23 @@ public final class PostgresLoginConnectionStore implements LoginConnectionStore 
         }
     }
 
-    /** Another customer's ACTIVE connection for the product has the connection's provider, audience and issuer. */
+    /**
+     * Another customer's ACTIVE connection for the product has the connection's provider and audience, and its issuer
+     * by the database's own rule ({@code idn_issuer_key}, schema version 7).
+     */
     private static boolean otherCustomerHasKey(Connection c, LoginConnection conn) throws SQLException {
-        String issuer = issuerKey(conn.issuer().toString());
-        try (PreparedStatement ps = c.prepareStatement("select issuer_uri from idn_login_connection "
-                + "where status = 'ACTIVE' and product_code = ? and provider_id = ? and api_audience = ? "
-                + "and tenant_id <> ?")) {
+        try (PreparedStatement ps = c.prepareStatement("select 1 from idn_login_connection where status = 'ACTIVE' "
+                + "and product_code = ? and provider_id = ? and api_audience = ? and tenant_id <> ? "
+                + "and issuer_key = idn_issuer_key(?) limit 1")) {
             ps.setString(1, conn.productCode());
             ps.setString(2, conn.providerId());
             ps.setString(3, conn.apiAudience());
             ps.setString(4, conn.tenantId());
+            ps.setString(5, conn.issuer().toString());
             try (ResultSet rs = ps.executeQuery()) {
-                while (rs.next()) {
-                    if (issuerKey(rs.getString(1)).equals(issuer)) return true;
-                }
+                return rs.next();
             }
         }
-        return false;
-    }
-
-    /**
-     * The issuer as the one-customer-per-key rule compares it: scheme and host in lower case, the default port dropped,
-     * trailing slashes ignored; the path keeps its case (another path is another issuer).
-     */
-    private static String issuerKey(String issuer) {
-        java.net.URI u;
-        try {
-            u = java.net.URI.create(issuer);
-        } catch (IllegalArgumentException e) {
-            return issuer;
-        }
-        String scheme = u.getScheme() == null ? "" : u.getScheme().toLowerCase(java.util.Locale.ROOT);
-        String host = u.getHost() == null ? "" : u.getHost().toLowerCase(java.util.Locale.ROOT);
-        int port = u.getPort();
-        if (port == 443 && scheme.equals("https") || port == 80 && scheme.equals("http")) port = -1;
-        String path = u.getRawPath() == null ? "" : u.getRawPath();
-        while (path.endsWith("/")) path = path.substring(0, path.length() - 1);
-        return scheme + "://" + host + (port == -1 ? "" : ":" + port) + path;
     }
 
     /** At most one ACTIVE, and at most one DRAFT or VALIDATED, per customer and product. */
