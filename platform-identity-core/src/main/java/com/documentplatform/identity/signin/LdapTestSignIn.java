@@ -203,7 +203,7 @@ public final class LdapTestSignIn {
         }
     }
 
-    private Hashtable<String, Object> environment(LdapTarget t) {
+    Hashtable<String, Object> environment(LdapTarget t) {
         Hashtable<String, Object> env = new Hashtable<>();
         env.put(Context.INITIAL_CONTEXT_FACTORY, "com.sun.jndi.ldap.LdapCtxFactory");
         String scheme = t.security() == LdapTarget.Security.LDAPS ? "ldaps://" : "ldap://";
@@ -214,6 +214,8 @@ public final class LdapTestSignIn {
         env.put("java.naming.ldap.derefAliases", "never");
         env.put("com.sun.jndi.ldap.connect.pool", "false");
         env.put("com.sun.jndi.ldap.read.timeout", Long.toString(readTimeout.toMillis()));
+        // Never com.sun.jndi.ldap.connect.timeout: with it JNDI asks the factory for an unconnected socket and
+        // connects it itself, past DirectorySockets. The connect timeout comes from DirectorySockets.open.
         env.put(Context.SECURITY_AUTHENTICATION, "none");
         return env;
     }

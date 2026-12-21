@@ -31,6 +31,11 @@ import java.security.cert.CertificateException;
 import java.security.cert.CertificateFactory;
 import java.security.cert.X509Certificate;
 import java.time.Clock;
+import java.time.DateTimeException;
+import java.time.Instant;
+import java.time.LocalDateTime;
+import java.time.OffsetDateTime;
+import java.time.ZoneOffset;
 import java.util.ArrayList;
 import java.util.Base64;
 import java.util.Date;
@@ -47,7 +52,7 @@ import java.util.Set;
  *       allowed local test issuer), at most {@link #MAX_METADATA_BYTES}, parsed with no document type, no entities
  *       and nothing fetched from inside it.</li>
  *   <li>One {@code EntityDescriptor} with one {@code IDPSSODescriptor}, whose {@code entityID} is exactly the
- *       expected one.</li>
+ *       expected one; a {@code validUntil} on either of them still in the future (none is a pass).</li>
  *   <li>A signing certificate, at least one of them within its dates (a rollover lists two).</li>
  *   <li>When the metadata is signed, or a certificate is pinned: one signature over the whole document (no other
  *       element, no other address), SHA-256 or stronger, verifying with the pinned certificate; without a pin it is
@@ -161,6 +166,23 @@ public final class SamlTestSignIn {
                     + "connection's. Copy the entity ID exactly as the login system shows it.", null);
         }
 
+        Instant now = clock.instant();
+        for (Element described : List.of(root, idp)) {
+            String validUntil = described.getAttribute("validUntil");
+            if (validUntil.isEmpty()) continue;
+            Instant until;
+            try {
+                until = dateTime(validUntil.strip());
+            } catch (DateTimeException e) {
+                return fail(Code.IDN_TEST_SAML_METADATA_INVALID, "The metadata's validUntil is not a date and time.",
+                        "VALID_UNTIL_UNREADABLE");
+            }
+            if (!until.isAfter(now)) {
+                return fail(Code.IDN_TEST_SAML_METADATA_INVALID, "The metadata has expired: its validUntil has "
+                        + "passed. Get the login system's current metadata.", "EXPIRED");
+            }
+        }
+
         // 3. Signing certificates.
         List<X509Certificate> signing = new ArrayList<>();
         try {
@@ -176,8 +198,8 @@ public final class SamlTestSignIn {
         if (signing.isEmpty()) {
             return fail(Code.IDN_TEST_SAML_METADATA_INVALID, "The metadata lists no signing certificate.", null);
         }
-        Date now = Date.from(clock.instant());
-        long current = signing.stream().filter(c -> within(c, now)).count();
+        Date today = Date.from(now);
+        long current = signing.stream().filter(c -> within(c, today)).count();
         if (current == 0) {
             return fail(Code.IDN_TEST_SAML_CERTIFICATE_EXPIRED, "None of the metadata's " + signing.size()
                     + " signing certificate(s) is within its dates. Get the login system's current metadata, or "
@@ -246,6 +268,15 @@ public final class SamlTestSignIn {
                 } + "an https single sign-on address" + (listed ? ", and the groups attribute is listed."
                 : "; the groups attribute is not listed (a test sign-in of a person shows whether it is sent).");
         return new TestReport(null, message, note, false);
+    }
+
+    /** An xs:dateTime: with its offset, or UTC when it has none (SAML writes its times in UTC). */
+    static Instant dateTime(String value) {
+        try {
+            return OffsetDateTime.parse(value).toInstant();
+        } catch (DateTimeException withoutOffset) {
+            return LocalDateTime.parse(value).toInstant(ZoneOffset.UTC);
+        }
     }
 
     private static TestReport fail(Code code, String message, String reason) {
