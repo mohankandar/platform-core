@@ -34,6 +34,11 @@ waited past its give-up window is given up at its next attempt, as any late entr
 jobs schema step (`docs/install/jobs.md` section 1). app-check's all-together app now migrates `db/platform/jobs`
 too; before this change no module had a one-instance job there.
 
+**After E's look**: the guide says that a callback whose window ended during a pause is given up (it can be
+resent), and that `platform.jobs.jobs[integration.callbacks].enabled=false` leaves nothing sending them. The
+`worker.every` check is now one helper. The "(1.4.0)" marks and the release line move to the next release once A's
+release line names it.
+
 **Tests**: `IntegrationJobsTest` (6), with the real job runner, `InMemoryJobLeases`, the in-memory outbox and
 one-second runs:
 - the jobs instead of the worker, with their names, scopes, gates and intervals, and a waiting callback attempted;

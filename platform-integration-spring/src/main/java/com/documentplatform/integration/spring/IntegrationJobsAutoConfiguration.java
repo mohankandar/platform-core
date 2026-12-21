@@ -13,7 +13,6 @@ import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.context.annotation.Bean;
 
 import java.time.Clock;
-import java.time.Duration;
 
 /**
  * With platform-jobs-spring in the app, the integrations' background work runs as its jobs instead of the
@@ -37,7 +36,7 @@ public class IntegrationJobsAutoConfiguration {
     @ConditionalOnProperty(prefix = IntegrationProperties.PREFIX, name = "worker.enabled", havingValue = "true",
             matchIfMissing = true)
     Job integrationCallbacksJob(Callbacks callbacks, IntegrationProperties properties) {
-        return new IntegrationJobs.CallbacksDue(callbacks, every(properties));
+        return new IntegrationJobs.CallbacksDue(callbacks, IntegrationAutoConfiguration.workerEvery(properties));
     }
 
     @Bean
@@ -54,7 +53,7 @@ public class IntegrationJobsAutoConfiguration {
             matchIfMissing = true)
     Job integrationCredentialsJob(IntegrationCredentials credentials, IntegrationProperties properties,
                                   ObjectProvider<Clock> clock) {
-        return new IntegrationJobs.CredentialSwitches(credentials, every(properties),
+        return new IntegrationJobs.CredentialSwitches(credentials, IntegrationAutoConfiguration.workerEvery(properties),
                 clock.getIfAvailable(Clock::systemUTC));
     }
 
@@ -67,14 +66,5 @@ public class IntegrationJobsAutoConfiguration {
                                         ObjectProvider<IntegrationCredentials> credentials,
                                         IntegrationProperties properties, ObjectProvider<Clock> clock) {
         return IntegrationAutoConfiguration.worker(callbacks, credentials, properties, clock);
-    }
-
-    private static Duration every(IntegrationProperties properties) {
-        Duration every = properties.getWorker().getEvery();
-        if (every == null || every.compareTo(Duration.ofSeconds(1)) < 0) {
-            throw new IntegrationConfigException(java.util.List.of(IntegrationProperties.PREFIX
-                    + ".worker.every: at least 1s"));
-        }
-        return every;
     }
 }

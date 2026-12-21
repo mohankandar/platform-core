@@ -50,12 +50,12 @@ secret at the moment it is needed, so a changed password works without a restart
 
 | Job | Runs | Paused by the work gate |
 |---|---|---|
-| `integration.callbacks` | the callbacks that are due, every `worker.every`, on every instance (the outbox shares the rows) | yes: after a database restore until the erase replay has run, and once the licence's grace period has ended. Waiting callbacks are sent when the gate opens, within their delivery window |
+| `integration.callbacks` | the callbacks that are due, every `worker.every`, on every instance (the outbox shares the rows) | yes: after a database restore until the erase replay has run, and once the licence's grace period has ended. Waiting callbacks are sent when the gate opens, within their delivery window; one whose window ended during the pause is given up (it can be resent) |
 | `integration.credentials` | certificate switches at their set time, every `worker.every`, on one instance at a time | no |
 | `integration.purge` | finished callbacks older than `callbacks.keep-finished`, daily, on one instance | no |
 
 The two one-instance jobs need the jobs table (`docs/install/jobs.md` section 1). `platform.jobs.jobs[<name>].every`
-and `.enabled` apply to each; `worker.enabled=false` still makes none. Each job has its check `job:<name>`. With
+and `.enabled` apply to each (with `platform.jobs.jobs[integration.callbacks].enabled=false` nothing sends the callbacks); `worker.enabled=false` still makes none. Each job has its check `job:<name>`. With
 `platform.jobs.enabled=false` the background work runs on its own thread as without platform-jobs-spring.
 | `platform.integration.scanner.*` | none | the virus scanner for incoming files (section 13) |
 | `platform.integration.intake.work-folder` | the system's temporary folder | where polled documents are kept while the app takes them (section 11) |

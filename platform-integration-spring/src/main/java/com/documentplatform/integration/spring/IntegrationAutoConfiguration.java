@@ -249,12 +249,17 @@ public class IntegrationAutoConfiguration {
     static IntegrationWorker worker(ObjectProvider<Callbacks> callbacks,
                                     ObjectProvider<IntegrationCredentials> credentials,
                                     IntegrationProperties properties, ObjectProvider<Clock> clock) {
+        return new IntegrationWorker(callbacks.getIfUnique(), credentials.getIfUnique(), workerEvery(properties),
+                properties.getCallbacks().getKeepFinished(), clock.getIfAvailable(Clock::systemUTC));
+    }
+
+    /** {@code worker.every}, at least one second: the worker's interval, and the jobs' too. */
+    static Duration workerEvery(IntegrationProperties properties) {
         Duration every = properties.getWorker().getEvery();
         if (every == null || every.compareTo(Duration.ofSeconds(1)) < 0) {
             throw new IntegrationConfigException(List.of(IntegrationProperties.PREFIX + ".worker.every: at least 1s"));
         }
-        return new IntegrationWorker(callbacks.getIfUnique(), credentials.getIfUnique(), every, properties.getCallbacks().getKeepFinished(),
-                clock.getIfAvailable(Clock::systemUTC));
+        return every;
     }
 
     @Bean
