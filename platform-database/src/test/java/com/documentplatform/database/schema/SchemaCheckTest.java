@@ -188,12 +188,22 @@ class SchemaCheckTest {
         assertTrue(r.userTooPowerful());
     }
 
+    /** A superuser is a member of every role, so it counts as owning every table, as monitoring's check says. */
+    @Test
+    void aSuperuserOwnsEveryTable() {
+        Pg db = atVersion(2);
+        SchemaCheck.Result r = check().dmlOnly().verify(db.user("alter role {u} superuser"));
+        assertEquals(List.of("tst_item", "tst_item_change", "tst_schema_version"), r.ownedTables());
+        assertTrue(r.userTooPowerful());
+    }
+
     @Test
     void aDatabaseThatCannotBeReachedIsCheckFailedWithTheSqlStateOnly() {
         Pg db = atVersion(2);
         DataSource wrong = db.login(db.userName() + "_nobody", "not-the-password");
         SchemaCheck.Failed f = fails(check(), wrong);
         assertEquals(TST_CHECK_FAILED, f.code());
+        assertNull(f.getCause(), "a driver message can name the host, port and login");
         assertTrue(f.getMessage().matches("Test tables could not be checked: the database could not be reached or "
                 + "refused the check \\(SQL state [0-9A-Z]{5}\\)\\."), f.getMessage());
     }
