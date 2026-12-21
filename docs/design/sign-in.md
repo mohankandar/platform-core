@@ -30,6 +30,10 @@ Owner of the work: session A. Written 2026-12-20 / 21.
   16 MUST, 16 SHOULD, none changing the architecture) is folded in, every item. Where each one is answered:
   section 23's last table. Also: LDAP DNs and SAML values shaped like paths count as names (section 14, pending
   owner question 12). Estimates revised in section 25.
+- **Owner, 2026-12-21 09:12:** server-side sessions approved in principle; implementation not authorised. The
+  estimates are reconciled into one authoritative set (section 25; section 4 still said 57–85, and the brief quoted
+  revision 3's 82–125), and section 27 adds the delivery proposal: milestones, real session capacity, elapsed days and
+  the minimum for the first commercial customer.
 
 ## Contents
 
@@ -59,6 +63,7 @@ Owner of the work: session A. Written 2026-12-20 / 21.
 24. What goes in platform-core and what in the app
 25. **Estimates**: by component, reuse, mandatory and optional, phases, person and elapsed days
 26. Questions
+27. **Delivery proposal**: milestones, prerequisites, capacity, elapsed time, the first customer
 
 Facts marked **(verified)** were read on 2026-12-20 from the libraries' own POMs or jars, or from the code (platform-core
 `next`, the first app's `next`). **(not verified)** marks what still needs checking. Versions: Spring Boot 4.2.0's BOM
@@ -181,8 +186,8 @@ What a signed-in person may do (roles, permissions, document rules, workflows) s
 | **Frozen scope** | Changes the browser flow (`auth.ts`): it becomes smaller, not larger | Keeps the browser flow, but adds a token issuer the app must then run for ever |
 | **What we must build and keep** | Session wiring and two chains; no keys, no JWKS, no token store | Authorization Server wiring, a hashed authorisation store, refresh-token reuse detection, signing keys in Vault with rotation and withdrawal drills, a JWKS, then a BFF anyway for cookies |
 | **Security** | No token in the browser. A database copy holds live session IDs until they expire (section 7: stored as hashes where Spring Session allows, else the DML-only user and short idle time) | Tokens in the browser until the BFF step; a stolen signing key forges any token |
-| **Effort, implementation** | **57–85 person-days** (section 25) | about **60–89** without cookies, **66–99** with the BFF step that sessions give from the start |
-| **Effort, hardening** | **25–40** | about **28–45** (key rotation and withdrawal drills, token attacks) |
+| **Effort, implementation** | **68–99 person-days** (section 25, the authoritative numbers) | about **69–100** without cookies, **75–110** with the BFF step that sessions give from the start |
+| **Effort, hardening** | **27–43** | about **30–48** (key rotation and withdrawal drills, token attacks) |
 | **Upkeep** | Spring Session's tables and one setting; no key ceremonies | Signing keys, JWKS rotation, the authorisation server's upgrades and advisories |
 
 **Recommendation: server-side sessions.**
@@ -995,40 +1000,76 @@ The reuse column is what each component builds on; nothing there is rebuilt.
 **Altogether: 95–142 person-days** (implementation 68–99, hardening 27–43). Revision 4 added 13–17 for E's
 security read, MUSTs and SHOULDs together (implementation +11–14, hardening +2–3).
 
-### Phases, each shippable
+### The authoritative numbers (revision 4, reconciled for the owner 2026-12-21 09:12)
 
-| Phase | What ships | Components | Implementation | Hardening |
-|---|---|---|---|---|
-| **1. Sessions with OIDC** | Server-side sessions with OIDC (Entra, Okta), machines on their own chain, role separation, audit; replaces today's sign-in | C1–C7, the OIDC part of C11, C12, C13 part | 41–59 | 16–25 |
-| **2. LDAP / AD and local accounts** | directories, local accounts with MFA, emergency administrator, local support accounts for windows | C8, C9, C11 part, C13 part | 16–23 | 6–10 |
-| **3. SAML** | SAML customers (AD FS and others) | C10, C11 part, C13 part | 11–17 | 5–8 |
+**This table is the one set of estimates. Every other figure in this note, section 4 and section 27 included, is derived
+from it.** The figures earlier revisions gave are only in "How the total moved", marked superseded.
 
-### Elapsed days with our five sessions
-
-Phases 2 and 3 depend only on C2 (the interface), so they run in parallel with phase 1 on their own sessions:
-
-- one session on C1–C3;
-- one on C4–C7;
-- one on SAML;
-- one on LDAP and local accounts;
-- the app's session on C5, C11 and C12;
-- looks are shared out.
-
-**The critical path is phase 1:**
-
-| Step | Elapsed working days |
+| | Person-days |
 |---|---|
-| C1 and C2 | 7–10 |
-| C3 and C4 in parallel | 8–12 |
-| The app's frontend | 2–3 |
-| Phase 1 hardening tail (interoperability, several instances, clean install, revision-4 attacks) | 5–8 |
-| **Phase 1** | **22–33** |
+| Implementation (C1–C13 above) | **68–99** |
+| Hardening and production readiness (above) | **27–43** |
+| **Total, mandatory** | **95–142** |
+| Optional (not in the total) | 15–22 |
 
-Phases 2 and 3 then need their own interoperability and hardening: **6–9 more** elapsed days.
-**All three: about 28–42 elapsed working days**, if looks are turned round the same day and nothing urgent stops
-the sessions.
+The same total split by delivery milestone (section 27 defines M1–M5):
 
-### What the pre-production rule removed (owner 2026-12-21 01:36)
+| Milestone | Implementation | Hardening | Total |
+|---|---|---|---|
+| M1 Sessions with OIDC, on premises | 37–51 | 17–25 | **54–76** |
+| M2 Local accounts and break-glass | 11–16 | 1–2 | **12–18** |
+| M3 LDAP / Active Directory | 6–9 | 2–3 | **8–12** |
+| M4 SAML 2.0 | 10–17 | 6–11 | **16–28** |
+| M5 Hosted service (only when it is built) | 4–6 | 1–2 | **5–8** |
+| **All** | **68–99** | **27–43** | **95–142** |
+
+How each component's days are split between the milestones:
+
+| Component | Days | M1 | M2 | M3 | M4 | M5 |
+|---|---|---|---|---|---|---|
+| C1 schema | 5–7 | 4–5 | 0–1 | | | 1 (operator connection in the key) |
+| C2 interface | 2–3 | 2–3 | | | | |
+| C3 browser session | 8–12 | 7–10 | | | 0–1 (SAML pre-login cookie) | 1 (per-request host check) |
+| C4 OIDC | 5–7 | 5–7 | | | | |
+| C5 machine chain | 3–4 | 3–4 | | | | |
+| C6 role separation | 6–9 | 4–6 | 1 (local support accounts) | | | 1–2 (operator connection) |
+| C7 audit | 4–5 | 4–5 | | | | |
+| C8 LDAP | 5–7 | | | 5–7 | | |
+| C9 local accounts | 7–10 | | 7–10 | | | |
+| C10 SAML | 8–13 | | | | 8–13 | |
+| C11 the app's screens | 10–15 | 5–7 | 2–3 | 1 | 1–2 | 1–2 (customer choice) |
+| C12 the app's frontend | 2–3 | 2–3 | | | | |
+| C13 guides | 3–4 | 1 | 1 | 0–1 | 1 | |
+| **Implementation** | **68–99** | **37–51** | **11–16** | **6–9** | **10–17** | **4–6** |
+
+| Hardening part | Days | M1 | M2 | M3 | M4 | M5 |
+|---|---|---|---|---|---|---|
+| Negative security suite | 10–15 | 6–8 | 1–2 | 1 | 1–2 | 1–2 |
+| Interoperability | 5–8 | 2–3 (Entra ID, Okta) | | 1–2 (AD, OpenLDAP) | 2–3 (AD FS or another IdP) | |
+| Several instances, failover, load, key service down | 3–5 | 3–5 | | | | |
+| SAML certificate and SP key rotation drill | 1–2 | | | | 1–2 | |
+| Clean install and release rollback | 1–2 | 1–2 | | | | |
+| Air-gapped install proof | 2–3 | 2–3 | | | | |
+| Threat model review by an independent session, fixes | 3–5 | 2–3 | | | 1–2 | |
+| Supply chain | 2–3 | 1 (SBOM, dependency check) | | | 1–2 (repository filter, OpenSAML licence) | |
+| **Hardening** | **27–43** | **17–25** | **1–2** | **2–3** | **6–11** | **1–2** |
+
+**Not in these numbers:** an external penetration test before the first customer goes live (parked in the backlog
+for exactly that point; a vendor would cost money, so it is the owner's call); the owner's review time; the D-053
+clarification and 1.4.1 (prerequisites, section 27).
+
+### How the total moved (superseded figures, kept only to explain the change)
+
+| When | Implementation | Hardening | Total | Why |
+|---|---|---|---|---|
+| Revision 3, before the pre-production rule (`ccb5729`) | 60–90 | 27–43 | 87–133 | – |
+| Revision 3, after the rule (`74e618d`) | 57–85 | 25–40 | 82–125 | compatibility layers removed (below) |
+| **Revision 4 (`12d5195` and later): current** | **68–99** | **27–43** | **95–142** | E's security read: +11–14 implementation, +2–3 hardening |
+
+The owner's brief of 2026-12-21 quoted 82–125, the revision-3 figure; revision 4 had replaced it. Section 4 also
+still said 57–85 until this reconciliation.
+
+**What the pre-production rule removed (owner 2026-12-21 01:36):**
 
 | Dropped | Only there for | Saving |
 |---|---|---|
@@ -1038,28 +1079,11 @@ the sessions.
 | The migration rehearsal on a copy of a real installation, and the mode-switch rollback drill | the same | hardening 3–5 days, replaced by a clean-install and release-rollback proof of 1–2 |
 | Revision 3's owner question 12 (the rollback window; question 12 is now a different one) | the same | – |
 
-**Kept, because a real dependency or a security requirement needs them:**
+**Kept, because a real dependency or a security requirement needs them:** the machine chain on its own routes
+(push-API intake and the scan bridge exist today); role separation and vendor support windows; the D-048 audit;
+permanent group IDs (D-053); D-046's one-customer key; a release rollback from backup.
 
-- the machine chain on its own routes (push-API intake and the scan bridge exist today);
-- role separation and vendor support windows;
-- the D-048 audit;
-- permanent group IDs (D-053; the platform part is C's fix);
-- D-046's one-customer key;
-- a release rollback from backup.
-
-| | Before the rule (rev 3, `ccb5729`) | After the rule (rev 3, `74e618d`) |
-|---|---|---|
-| Implementation | 60–90 | **57–85** |
-| Hardening | 27–43 | **25–40** |
-| **Total** | 87–133 | **82–125** |
-| Phase 1 (implementation + hardening) | 35–53 + 16–25 | **32–48 + 14–22** |
-| Elapsed, phase 1 | 20–32 | **18–28** |
-| Elapsed, all three phases | 25–40 | **23–36** |
-| Embedded server for comparison (implementation; hardening) | 62–92 / 68–102 with BFF; 30–48 | 60–89 / 66–99 with BFF; 28–45 |
-
-Revision 4 then added E's security read on top of the right-hand column; the tables above carry its numbers.
-
-### Embedded authorisation server, for comparison
+### Embedded authorisation server, for comparison (same basis as the authoritative numbers)
 
 | | Implementation | Hardening |
 |---|---|---|
@@ -1071,9 +1095,9 @@ How that comparison is reached:
 - **Implementation:** C3 is replaced by the server's wiring, which is 10–15 days: hashed store, reuse detection, Vault
   signing, JWKS. C12 shrinks to the issuer change. Adding the BFF step later costs 6–10 days.
 - **Hardening:** key rotation and withdrawal drills and token attacks add about 3–5 days.
-- **Revision 4:** E's items that are not about the session cookie (role separation, group IDs, SAML, LDAP, OIDC
-  mix-up and logout, the machine audience, the audit) apply to an embedded server just as much: +9–11 implementation
-  and +2–3 hardening there too. Only C3's session items (+2–3) are specific to this design.
+- **E's security read:** the items that are not about the session cookie (role separation, group IDs, SAML, LDAP, OIDC
+  mix-up and logout, the machine audience, the audit) apply to an embedded server just as much. Only C3's session
+  items (+2–3) are specific to this design.
 - **Elapsed:** about 3–6 days more, on the critical path.
 
 ## 26. Questions (owner)
@@ -1104,5 +1128,117 @@ How that comparison is reached:
 12. **LDAP DNs and SAML values shaped like paths count as names** (D-053): never stored, granted or matched; LDAP
     group DNs are resolved to their IDs at sign-in, and a SAML connection must send IDs (section 14)?
     *Recommendation: yes.*
+
+## 27. Delivery proposal: milestones, capacity, elapsed time, the first customer
+
+**Owner 2026-12-21 09:12:** server-side sessions are approved **in principle**; **implementation is not authorised**.
+This section is the proposal for when it is. No security requirement is removed: every item of sections 7–16 is in
+a milestone, and a milestone ships only with its own hardening.
+
+### 27.1 The milestones, each usable on its own
+
+| Milestone | What a customer can do when it ships | Contents | Person-days (section 25) | Depends on |
+|---|---|---|---|---|
+| **M1 Sessions with OIDC, on premises** | Sign in through Entra ID, Okta or any OIDC system with permanent group IDs; server-side sessions; machines on their own chain; role kinds and support windows (a guest of the customer's directory, by immutable ID); the sign-in audit. **Replaces today's sign-in.** | C1–C7 (on-premises parts), C11 OIDC forms, login page and windows, C12, C13 part; M1 hardening | **54–76** | the prerequisites (27.2) |
+| **M2 Local accounts and break-glass** | People without a usable directory; the emergency administrator; the window's own local support account (section 14's default) | C9, C1 / C6 / C11 / C13 parts | **12–18** | M1 |
+| **M3 LDAP / Active Directory** | Sign in against AD or another directory, group DNs resolved to permanent IDs | C8, C11 LDAP form, C13 part | **8–12** | C2 for the build, M1 for shipping |
+| **M4 SAML 2.0** | AD FS and other SAML systems, SP entity ID and ACS per connection, login CSRF cookie | C10, C3 / C11 / C13 parts | **16–28** | C2 for the build, M1 for shipping; the restricted OpenSAML repository |
+| **M5 Hosted service** | Several customers on one installation: the operator connection inside the one-key rule, the per-request host check, the customer choice on the login page | C1 / C3 / C6 / C11 parts; cross-customer suite | **5–8** | M1, and a hosted service, which does not exist: the app has no hosted mode and its setup refuses a second customer |
+
+M1–M4 are version 1 (owner 2026-12-20 09:57: LDAP/AD, SAML and local accounts are version 1 picks). M5 waits for the
+hosted service. The hosted-only requirements (E A4, E C4, question 2) cannot be met or exploited on an installation
+with one customer and no operator connection; they ship before the first hosted customer, never after.
+
+### 27.2 Prerequisites, before M1 starts
+
+1. **The owner's yes to implement** (today: in principle only).
+2. **D-053 clarified** (owner 2026-12-21 09:13): E's provenance work and the documented trust boundary for permanent
+   group IDs. Section 14 builds on it; the group-ID rules change if it changes.
+3. **1.4.1 released or decided** (D-046): M1's one-key index is the lasting form of its guards.
+4. **The app's role list with kinds signed off** (section 14, E A3), before C6 starts.
+5. **Entra ID and Okta developer tenants** for M1's interoperability and question 5 (Okta group IDs). Free tiers are
+   expected but not verified; anything paid goes to the owner.
+6. **The owner's answers that change M1:** questions 4, 5, 8, 10, 11 and 12. Questions 2 and 6 are not needed for
+   M1.
+7. **Laptop time:** the load test (owner 09:13, item 4) runs on the same laptop's CPU and GPU. Its long runs are
+   booked overnight in `MERGE-SLOT.md`, or the elapsed days below grow by the hours they hold.
+
+Before the first customer goes live, also: the penetration test (backlog; external is the owner's call) and the
+install guide's sign-in steps proven on a clean machine (M1 hardening).
+
+### 27.3 Real capacity
+
+- **Five sessions.** A, C, D and E work in platform-core; B works in the app. Each does one thing at a time.
+- **Ownership:** A owns the identity sign-in modules. Others build in them only when the design chat assigns it, as D
+  did for the SAML and LDAP test sign-ins.
+- **Looks:** A ↔ C and D ↔ E; E also verifies every security piece independently. A look comes back the same day, but
+  each pull request on the critical path costs 0.5–1 day of turnaround and rework.
+- **The laptop:** one heavy local job at a time (`MERGE-SLOT.md`, CPU and GPU). Sessions run only their changed
+  modules' tests locally (5–25 minutes for the identity modules); the full verify runs on GitHub. With four sessions
+  building identity modules at once, waiting for the slot adds about 10 %.
+- **Other work does not stop:** the owner's 09:13 priorities (D-053 clarification, release readiness, the app's
+  integration preparation, installation validation, performance measurements) and each session's 1.5.0 / 1.6.0
+  modules. So two cases are planned:
+  - **Focused:** sign-in is the main work, about 80 % of A, C, D and E, and of B while M1's app work runs;
+  - **Shared:** about 50 % of each.
+
+### 27.4 Who builds what (focused case), and the critical path
+
+| Session | M1 work, in order | Person-days | Then |
+|---|---|---|---|
+| **A** | C2 interface; C3 browser session; the support-window part of C6; its share of C13 | 11–16 | M2 (C9 local accounts, emergency administrator) |
+| **C** | C1 schema; C4 OIDC; the grant-store part of C6 (role kinds, refusals, ID form) | 11–15 | M1 hardening: several instances, clean install |
+| **E** | C7 audit; the platform helper of C5; then the negative suite, written against each piece as it lands | 5–7, then 6–8 | M4's negative tests; independent verification throughout |
+| **D** | M3 (C8 LDAP), from the day C2 lands; then M1's Entra and Okta interoperability | 5–7, then 2–3 | M4 (C10 SAML) |
+| **B** | C5 app routes; C11 OIDC forms, login page and windows; C12 frontend, from the day C3's `/api/session` and C4's connection model are fixed (about day 5) | 9–12 | C11 parts for M2–M4 |
+
+E builds C7, so D looks at it, and E's independent verification of C7 is replaced by C's.
+
+**M1's critical path** is A's lane (C2 → C3 → windows), with B's lane close behind:
+
+| Step | Elapsed working days, focused |
+|---|---|
+| A's lane, 11–16 person-days at 80 % | 14–20 |
+| Looks and rework on its three pull requests | 2–3 |
+| Waiting for the laptop slot | 1–2 |
+| **M1 code complete** | **17–25** |
+| M1 hardening still open at that point (much of the negative suite and the interoperability run alongside), shared by A, C, D and E | 4–6 |
+| Fix and re-verify round (E) | 2–3 |
+| **M1 shippable** | **23–34** |
+
+B's lane ends at about day 17–22 (start about day 5, 9–12 person-days at 80 %, looks): close to A's. **If B stays at
+about 50 % because of the app's other work, B's lane ends at about day 24–31 and becomes the critical path: M1
+shippable at about 28–37.** B's time during M1 is the first thing to protect.
+
+### 27.5 Elapsed working days per milestone
+
+| Milestone | Focused | Shared | How |
+|---|---|---|---|
+| M1 | **23–34** (28–37 with B at 50 %) | **35–53** | critical path above; shared = A's lane at 50 % (22–32), looks 3–4, slot 1–2, the remaining hardening 6–10 and the fix round 3–5 |
+| M3 LDAP | ready with M1 | ready with M1 | D builds it from about day 3 (6–9 elapsed plus looks, done about day 11–15); its hardening after M1's interoperability |
+| M2 local accounts | about day 32–47 | about day 50–73 | A, 11–16 person-days, from M1 code complete, plus looks; B's screens alongside. Started by C instead (free about 3 days earlier), it ends about 3 days sooner |
+| M4 SAML | about day 30–44 | about day 46–67 | D after LDAP and M1's interoperability: 10–16 elapsed plus looks; then its hardening with E (6–11 person-days) |
+| **Version 1 sign-in (M1–M4)** | **about 32–47** | **about 50–73** | M2 or M4 is last; they end about together |
+| M5 hosted | 7–11 after it is asked for | 11–17 | one session, 5–8 person-days, plus a look |
+
+### 27.6 The minimum for the first commercial customer
+
+**The first customer is on premises:** the app has no hosted mode, and its setup refuses a second customer. So:
+
+- **Always:** M1 with its hardening, and the prerequisites of 27.2, including the penetration test before go-live.
+- **Plus the customer's own login system**, if it does not speak OIDC with permanent group IDs: M3 for AD or LDAP
+  (ready with M1, about 23–34 working days in all, focused), or M4 for SAML only (about 30–44).
+- **Not needed for the first customer:**
+  - M5: no hosted service;
+  - M2, when the customer has a directory. A broken login connection is recovered on the server with the setup
+    command that exists today (`setup identity rollback-login-connection`). Vendor support uses a guest window under
+    section 14's rules. M2 is still version 1 and follows M1.
+- **Nothing in M1 is optional for the first customer:** role separation, support windows, the audit, permanent group
+  IDs, the machine chain and every revision-4 item for an installation with one customer are in it.
+
+**Recommendation:** ask the first customer now which login system they use. If it is Entra ID, Okta, or AD FS with
+OIDC, the minimum is M1: about 23–34 working days (focused, 28–37 if B stays at about 50 %) after the owner's yes and
+the prerequisites; about 35–53 if every session is shared. If it is AD over LDAP only, M3 adds nothing to the elapsed
+time. If it is SAML only, plan for about 30–44 (focused).
 
 No code, schema, version or library was added for this note.
