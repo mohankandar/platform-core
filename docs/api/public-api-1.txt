@@ -2450,6 +2450,24 @@ com.documentplatform.identity.signin.OidcTestSignIn field static java.time.Durat
 com.documentplatform.identity.signin.OidcTestSignIn method com.documentplatform.identity.signin.TestReport run[java.net.URI, java.lang.String, com.documentplatform.identity.signin.TestSignIn, boolean]
 com.documentplatform.identity.signin.OidcTestSignIn new [com.documentplatform.identity.signin.IssuerFetch, java.time.Clock]
 com.documentplatform.identity.signin.OidcTestSignIn type class final extends java.lang.Object implements []
+com.documentplatform.identity.signin.SamlTarget method com.documentplatform.identity.signin.SamlTarget withPinnedCertificate[java.lang.String]
+com.documentplatform.identity.signin.SamlTarget method java.lang.String entityId[]
+com.documentplatform.identity.signin.SamlTarget method java.lang.String groupsAttribute[]
+com.documentplatform.identity.signin.SamlTarget method java.lang.String toString[]
+com.documentplatform.identity.signin.SamlTarget method java.util.Optional<byte[]> metadata[]
+com.documentplatform.identity.signin.SamlTarget method java.util.Optional<java.lang.String> pinnedCertificate[]
+com.documentplatform.identity.signin.SamlTarget method java.util.Optional<java.net.URI> address[]
+com.documentplatform.identity.signin.SamlTarget method static com.documentplatform.identity.signin.SamlTarget fetched[java.net.URI, java.lang.String, java.lang.String]
+com.documentplatform.identity.signin.SamlTarget method static com.documentplatform.identity.signin.SamlTarget given[byte[], java.lang.String, java.lang.String]
+com.documentplatform.identity.signin.SamlTarget type class final extends java.lang.Object implements []
+com.documentplatform.identity.signin.SamlTestSignIn field static int MAX_METADATA_BYTES
+com.documentplatform.identity.signin.SamlTestSignIn field static java.lang.String GROUPS_ATTRIBUTE_NOT_LISTED
+com.documentplatform.identity.signin.SamlTestSignIn field static java.lang.String SIGNED_BY_ITSELF
+com.documentplatform.identity.signin.SamlTestSignIn field static java.lang.String UNSIGNED
+com.documentplatform.identity.signin.SamlTestSignIn method com.documentplatform.identity.signin.TestReport test[com.documentplatform.identity.signin.SamlTarget, boolean]
+com.documentplatform.identity.signin.SamlTestSignIn method com.documentplatform.identity.signin.TestReport test[com.documentplatform.identity.signin.SamlTarget]
+com.documentplatform.identity.signin.SamlTestSignIn new [com.documentplatform.identity.signin.IssuerFetch, java.time.Clock]
+com.documentplatform.identity.signin.SamlTestSignIn type class final extends java.lang.Object implements []
 com.documentplatform.identity.signin.TestReport method boolean equals[java.lang.Object]
 com.documentplatform.identity.signin.TestReport method boolean passed[]
 com.documentplatform.identity.signin.TestReport method boolean tokenChecked[]
@@ -2467,6 +2485,12 @@ com.documentplatform.identity.signin.TestReport$Code field static com.documentpl
 com.documentplatform.identity.signin.TestReport$Code field static com.documentplatform.identity.signin.TestReport$Code IDN_TEST_GROUPS_CLAIM_MISSING
 com.documentplatform.identity.signin.TestReport$Code field static com.documentplatform.identity.signin.TestReport$Code IDN_TEST_ISSUER_UNREACHABLE
 com.documentplatform.identity.signin.TestReport$Code field static com.documentplatform.identity.signin.TestReport$Code IDN_TEST_KEYS_MISSING
+com.documentplatform.identity.signin.TestReport$Code field static com.documentplatform.identity.signin.TestReport$Code IDN_TEST_SAML_CERTIFICATE_EXPIRED
+com.documentplatform.identity.signin.TestReport$Code field static com.documentplatform.identity.signin.TestReport$Code IDN_TEST_SAML_ENTITY_ID_MISMATCH
+com.documentplatform.identity.signin.TestReport$Code field static com.documentplatform.identity.signin.TestReport$Code IDN_TEST_SAML_METADATA_INVALID
+com.documentplatform.identity.signin.TestReport$Code field static com.documentplatform.identity.signin.TestReport$Code IDN_TEST_SAML_METADATA_UNREACHABLE
+com.documentplatform.identity.signin.TestReport$Code field static com.documentplatform.identity.signin.TestReport$Code IDN_TEST_SAML_SIGNATURE_INVALID
+com.documentplatform.identity.signin.TestReport$Code field static com.documentplatform.identity.signin.TestReport$Code IDN_TEST_SAML_SSO_NOT_HTTPS
 com.documentplatform.identity.signin.TestReport$Code field static com.documentplatform.identity.signin.TestReport$Code IDN_TEST_TOKEN_ISSUER
 com.documentplatform.identity.signin.TestReport$Code field static com.documentplatform.identity.signin.TestReport$Code IDN_TEST_TOKEN_SIGNATURE
 com.documentplatform.identity.signin.TestReport$Code field static com.documentplatform.identity.signin.TestReport$Code IDN_TEST_TOKEN_UNREADABLE
