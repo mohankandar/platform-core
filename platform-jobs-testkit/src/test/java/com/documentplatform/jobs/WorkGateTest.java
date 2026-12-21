@@ -121,6 +121,16 @@ class WorkGateTest {
     }
 
     @Test
+    void oneObjectMayBeBothKindsUnderOneName() {
+        ManualGate both = new ManualGate("intake-paused");
+        WorkGate g = WorkGate.of(List.of(both), List.of(both), Duration.ZERO, clock);
+        assertEquals(Set.of("intake-paused"), g.conditions());
+        both.closeFor(ENTITY);
+        assertTrue(g.check().open());
+        assertFalse(g.check(ENTITY).open());
+    }
+
+    @Test
     void aChangeIsLoggedOnceEachWay() {
         try (LogCapture log = new LogCapture(CachingGate.class)) {
             WorkGate g = gate(Duration.ZERO);

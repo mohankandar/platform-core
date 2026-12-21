@@ -6,6 +6,7 @@ import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
@@ -35,18 +36,18 @@ final class CachingGate implements WorkGate {
         if (cacheFor.isNegative() || cacheFor.compareTo(LONGEST_CACHE) > 0) {
             throw new JobException(JobCode.JOB_SETTINGS_INVALID, "the gate's cache time must be 0 to 10 minutes");
         }
-        Set<String> seen = new LinkedHashSet<>();
+        Map<String, Object> seen = new LinkedHashMap<>();
         List<Kept> app = new ArrayList<>();
         for (Condition c : conditions) {
-            app.add(new Kept(checked(c.name(), seen), c, cacheFor, clock));
+            app.add(new Kept(checked(c.name(), c, seen), c, cacheFor, clock));
         }
         List<KeptPerEntity> perEntity = new ArrayList<>();
         for (EntityCondition c : entityConditions) {
-            perEntity.add(new KeptPerEntity(checked(c.name(), seen), c, cacheFor, clock));
+            perEntity.add(new KeptPerEntity(checked(c.name(), c, seen), c, cacheFor, clock));
         }
         this.conditions = List.copyOf(app);
         this.entityConditions = List.copyOf(perEntity);
-        this.names = Set.copyOf(seen);
+        this.names = Set.copyOf(seen.keySet());
     }
 
     private CachingGate(List<Kept> conditions, List<KeptPerEntity> entityConditions) {
@@ -58,12 +59,14 @@ final class CachingGate implements WorkGate {
         this.names = Set.copyOf(n);
     }
 
-    private static String checked(String name, Set<String> seen) {
+    /** The name, if of its form and not used by another condition (one object may be both kinds under one name). */
+    private static String checked(String name, Object condition, Map<String, Object> seen) {
         if (name == null || !NAME.matcher(name).matches()) {
             throw new JobException(JobCode.JOB_NAME_INVALID, "a work-gate condition is named \"" + safe(name)
                     + "\"; a name is 1 to 64 lower-case letters, digits, dots and dashes");
         }
-        if (!seen.add(name)) {
+        Object before = seen.putIfAbsent(name, condition);
+        if (before != null && before != condition) {
             throw new JobException(JobCode.JOB_NAME_INVALID, "two work-gate conditions are named " + name);
         }
         return name;

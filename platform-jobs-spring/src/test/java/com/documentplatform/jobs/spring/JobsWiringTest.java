@@ -166,7 +166,8 @@ class JobsWiringTest {
         EraseGuard guard = new EraseGuard(new EraseLog(new InMemoryEraseLogStore(), Clock.systemUTC()),
                 new InMemoryErasePosition(), Clock.systemUTC());
         ManualGate own = new ManualGate("intake-paused");
-        run.withBean(EraseGuard.class, () -> guard)
+        run.withPropertyValues("platform.jobs.gate-cache=0s")
+                .withBean(EraseGuard.class, () -> guard)
                 .withBean(LicenceService.class, JobsWiringTest::licence)
                 .withBean("own", WorkGate.Condition.class, () -> own)
                 .run(c -> {
