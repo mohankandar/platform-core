@@ -43,7 +43,9 @@ public final class IdentityAdmissionException extends RuntimeException implement
         /** The grants or the ACTIVE entities could not be read from the product's store. */
         POLICY_UNAVAILABLE,
         /** A machine identity is bound to no entity, or to more than one. */
-        MACHINE_BINDING_NOT_UNIQUE
+        MACHINE_BINDING_NOT_UNIQUE,
+        /** More than one customer's ACTIVE login connection matches the verified token's connection key. */
+        CONNECTION_NOT_UNIQUE
     }
 
     private final Reason reason;

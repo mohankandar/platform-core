@@ -5,7 +5,9 @@ import com.documentplatform.identity.IdentityConnectionStatus;
 import com.documentplatform.identity.OidcConnectionBinding;
 import com.documentplatform.identity.OidcConnectionBindingResolver;
 import com.documentplatform.identity.admission.ActiveEntityCandidates;
+import com.documentplatform.identity.admission.ConnectionCustomers;
 import com.documentplatform.identity.admission.ConnectionKey;
+import com.documentplatform.identity.admission.CustomerEntities;
 import com.documentplatform.identity.admission.EntityGroupGrants;
 import com.documentplatform.identity.admission.EntityId;
 import com.documentplatform.identity.admission.MachineEntityBindings;
@@ -659,6 +661,53 @@ public final class InMemoryIdentityStore implements EntityStore, LoginConnection
             }
             return Set.copyOf(out);
         };
+    }
+
+    /** The lookups of {@code ConnectionCustomerAdmission} for one product, with the same rules as Postgres. */
+    public ConnectionCustomersLookup connectionCustomers(String productCode) {
+        return new ConnectionCustomersLookup(LoginConnection.requireProductCode(productCode));
+    }
+
+    /** Customers per connection key and a customer's ACTIVE entities, as {@code PostgresConnectionCustomers}. */
+    public final class ConnectionCustomersLookup implements ConnectionCustomers, CustomerEntities {
+
+        private final String productCode;
+
+        private ConnectionCustomersLookup(String productCode) {
+            this.productCode = productCode;
+        }
+
+        @Override
+        public Set<String> customersOf(ConnectionKey key) {
+            if (key == null || key.issuer() == null || key.providerId() == null || key.providerId().isBlank()
+                    || key.audience() == null || key.audience().isBlank()) {
+                return Set.of();
+            }
+            Set<String> out = new java.util.TreeSet<>();
+            synchronized (InMemoryIdentityStore.this) {
+                for (LoginConnection c : connections.values()) {
+                    if (c.status() == IdentityConnectionStatus.ACTIVE && c.productCode().equals(productCode)
+                            && c.providerId().equals(key.providerId())
+                            && c.issuer().toString().equals(key.issuer().toString())
+                            && c.apiAudience().equals(key.audience())) {
+                        out.add(c.tenantId());
+                    }
+                }
+            }
+            return Set.copyOf(out);
+        }
+
+        @Override
+        public Set<EntityId> entitiesOf(String tenantId) {
+            if (tenantId == null || tenantId.isBlank()) return Set.of();
+            Set<EntityId> out = new LinkedHashSet<>();
+            synchronized (InMemoryIdentityStore.this) {
+                for (EntityRecord e : entities.values()) {
+                    if (e.tenantId().equals(tenantId) && e.status() == EntityStatus.ACTIVE) out.add(e.entity());
+                }
+            }
+            return Set.copyOf(out);
+        }
     }
 
     public final class Lookup implements ActiveEntityCandidates, EntityGroupGrants, PlatformGroupGrants,
