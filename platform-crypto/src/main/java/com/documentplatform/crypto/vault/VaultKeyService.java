@@ -294,6 +294,15 @@ public final class VaultKeyService implements KeyService {
         return rotate(wrappingKeyName(customer));
     }
 
+    /** {@code POST keys/<name>/config} with {@code min_decryption_version} only; needs the raise policy's login. */
+    @Override
+    public void raiseLowestUsable(KeyScope scope, int version) {
+        String name = wrappingKeyName(scope);
+        VaultClient.Reply r = vault.call("POST", "/v1/" + mount + "/keys/" + name + "/config",
+                VaultJson.write(Map.of("min_decryption_version", version)));
+        check(r, name, "raising the lowest version of key " + name);
+    }
+
     private int rotate(String name) {
         VaultClient.Reply r = vault.call("POST", "/v1/" + mount + "/keys/" + name + "/rotate", null);
         check(r, name, "rotating key " + name);

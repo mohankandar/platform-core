@@ -275,6 +275,16 @@ public interface KeyService {
     }
 
     /**
+     * Switches off the wrapping key's versions below {@code version} (Vault: {@code min_decryption_version}). Only
+     * {@link com.documentplatform.crypto.versions.KeyVersionRaise} calls it, after its checks; a key service whose login
+     * may not do it refuses with {@link CryptoError#CRYPTO_PERMISSION_DENIED}. Not offered by default.
+     */
+    default void raiseLowestUsable(KeyScope scope, int version) {
+        throw new CryptoException(CryptoError.CRYPTO_PERMISSION_DENIED, "key service " + id()
+                + " cannot raise a key's lowest usable version");
+    }
+
+    /**
      * The entity named in front of {@code wrapped} when it is the scope's own; null for data under the customer's key.
      * {@link CryptoError#CRYPTO_WRONG_ENTITY} for another entity, or any entity under the customer's scope.
      */

@@ -89,6 +89,21 @@ public final class InMemoryKeyService implements KeyService {
         }
     }
 
+    @Override
+    public void raiseLowestUsable(KeyScope scope, int version) {
+        if (scope.isEntity()) {
+            Keys k = entityKeys(scope.customer(), scope.entity().orElseThrow());
+            synchronized (k) {
+                if (version < 1 || version > k.versions.size()) {
+                    throw new IllegalArgumentException("No such version");
+                }
+                k.lowestUsable = version;
+            }
+        } else {
+            setLowestUsable(scope.customer(), version);
+        }
+    }
+
     /** Adds a version to the customer's fingerprint key (rotating it is rare: stored fingerprints must be redone). */
     public int rotateFingerprintKey(CustomerId customer) {
         return add(keys(fingerprinting, customer, "fingerprint"));

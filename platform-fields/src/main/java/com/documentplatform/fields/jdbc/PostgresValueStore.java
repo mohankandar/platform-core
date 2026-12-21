@@ -42,7 +42,7 @@ import static com.documentplatform.fields.jdbc.Sql.ts;
 public final class PostgresValueStore implements ValueStore {
 
     private static final String RECORD = "r.record_uuid, r.customer_id, r.entity_uuid, r.product_code, r.record_type, "
-            + "r.record_id, r.identity, r.envelope, r.version, r.created_at, r.updated_at";
+            + "r.record_id, r.identity, r.envelope, r.version, r.created_at, r.updated_at, r.wrap_entity, r.wrap_version";
     private static final int ATTEMPTS = 5;
 
     private final Db db;
@@ -144,8 +144,8 @@ public final class PostgresValueStore implements ValueStore {
             Inserted done = db.write("store a new record", c -> {
                 try (PreparedStatement ps = c.prepareStatement("""
                         insert into fld_record (record_uuid, customer_id, entity_uuid, product_code, record_type,
-                            record_id, identity, envelope, version, created_at, updated_at)
-                        values (?, ?, ?, ?, ?, ?, ?, ?, 1, ?, ?) on conflict do nothing""")) {
+                            record_id, identity, envelope, version, created_at, updated_at, wrap_entity, wrap_version)
+                        values (?, ?, ?, ?, ?, ?, ?, ?, 1, ?, ?, ?, ?) on conflict do nothing""")) {
                     RecordRef ref = record.ref();
                     ps.setObject(1, record.id());
                     ps.setObject(2, record.customer());
@@ -157,10 +157,13 @@ public final class PostgresValueStore implements ValueStore {
                     ps.setString(8, record.envelope());
                     ps.setObject(9, ts(record.createdAt()));
                     ps.setObject(10, ts(record.updatedAt()));
+                    ps.setObject(11, record.wrapEntity());
+                    ps.setObject(12, record.wrapVersion() == 0 ? null : record.wrapVersion(), java.sql.Types.INTEGER);
                     if (ps.executeUpdate() == 1) {
                         insertValues(c, record);
                         return new Inserted(new StoredRecord(record.id(), record.customer(), ref, record.identity(),
-                                record.envelope(), 1, record.createdAt(), record.updatedAt(), record.values()), true);
+                                record.envelope(), 1, record.createdAt(), record.updatedAt(), record.values(),
+                                record.wrapEntity(), record.wrapVersion()), true);
                     }
                 }
                 Optional<StoredRecord> other = find(c, record.ref());
@@ -189,13 +192,16 @@ public final class PostgresValueStore implements ValueStore {
         }
         return db.write("change a record's values", c -> {
             try (PreparedStatement ps = c.prepareStatement("""
-                    update fld_record set identity = ?, envelope = ?, version = version + 1, updated_at = ?
+                    update fld_record set identity = ?, envelope = ?, version = version + 1, updated_at = ?,
+                        wrap_entity = ?, wrap_version = ?
                     where record_uuid = ? and version = ?""")) {
                 ps.setString(1, next.identity());
                 ps.setString(2, next.envelope());
                 ps.setObject(3, ts(next.updatedAt()));
-                ps.setObject(4, next.id());
-                ps.setInt(5, next.version());
+                ps.setObject(4, next.wrapEntity());
+                ps.setObject(5, next.wrapVersion() == 0 ? null : next.wrapVersion(), java.sql.Types.INTEGER);
+                ps.setObject(6, next.id());
+                ps.setInt(7, next.version());
                 int n;
                 try {
                     n = ps.executeUpdate();
@@ -311,6 +317,25 @@ public final class PostgresValueStore implements ValueStore {
     }
 
     @Override
+    public List<WrapCount> wrapCounts(UUID customer) {
+        return db.read("count records per wrap key and version", c -> {
+            try (PreparedStatement ps = c.prepareStatement("""
+                    select wrap_entity, coalesce(wrap_version, 0) as wrap_version, count(*) as n from fld_record
+                    where customer_id = ? and envelope is not null group by 1, 2""")) {
+                ps.setObject(1, customer);
+                List<WrapCount> out = new java.util.ArrayList<>();
+                try (ResultSet rs = ps.executeQuery()) {
+                    while (rs.next()) {
+                        out.add(new WrapCount(rs.getObject("wrap_entity", UUID.class), rs.getInt("wrap_version"),
+                                rs.getLong("n")));
+                    }
+                }
+                return out;
+            }
+        });
+    }
+
+    @Override
     public boolean partialSearchAvailable() {
         return db.read("check partial search", c -> {
             try (PreparedStatement ps = c.prepareStatement("select exists (select 1 from pg_indexes "
@@ -394,9 +419,10 @@ public final class PostgresValueStore implements ValueStore {
 
     /** A record's own columns, before its values. */
     private record Row(UUID id, UUID customer, RecordRef ref, String identity, String envelope, int version,
-                       Instant created, Instant updated) {
+                       Instant created, Instant updated, UUID wrapEntity, int wrapVersion) {
         StoredRecord with(List<StoredValue> values) {
-            return new StoredRecord(id, customer, ref, identity, envelope, version, created, updated, values);
+            return new StoredRecord(id, customer, ref, identity, envelope, version, created, updated, values,
+                    wrapEntity, wrapVersion);
         }
     }
 
@@ -405,7 +431,7 @@ public final class PostgresValueStore implements ValueStore {
                 RecordRef.of(FieldScope.of(rs.getObject("entity_uuid", UUID.class), rs.getString("product_code")),
                         rs.getString("record_type"), rs.getString("record_id")),
                 rs.getString("identity"), rs.getString("envelope"), rs.getInt("version"), instant(rs, "created_at"),
-                instant(rs, "updated_at"));
+                instant(rs, "updated_at"), rs.getObject("wrap_entity", UUID.class), rs.getInt("wrap_version"));
     }
 
     private static StoredValue value(ResultSet rs) throws SQLException {
