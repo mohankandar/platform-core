@@ -37,10 +37,13 @@ import java.util.stream.Collectors;
 public final class DiagnosticBundles {
 
     public static final int FAILURES = 50;
-    /** The version table of every platform schema (P040, install-monitoring-5: model governance's was missing). */
+    /**
+     * The version table of every platform schema (P040, install-monitoring-5: model governance's was missing; jobs'
+     * since 1.5.0).
+     */
     static final List<String> VERSION_TABLES = List.of("idn_schema_version", "lic_schema_version",
             "notif_schema_version", "fld_schema_version", "erl_schema_version", "int_schema_version",
-            "mg_schema_version");
+            "mg_schema_version", "job_schema_version");
 
     private final DependencyStatus status;
     private final Environment env;
