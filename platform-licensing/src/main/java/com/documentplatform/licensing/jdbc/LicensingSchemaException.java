@@ -32,11 +32,6 @@ public final class LicensingSchemaException extends IllegalStateException
         this.problem = problem;
     }
 
-    LicensingSchemaException(Problem problem, String message, Throwable cause) {
-        super(message, cause);
-        this.problem = problem;
-    }
-
     @Override
     public com.documentplatform.errors.PlatformCode platformCode() {
         return problem();

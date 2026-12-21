@@ -274,9 +274,7 @@ class PostgresStoresTest {
         incomplete.exec("drop table lic_chain_head");
         LicensingSchemaException e = assertThrows(LicensingSchemaException.class, () -> LicensingSchema.verify(incomplete.owner));
         assertEquals(LIC_TABLES_INCOMPLETE, e.problem());
-        assertEquals("Licensing tables incomplete at version 2, missing: lic_chain_head; run the licensing schema step "
-                + "(Flyway location db/platform/licensing, history table lic_schema_history) before starting the app.",
-                e.getMessage());
+        assertEquals("Licensing tables missing at version 2: lic_chain_head; " + RUN_STEP + ".", e.getMessage());
 
         Pg noDelete = Pg.migrated();
         LicensingSchemaException rights = assertThrows(LicensingSchemaException.class,
@@ -285,6 +283,68 @@ class PostgresStoresTest {
         assertTrue(rights.getMessage().startsWith("The app's database user lacks DELETE on lic_licence"));
 
         assertDoesNotThrow(() -> LicensingSchema.verify(Pg.migrated().appUser(DML)));
+    }
+
+    private static final String RUN_STEP = "run the licensing schema step (Flyway location db/platform/licensing, "
+            + "history table lic_schema_history) before starting the app";
+
+    private static String refusal(DataSource ds) {
+        return assertThrows(LicensingSchemaException.class, () -> LicensingSchema.verify(ds)).getMessage();
+    }
+
+    /** The full text of each refusal, which IT reads at a failed start; the missing tables are named. */
+    @Test
+    void eachRefusalSaysWhatIsWrongAndWhatToDo() {
+        assertEquals("Licensing tables missing (expected version 2): lic_licence, lic_last_seen, lic_clock_reset, "
+                + "lic_usage, lic_chain_head, lic_notice_sent, lic_version_floor do not exist in the database schema the "
+                + "app connects to; " + RUN_STEP + ".", refusal(Pg.empty().owner));
+
+        Pg noVersion = Pg.migrated();
+        noVersion.exec("drop table lic_schema_version");
+        assertEquals("Licensing tables at an unknown version (table lic_schema_version missing), expected version 2: "
+                + RUN_STEP + ".", refusal(noVersion.owner));
+
+        Pg empty = Pg.migrated();
+        empty.exec("delete from lic_schema_version");
+        assertEquals("Licensing tables at an unknown version (lic_schema_version is empty), expected version 2: "
+                + RUN_STEP + ".", refusal(empty.owner));
+
+        Pg older = Pg.migrated();
+        older.exec("update lic_schema_version set version = 1");
+        assertEquals("Licensing tables at version 1, expected version 2: " + RUN_STEP + ".", refusal(older.owner));
+
+        Pg newer = Pg.migrated();
+        newer.exec("update lic_schema_version set version = 3");
+        assertEquals("Licensing tables at version 3, newer than this app expects (version 2): install the app release "
+                + "that matches the database, or restore the database.", refusal(newer.owner));
+
+        Pg incomplete = Pg.migrated();
+        incomplete.exec("drop table lic_usage", "drop table lic_chain_head");
+        assertEquals("Licensing tables missing at version 2: lic_usage, lic_chain_head; " + RUN_STEP + ".",
+                refusal(incomplete.owner));
+
+        assertEquals("The app's database user lacks DELETE on lic_licence: grant them to that user as the licensing "
+                + "install guide lists.", refusal(Pg.migrated().appUser("select, insert, update")));
+    }
+
+    /** A failed check carries the SQL state only: a driver's message can name the host, port and login. */
+    @Test
+    void aFailedCheckCarriesNoDriverException() {
+        java.sql.Connection connection = (java.sql.Connection) java.lang.reflect.Proxy.newProxyInstance(
+                getClass().getClassLoader(), new Class<?>[]{java.sql.Connection.class}, (p, m, a) -> {
+                    if (m.getName().equals("close")) return null;
+                    throw new java.sql.SQLException("connection to db.internal:5432 as made_up_login failed", "08006");
+                });
+        DataSource failing = (DataSource) java.lang.reflect.Proxy.newProxyInstance(getClass().getClassLoader(),
+                new Class<?>[]{DataSource.class}, (p, m, a) -> {
+                    if (m.getName().equals("getConnection")) return connection;
+                    throw new UnsupportedOperationException(m.getName());
+                });
+        LicensingSchemaException e = assertThrows(LicensingSchemaException.class, () -> LicensingSchema.verify(failing));
+        assertEquals(LIC_CHECK_FAILED, e.problem());
+        assertEquals("Licensing tables could not be checked: the database could not be reached or refused the check "
+                + "(SQL state 08006).", e.getMessage());
+        assertNull(e.getCause());
     }
 
     @Test

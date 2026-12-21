@@ -194,7 +194,7 @@ class LicenceCommandTest {
     void missingTablesAndBadOptionsAreReported() throws Exception {
         db.exec("drop table lic_chain_head");
         assertEquals(1, run("status"));
-        assertTrue(err().startsWith("Licensing tables incomplete at version 2"), err());
+        assertTrue(err().startsWith("Licensing tables missing at version 2: lic_chain_head; "), err());
         assertEquals(2, run("frobnicate"));
         assertEquals(2, run("store"));
         assertTrue(err().contains("store needs --file"), err());
