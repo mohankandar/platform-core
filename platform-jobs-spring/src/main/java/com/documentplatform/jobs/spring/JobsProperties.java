@@ -1,8 +1,6 @@
 package com.documentplatform.jobs.spring;
 
 import com.documentplatform.jobs.Job;
-import com.documentplatform.jobs.JobCode;
-import com.documentplatform.jobs.JobException;
 import org.springframework.boot.context.properties.ConfigurationProperties;
 
 import java.net.InetAddress;
@@ -65,7 +63,7 @@ public class JobsProperties {
     /**
      * Every problem with these settings and the app's jobs, by setting name, never a value.
      *
-     * @throws JobException {@link JobCode#JOB_SETTINGS_INVALID} listing them
+     * @throws JobsConfigException listing them
      */
     void check(Collection<? extends Job> appJobs) {
         List<String> problems = new ArrayList<>();
@@ -94,7 +92,7 @@ public class JobsProperties {
             }
         }
         if (!problems.isEmpty()) {
-            throw new JobException(JobCode.JOB_SETTINGS_INVALID, String.join("; ", problems));
+            throw new JobsConfigException(problems);
         }
     }
 

@@ -1,9 +1,7 @@
 package com.documentplatform.jobs.spring;
 
 import com.documentplatform.jobs.Job;
-import com.documentplatform.jobs.JobCode;
 import com.documentplatform.jobs.JobContext;
-import com.documentplatform.jobs.JobException;
 import com.documentplatform.jobs.JobLeases;
 import com.documentplatform.jobs.JobRunner;
 import com.documentplatform.jobs.WorkGate;
@@ -71,9 +69,8 @@ public class JobsAutoConfiguration {
         if (store == null && !oneInstance.isEmpty()) {
             DataSource ds = dataSource.getIfUnique();
             if (ds == null) {
-                throw new JobException(JobCode.JOB_SETTINGS_INVALID, "the one-instance jobs "
-                        + String.join(", ", oneInstance) + " need the app's database (a DataSource bean) for their "
-                        + "lease rows, or a JobLeases bean");
+                throw new JobsConfigException(List.of("the one-instance jobs " + String.join(", ", oneInstance)
+                        + " need the app's database (a DataSource bean) for their lease rows, or a JobLeases bean"));
             }
             JobSchema.verify(ds);
             store = new PostgresJobLeases(ds);

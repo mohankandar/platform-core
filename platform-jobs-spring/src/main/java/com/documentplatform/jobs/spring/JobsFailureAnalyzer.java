@@ -11,7 +11,8 @@ final class JobsFailureAnalyzer implements FailureAnalyzer {
     @Override
     public FailureAnalysis analyze(Throwable failure) {
         for (Throwable t = failure; t != null; t = t.getCause()) {
-            if (t instanceof JobException e) {
+            if (t instanceof JobsConfigException || t instanceof JobException) {
+                Throwable e = t;
                 return new FailureAnalysis(e.getMessage(), "Correct what is listed above (the platform.jobs settings "
                         + "or the app's job beans, docs/install/jobs.md) and start the app again.", e);
             }

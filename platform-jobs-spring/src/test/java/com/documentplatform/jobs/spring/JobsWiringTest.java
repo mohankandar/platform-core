@@ -6,7 +6,6 @@ import com.documentplatform.eraselog.testkit.InMemoryEraseLogStore;
 import com.documentplatform.eraselog.testkit.InMemoryErasePosition;
 import com.documentplatform.jobs.Job;
 import com.documentplatform.jobs.JobCode;
-import com.documentplatform.jobs.JobException;
 import com.documentplatform.jobs.JobLeases;
 import com.documentplatform.jobs.JobRunner;
 import com.documentplatform.jobs.WorkGate;
@@ -122,8 +121,8 @@ class JobsWiringTest {
         run.withBean("purge", Job.class, () -> RecordingJob.oneInstance("purge", HOUR))
                 .run(c -> {
                     assertThat(c).hasFailed();
-                    JobException e = root(c.getStartupFailure(), JobException.class);
-                    assertThat(e.code()).isEqualTo(JobCode.JOB_SETTINGS_INVALID);
+                    JobsConfigException e = root(c.getStartupFailure(), JobsConfigException.class);
+                    assertThat(e.platformCode()).isEqualTo(JobCode.JOB_SETTINGS_INVALID);
                     assertThat(e.getMessage()).contains("DataSource").contains("purge");
                 });
     }
@@ -137,8 +136,8 @@ class JobsWiringTest {
                 .withBean("purge", Job.class, () -> RecordingJob.oneInstance("purge", HOUR))
                 .run(c -> {
                     assertThat(c).hasFailed();
-                    JobException e = root(c.getStartupFailure(), JobException.class);
-                    assertThat(e.code()).isEqualTo(JobCode.JOB_SETTINGS_INVALID);
+                    JobsConfigException e = root(c.getStartupFailure(), JobsConfigException.class);
+                    assertThat(e.platformCode()).isEqualTo(JobCode.JOB_SETTINGS_INVALID);
                     assertThat(e.getMessage()).contains("platform.jobs.instance-id", "platform.jobs.lease",
                             "platform.jobs.stop-grace", "platform.jobs.gate-cache",
                             "platform.jobs.jobs.not-a-job", "platform.jobs.jobs.purge.every");
