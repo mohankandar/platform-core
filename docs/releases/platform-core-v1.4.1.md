@@ -32,6 +32,10 @@ and match only marked rows. The older rows are kept, are no longer listed, and g
 `setup apply` with the IDs writes the grants anew. IDs typed in another upper and lower case than the token carries
 grant nothing either. A group ID is at most 197 characters.
 
+**Known downstream consumer:** the first product app (on 1.3.0) shows and writes grants. Before it moves to 1.4.1 it
+must show and write permanent group IDs, and drop any script that inserts grants with SQL. Whether anyone else uses the
+published packages is not known.
+
 ## Behaviour change
 
 | Module | Before | Now | To get the old behaviour |
@@ -44,7 +48,8 @@ grant nothing either. A group ID is at most 197 characters.
 | `platform-identity-jdbc`, `platform-identity-testkit` (`GroupGrantStore`, `PlatformGrantStore`) | Stored any group text | Adding a grant whose group is plainly a name is refused (`IllegalArgumentException`, nothing written). Removing old name rows works as before | None |
 | `platform-identity-jdbc` (stores and sign-in lookups) | A row granted whatever its text | Each group ID is stored with the stores' own mark, and only marked rows are listed and matched: a row written before 1.4.1, or inserted with SQL, grants nothing whatever its text. Such rows are kept; removing their group removes them. No schema change | None |
 | `platform-setup` (role mapping file) | Any group text was stored | A group that is plainly a name or a path refuses the file: `SETUP_GROUP_NOT_AN_ID`, with the lines; nothing written. The demo files use made-up group IDs | None |
-| An app's own `EntityGroupGrants` / `PlatformGroupGrants`, and apps that show or write grants | — | Grants keyed by names grant nothing. Write permanent IDs (`GroupId.require` refuses names); show the ID on grant screens, with a name only as a label | None |
+| An app's own `EntityGroupGrants` / `PlatformGroupGrants` | Keys of any text granted | The mark lives in platform-core's Postgres stores only. An app's own implementation is trusted code: its keys must be permanent group IDs, never names (the interfaces' contract). A key `GroupId` refuses never matches, but a name without a space, `/`, `\` or `,` would still grant | Return IDs only |
+| Apps that show or write grants | — | Write permanent IDs through the stores (`GroupId.require` refuses names); show the ID on grant screens, with a name only as a label | None |
 | Scripts or tests that write `idn_group_grant` / `idn_platform_grant` with SQL | Those rows granted | They grant nothing. Write grants through `setup apply` or the stores | None |
 | An app's own `LoginConnectionStore` | — | It implements the new `keyActiveForAnotherCustomer(LoginConnection)`. Until it does, `LoginConnections.activate` and `rollback` refuse with `IDN_CONNECTION_KEY_IN_USE` (a store that cannot tell is treated as "in use") | Implement the method |
 

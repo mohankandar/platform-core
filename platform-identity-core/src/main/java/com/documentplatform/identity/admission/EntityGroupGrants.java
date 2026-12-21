@@ -11,7 +11,9 @@ import java.util.Set;
  * <ul>
  *   <li>grants are already scoped to this connection: only entities with an ACTIVE connection for this key and an
  *       ACTIVE entity, and only grants recorded for this issuer;</li>
- *   <li>group names exactly as the login system sends them (no case folding, no path stripping);</li>
+ *   <li>keys that are the login system's permanent group IDs, exactly as it sends them (no case folding, no path
+ *       stripping), never group names: a name key would grant by name. A key that {@link GroupId} refuses never
+ *       matches;</li>
  *   <li>an empty map for a blank provider id or audience;</li>
  *   <li>{@code null} only when the store could not be read (the library then refuses).</li>
  * </ul>

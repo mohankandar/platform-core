@@ -206,14 +206,16 @@ never has a granted group's ID.
 - **Directory names from an LDAP or SAML login system are names too**: a rename or a move changes them, and a
   recreated group gets the old one. Map the directory's permanent ID (for example `objectGUID` or a SID) instead.
 - **Apps that write grants** through `GroupGrantStore` or `PlatformGrantStore` must pass the permanent ID; a plain
-  name is refused with an `IllegalArgumentException` (`GroupId.require` says why, without the value). An app's own
-  `EntityGroupGrants` / `PlatformGroupGrants` keyed by names grants nothing. Show the ID on the app's grant screens,
-  with a name beside it only as a label people can read.
+  name is refused with an `IllegalArgumentException` (`GroupId.require` says why, without the value). Show the ID
+  on the app's grant screens, with a name beside it only as a label people can read.
 - **Grants written before 1.4.1 grant nothing, whatever their text**, an ID included. The stores keep each group ID
   with a mark of their own and list and match only marked rows, so an older row, or one inserted with SQL, never
   grants. Run `setup apply` with the IDs to write the grants anew; the older rows stay in the table, are not listed,
   and go when their group is removed by name. Write grants only through setup or the stores. A group ID is at most
   197 characters.
+- **An app's own `EntityGroupGrants` / `PlatformGroupGrants`** (instead of the Postgres lookup) is outside that
+  mark: it must return permanent group IDs only, never names. A key that `GroupId` refuses never matches, but a name
+  without a space, `/`, `\` or `,` would still grant.
 
 What stays: the login system itself decides who is in a group, and these IDs only work under your customer's
 ACTIVE login connection for the product (section 6).
