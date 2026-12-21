@@ -109,6 +109,7 @@ public final class ConfigCheck {
         } else if (c.callback() != null) {
             errors.add(new ConfigProblem(IntegrationCode.INT_CONFIG_CALLBACK_INVALID, "callback", null));
         }
+        sftp(c, installation, errors);
         settings(c, errors);
 
         if (c.errorCodePointer() != null && !Json.isPointer(c.errorCodePointer())) {
@@ -161,15 +162,59 @@ public final class ConfigCheck {
         if (!uri.getScheme().equalsIgnoreCase("https") && !installation.allowPlainHttp()) {
             errors.add(new ConfigProblem(IntegrationCode.INT_CONFIG_ADDRESS_NOT_SECURE, where, null));
         }
-        // Names are resolved for each attempt; when saving only literal addresses and known names are checked.
-        AddressGuard literalOnly = new AddressGuard(installation.allowInternalAddresses(), host -> {
-            if (host.matches("[0-9.]+") || host.contains(":")) return InetAddress.getAllByName(host);
-            throw new UnknownHostException();
-        });
-        Optional<com.documentplatform.outbound.OutboundCode> blocked = literalOnly.check(uri.getHost(), true);
+        Optional<com.documentplatform.outbound.OutboundCode> blocked = literalOnly(installation).check(uri.getHost(), true);
         if (blocked.isPresent()) {
             errors.add(new ConfigProblem(IntegrationCode.INT_CONFIG_ADDRESS_INVALID, where, null));
         }
+    }
+
+    /**
+     * The SFTP server of a folder export or a watched folder: only on those kinds; a valid host that the address rules
+     * allow (connected directly, never through the proxy), port, user, 1 to {@value SftpServer#MAX_HOST_KEYS} pinned
+     * fingerprints, and timeouts of 1 second up to {@link SftpServer#MAX_TIMEOUT}.
+     */
+    private static void sftp(IntegrationConfig c, Installation installation, List<ConfigProblem> errors) {
+        SftpServer s = c.sftp();
+        if (s == null) return;
+        if (c.kind() != Kind.FOLDER_EXPORT && c.kind() != Kind.WATCHED_FOLDER) {
+            errors.add(new ConfigProblem(IntegrationCode.INT_CONFIG_SFTP_INVALID, "sftp", null));
+            return;
+        }
+        if (!SftpServer.validHost(s.host())) {
+            errors.add(new ConfigProblem(IntegrationCode.INT_CONFIG_SFTP_INVALID, "sftp.host", null));
+        } else if (literalOnly(installation).check(s.host(), false)
+                .filter(code -> code != com.documentplatform.outbound.OutboundCode.OUT_HOST_UNKNOWN).isPresent()) {
+            // A name is looked up and checked at each connection; here only a literal address can be refused.
+            errors.add(new ConfigProblem(IntegrationCode.INT_CONFIG_ADDRESS_INVALID, "sftp.host", null));
+        }
+        if (s.port() < 1 || s.port() > 65535) {
+            errors.add(new ConfigProblem(IntegrationCode.INT_CONFIG_SFTP_INVALID, "sftp.port", null));
+        }
+        if (!SftpServer.validUser(s.user())) {
+            errors.add(new ConfigProblem(IntegrationCode.INT_CONFIG_SFTP_INVALID, "sftp.user", null));
+        }
+        if (s.hostKeys().isEmpty() || s.hostKeys().size() > SftpServer.MAX_HOST_KEYS
+                || !s.hostKeys().stream().allMatch(SftpServer::validFingerprint)) {
+            errors.add(new ConfigProblem(IntegrationCode.INT_CONFIG_SFTP_INVALID, "sftp.hostKeys", null));
+        }
+        java.time.Duration min = java.time.Duration.ofSeconds(1);
+        if (!within(s.connectTimeout(), min, SftpServer.MAX_TIMEOUT)) {
+            errors.add(new ConfigProblem(IntegrationCode.INT_CONFIG_SFTP_INVALID, "sftp.connectTimeout", null));
+        }
+        if (!within(s.signInTimeout(), min, SftpServer.MAX_TIMEOUT)) {
+            errors.add(new ConfigProblem(IntegrationCode.INT_CONFIG_SFTP_INVALID, "sftp.signInTimeout", null));
+        }
+        if (!within(s.operationTimeout(), min, SftpServer.MAX_TIMEOUT)) {
+            errors.add(new ConfigProblem(IntegrationCode.INT_CONFIG_SFTP_INVALID, "sftp.operationTimeout", null));
+        }
+    }
+
+    /** Names are resolved for each attempt; when saving only literal addresses and known names are checked. */
+    private static AddressGuard literalOnly(Installation installation) {
+        return new AddressGuard(installation.allowInternalAddresses(), host -> {
+            if (host.matches("[0-9.]+") || host.contains(":")) return InetAddress.getAllByName(host);
+            throw new UnknownHostException();
+        });
     }
 
     /** The placeholders a folder name may use; a file name may also use the document ones. */
@@ -188,7 +233,8 @@ public final class ConfigCheck {
      */
     private static void folder(IntegrationConfig c, Installation installation, List<ConfigProblem> errors,
                                FieldLists fieldLists) {
-        if (installation.hosted()) {
+        // A local folder or share is the customer's own system; a folder on an SFTP server may be used from anywhere.
+        if (installation.hosted() && c.sftp() == null) {
             errors.add(new ConfigProblem(IntegrationCode.INT_CONFIG_FOLDER_HOSTED, "folder", null));
         }
         if (c.endpoint() != null) errors.add(new ConfigProblem(IntegrationCode.INT_CONFIG_INVALID, "endpoint", null));
@@ -201,7 +247,7 @@ public final class ConfigCheck {
             errors.add(new ConfigProblem(IntegrationCode.INT_CONFIG_FOLDER_INVALID, "folder", null));
             return;
         }
-        if (!FolderTarget.validFolder(f.folder())) {
+        if (!(c.sftp() == null ? FolderTarget.validFolder(f.folder()) : SftpServer.validPath(f.folder()))) {
             errors.add(new ConfigProblem(IntegrationCode.INT_CONFIG_FOLDER_INVALID, "folder.folder", null));
         }
         FieldSet fields = fieldLists == null ? null : fieldLists.fieldsOf(c.entity(), c.product()).orElse(null);
@@ -307,7 +353,7 @@ public final class ConfigCheck {
      * a JSON or XML trigger, each path valid for its type; the file list one of the mapped values.
      */
     private static void watch(IntegrationConfig c, Installation installation, List<ConfigProblem> errors) {
-        if (installation.hosted()) {
+        if (installation.hosted() && c.sftp() == null) {
             errors.add(new ConfigProblem(IntegrationCode.INT_CONFIG_FOLDER_HOSTED, "watch", null));
         }
         if (c.endpoint() != null) errors.add(new ConfigProblem(IntegrationCode.INT_CONFIG_INVALID, "endpoint", null));
@@ -320,7 +366,9 @@ public final class ConfigCheck {
             errors.add(new ConfigProblem(IntegrationCode.INT_CONFIG_WATCH_INVALID, "watch", null));
             return;
         }
-        if (!FolderTarget.validFolder(w.root())) watchBad(errors, "watch.root");
+        if (!(c.sftp() == null ? FolderTarget.validFolder(w.root()) : SftpServer.validPath(w.root()))) {
+            watchBad(errors, "watch.root");
+        }
         if (!WatchSource.validPattern(w.triggerPattern())) watchBad(errors, "watch.trigger");
         if (w.layout() == WatchSource.Layout.BASE_NAME && w.triggerPattern().indexOf('.') < 0) {
             watchBad(errors, "watch.trigger"); // the trigger must differ from its drop's files by its extension

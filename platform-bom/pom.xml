@@ -153,6 +153,16 @@
             </dependency>
             <dependency>
                 <groupId>com.documentplatform.platform</groupId>
+                <artifactId>platform-integration-sftp</artifactId>
+                <version>${project.version}</version>
+            </dependency>
+            <dependency>
+                <groupId>com.documentplatform.platform</groupId>
+                <artifactId>platform-integration-sftp-testkit</artifactId>
+                <version>${project.version}</version>
+            </dependency>
+            <dependency>
+                <groupId>com.documentplatform.platform</groupId>
                 <artifactId>platform-monitoring</artifactId>
                 <version>${project.version}</version>
             </dependency>

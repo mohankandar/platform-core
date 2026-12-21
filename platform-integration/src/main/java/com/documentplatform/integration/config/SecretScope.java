@@ -10,7 +10,8 @@ import java.util.UUID;
 
 /**
  * The naming rule for an integration's secret references (P044, SEC-10): every secret an integration names — sign-in
- * passwords, keys, tokens and client credentials, a callback's signing secret, a keystore's password — is kept under
+ * passwords, keys, tokens and client credentials, a callback's signing secret, a keystore's password, an SFTP
+ * server's password or private key — is kept under
  * its own entity:
  *
  * <pre>int/&lt;entity&gt;/&lt;name&gt;</pre>
@@ -50,6 +51,15 @@ public final class SecretScope {
         signIn(c.signIn(), "signIn", out);
         if (c.callback() != null && c.callback().signingSecret() != null) {
             out.put("callback.signingSecret", c.callback().signingSecret());
+        }
+        if (c.sftp() != null) {
+            switch (c.sftp().signIn()) {
+                case SftpServer.Password p -> out.put("sftp.signIn.password", p.password());
+                case SftpServer.Key k -> {
+                    out.put("sftp.signIn.privateKey", k.privateKey());
+                    if (k.passphrase() != null) out.put("sftp.signIn.passphrase", k.passphrase());
+                }
+            }
         }
         return out;
     }

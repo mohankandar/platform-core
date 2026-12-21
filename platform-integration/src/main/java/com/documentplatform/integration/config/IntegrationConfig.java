@@ -39,13 +39,15 @@ import java.util.regex.Pattern;
  * @param callback         the signing secret of a callback (kind {@code CALLBACK}); null for the other kinds
  * @param poll             how an API source is polled (kind {@code API_POLL}); null for the other kinds
  * @param watch            the watched folder or share (kind {@code WATCHED_FOLDER}); null for the other kinds
+ * @param sftp             the SFTP server the folder export's folder or the watched folder's root is on; null for a
+ *                         local folder or share, and for the other kinds
  */
 public record IntegrationConfig(UUID id, UUID entity, String product, Kind kind, String name, boolean enabled,
                                 Endpoint endpoint, SignIn signIn, Limits limits, List<CallStep> steps,
                                 String errorCodePointer, List<Rule> rules, HealthCheck health, TestMode testMode,
                                 boolean sendCorrelationId, String profile, Set<String> allowedSensitiveFields,
                                 Map<String, String> settings, FolderTarget folder, CallbackTarget callback,
-                                PollSource poll, WatchSource watch) {
+                                PollSource poll, WatchSource watch, SftpServer sftp) {
 
     public enum TestMode {
         /** Every step, with fake data, against the destination (its test entity). */
@@ -98,6 +100,18 @@ public record IntegrationConfig(UUID id, UUID entity, String product, Kind kind,
         settings = java.util.Collections.unmodifiableMap(s);
     }
 
+    /** On a local folder or share, or not a folder kind (the kinds before SFTP). */
+    public IntegrationConfig(UUID id, UUID entity, String product, Kind kind, String name, boolean enabled,
+                             Endpoint endpoint, SignIn signIn, Limits limits, List<CallStep> steps,
+                             String errorCodePointer, List<Rule> rules, HealthCheck health, TestMode testMode,
+                             boolean sendCorrelationId, String profile, Set<String> allowedSensitiveFields,
+                             Map<String, String> settings, FolderTarget folder, CallbackTarget callback,
+                             PollSource poll, WatchSource watch) {
+        this(id, entity, product, kind, name, enabled, endpoint, signIn, limits, steps, errorCodePointer, rules,
+                health, testMode, sendCorrelationId, profile, allowedSensitiveFields, settings, folder, callback, poll,
+                watch, null);
+    }
+
     /** Without allowed sensitive fields or settings. */
     public IntegrationConfig(UUID id, UUID entity, String product, Kind kind, String name, boolean enabled,
                              Endpoint endpoint, SignIn signIn, Limits limits, List<CallStep> steps,
@@ -134,7 +148,7 @@ public record IntegrationConfig(UUID id, UUID entity, String product, Kind kind,
     public IntegrationConfig withCallback(CallbackTarget t) {
         return new IntegrationConfig(id, entity, product, kind, name, enabled, endpoint, signIn, limits, steps,
                 errorCodePointer, rules, health, testMode, sendCorrelationId, profile, allowedSensitiveFields, settings,
-                folder, t, poll, watch);
+                folder, t, poll, watch, sftp);
     }
 
     /** With a folder target and a callback, without intake sources (the kinds before P027). */
@@ -173,14 +187,14 @@ public record IntegrationConfig(UUID id, UUID entity, String product, Kind kind,
     public IntegrationConfig withPoll(PollSource p) {
         return new IntegrationConfig(id, entity, product, kind, name, enabled, endpoint, signIn, limits, steps,
                 errorCodePointer, rules, health, testMode, sendCorrelationId, profile, allowedSensitiveFields, settings,
-                folder, callback, p, watch);
+                folder, callback, p, watch, sftp);
     }
 
     /** The watched folder. */
     public IntegrationConfig withWatch(WatchSource w) {
         return new IntegrationConfig(id, entity, product, kind, name, enabled, endpoint, signIn, limits, steps,
                 errorCodePointer, rules, health, testMode, sendCorrelationId, profile, allowedSensitiveFields, settings,
-                folder, callback, poll, w);
+                folder, callback, poll, w, sftp);
     }
 
     /** Without a folder target (the API kinds). */
@@ -225,14 +239,21 @@ public record IntegrationConfig(UUID id, UUID entity, String product, Kind kind,
                                    List<Rule> r, HealthCheck h, TestMode t, boolean corr, String prof,
                                    Set<String> sens, Map<String, String> set) {
         return new IntegrationConfig(id, entity, product, kind, n, on, e, s, l, st, p, r, h, t, corr, prof, sens, set,
-                folder, callback, poll, watch);
+                folder, callback, poll, watch, sftp);
     }
 
     /** Where a folder export writes. */
     public IntegrationConfig withFolder(FolderTarget f) {
         return new IntegrationConfig(id, entity, product, kind, name, enabled, endpoint, signIn, limits, steps,
                 errorCodePointer, rules, health, testMode, sendCorrelationId, profile, allowedSensitiveFields, settings,
-                f, callback, poll, watch);
+                f, callback, poll, watch, sftp);
+    }
+
+    /** The SFTP server the folder is on, or null for a local folder or share. */
+    public IntegrationConfig withSftp(SftpServer s) {
+        return new IntegrationConfig(id, entity, product, kind, name, enabled, endpoint, signIn, limits, steps,
+                errorCodePointer, rules, health, testMode, sendCorrelationId, profile, allowedSensitiveFields, settings,
+                folder, callback, poll, watch, s);
     }
 
     public IntegrationConfig withEnabled(boolean on) {
