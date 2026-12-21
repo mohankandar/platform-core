@@ -39,10 +39,13 @@ class SyslogCheckTest {
             Await.until(() -> Await.status(s, "local").connected(), WAIT, "connected");
             assertEquals(CheckState.WORKING, check.check().state());
             c.stop();
-            s.send(EventTypesTest.complete());
-            s.send(EventTypesTest.complete());
-            Await.until(() -> Await.status(s, "local").lastCode() == SyslogCode.SYS_COLLECTOR_UNREACHABLE, WAIT,
-                    "unreachable");
+            // A write to a peer that has just closed can still succeed: the kernel takes it before the reset comes
+            // back. So keep sending while the sender still thinks it is connected; one write then fails for sure.
+            Await.until(() -> {
+                DestinationStatus status = Await.status(s, "local");
+                if (status.connected()) s.send(EventTypesTest.complete());
+                return status.lastCode() == SyslogCode.SYS_COLLECTOR_UNREACHABLE;
+            }, WAIT, "unreachable");
             Verdict v = check.check();
             assertEquals(CheckState.HAVING_PROBLEMS, v.state());
             assertEquals(SyslogCode.SYS_COLLECTOR_UNREACHABLE, v.code());

@@ -309,6 +309,36 @@ class BuiltInChecksTest {
     }
 
     @Test
+    void aMailServerReachedThroughAConnectorIsCheckedOverIt() throws Exception {
+        List<String> asked = new java.util.concurrent.CopyOnWriteArrayList<>();
+        try (java.net.ServerSocket server = new java.net.ServerSocket(0, 5, java.net.InetAddress.getLoopbackAddress())) {
+            ChannelCheck.Connector viaProxy = (host, port, timeout) -> {
+                asked.add(host + ":" + port);
+                return new java.net.Socket(java.net.InetAddress.getLoopbackAddress(), server.getLocalPort());
+            };
+            assertResult(CheckState.WORKING, MonitoringCode.MON_WORKING, run(ChannelCheck.mail("mail",
+                    Map.of("host", "mail.example.test"), "mail.example.test", 587, viaProxy)));
+            assertEquals(List.of("mail.example.test:587"), asked, "the name goes to the connector, never looked up here");
+        }
+        CheckResult refused = run(ChannelCheck.mail("mail", Map.of("host", "mail.example.test"), "mail.example.test",
+                587, (host, port, timeout) -> {
+                    throw new ChannelCheck.Refused("OUT_PROXY_SIGN_IN_REFUSED");
+                }));
+        assertResult(CheckState.DOWN, MonitoringCode.MON_CHANNEL_OUTBOUND_REFUSED, refused);
+        assertTrue(refused.cause().contains("OUT_PROXY_SIGN_IN_REFUSED") && refused.cause().contains("mail"),
+                refused.cause());
+        CheckResult oddReason = run(ChannelCheck.mail("mail", Map.of("host", "h.example.test"), "h.example.test", 25,
+                (host, port, timeout) -> {
+                    throw new ChannelCheck.Refused("proxy said: user pat.doe denied");
+                }));
+        assertFalse(oddReason.cause().contains("pat.doe"), oddReason.cause());
+        assertResult(CheckState.DOWN, MonitoringCode.MON_CHANNEL_UNREACHABLE, run(ChannelCheck.mail("mail",
+                Map.of("host", "mail.example.test"), "mail.example.test", 587, (host, port, timeout) -> {
+                    throw new java.io.IOException("no route");
+                })));
+    }
+
+    @Test
     void fileLocations(@TempDir Path dir) {
         assertResult(CheckState.WORKING, MonitoringCode.MON_WORKING, run(new FileLocationCheck("export", dir)));
         assertResult(CheckState.DOWN, MonitoringCode.MON_PATH_MISSING,

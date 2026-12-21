@@ -44,6 +44,8 @@ public final class MockCollector implements AutoCloseable {
     private volatile int port;
     private volatile ServerSocket server;
     private volatile DatagramSocket datagrams;
+    /** While stopped: a bound socket that does not listen, so the port stays ours and connects are refused. */
+    private volatile Socket holder;
 
     private MockCollector(Kind kind, SSLContext ssl) {
         this.kind = kind;
@@ -74,6 +76,7 @@ public final class MockCollector implements AutoCloseable {
 
     /** Starts on a free port (the first time) or on the same port again. */
     public synchronized MockCollector start() throws IOException {
+        release();
         InetAddress local = InetAddress.getLoopbackAddress();
         if (kind == Kind.UDP) {
             datagrams = new DatagramSocket(port, local);
@@ -101,11 +104,35 @@ public final class MockCollector implements AutoCloseable {
         return port;
     }
 
-    /** Down: stops listening and closes every connection. The port stays this collector's for {@link #restart()}. */
+    /**
+     * Down: stops listening and closes every connection. The port stays this collector's for {@link #restart()}: a
+     * TCP or TLS collector keeps it bound without listening, so a connect is refused and nothing else on the machine
+     * takes the port (nor a client connecting to itself, which Linux allows on a free port in its ephemeral range).
+     */
     public synchronized void stop() {
+        down();
+        if (kind == Kind.UDP || holder != null || port == 0) return;
+        Socket s = new Socket();
+        try {
+            s.setReuseAddress(true);
+            s.bind(new java.net.InetSocketAddress(InetAddress.getLoopbackAddress(), port));
+            holder = s;
+        } catch (IOException e) {
+            close(s);
+            throw new java.io.UncheckedIOException("the stopped collector could not keep port " + port, e);
+        }
+    }
+
+    private void down() {
         close(server);
+        server = null;
         if (datagrams != null) datagrams.close();
         closeConnections();
+    }
+
+    private void release() {
+        close(holder);
+        holder = null;
     }
 
     public void restart() throws IOException {
@@ -159,8 +186,9 @@ public final class MockCollector implements AutoCloseable {
     }
 
     @Override
-    public void close() {
-        stop();
+    public synchronized void close() {
+        down();
+        release();
     }
 
     private void accept(ServerSocket s) {

@@ -15,7 +15,9 @@ import java.util.concurrent.TimeUnit;
  * The integrations' background work, on one daemon thread: callbacks that are due ({@link Callbacks#deliverDue}),
  * client certificates whose switch time came ({@link IntegrationCredentials#switchDue}), and once a day the purge of
  * finished callbacks. Several app instances may run it: claims and numbered changes keep them apart. Logs ids and
- * codes only (the services do); a failing run is logged and tried at the next one.
+ * codes only (the services do); a failing run is logged and tried at the next one. Used when the app does not have
+ * platform-jobs-spring; with it, the same work runs as the jobs {@code integration.callbacks}, {@code
+ * integration.credentials} and {@code integration.purge}, and the callbacks pause while the work gate is closed.
  */
 public final class IntegrationWorker implements SmartLifecycle {
 

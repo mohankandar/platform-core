@@ -1,1 +1,2 @@
 com.documentplatform.integration.spring.IntegrationAutoConfiguration
+com.documentplatform.integration.spring.IntegrationJobsAutoConfiguration
