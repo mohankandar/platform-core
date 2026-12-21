@@ -191,10 +191,23 @@ public class NotificationsProperties {
         /** Microsoft 365 sign-in, used only with auth OAUTH2_MICROSOFT. */
         private final Oauth oauth = new Oauth();
         /**
-         * P059 (LV-24.3 step 1): the Microsoft sign-in token request of this server follows platform.outbound.* (address
-         * guard, proxy, private CA). Off by default. The SMTP connection itself follows in 1.5.0.
+         * The connection to this server (and its Microsoft sign-in token request) follows platform.outbound.* (address
+         * guard, proxy with its sign-in, private CA). Off by default.
          */
         private boolean viaOutbound;
+        /**
+         * With via-outbound: whether this server may be on port 25 (plain SMTP to a relay). Off by default; on premises
+         * only.
+         */
+        private boolean allowPort25;
+
+        public boolean isAllowPort25() {
+            return allowPort25;
+        }
+
+        public void setAllowPort25(boolean allowPort25) {
+            this.allowPort25 = allowPort25;
+        }
 
         public boolean isViaOutbound() {
             return viaOutbound;

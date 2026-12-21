@@ -62,28 +62,43 @@ public final class OutboundHttpTransport implements HttpTransport {
 
     /**
      * The start-up check of design note 2.4, for the Microsoft sign-in hosts whose token requests go through
-     * platform-outbound: each host is checked by the address guard without connecting. A blocked address stops the
+     * platform-outbound and the mail servers whose connection does: each host is checked by the address guard without
+     * connecting. On the hosted service no server may be on port 25. A blocked address stops the
      * app (someone switched {@code via-outbound} on); a name that does not resolve yet is a warning, as DNS may come
      * later. Every problem is listed.
      */
     public static void checkAtStart(NotificationsConfig config, Installation installation) {
         AddressGuard guard = new AddressGuard(installation.allowInternalAddresses());
         List<String> problems = new ArrayList<>();
+        record Target(String key, String setting, String host) {
+        }
+        List<Target> targets = new ArrayList<>();
         for (Map.Entry<String, MicrosoftOAuth> e : config.outboundSignIns().entrySet()) {
-            String host = e.getValue().authority().getHost();
+            targets.add(new Target(PREFIX + "." + e.getKey() + ".oauth.authority", PREFIX + "." + e.getKey(),
+                    e.getValue().authority().getHost()));
+        }
+        for (NotificationsConfig.OutboundMail m : config.outboundMail().values()) {
+            targets.add(new Target(PREFIX + "." + m.setting() + ".host", PREFIX + "." + m.setting(), m.server().host()));
+            if (installation.hosted() && m.allowPort25()) {
+                problems.add(PREFIX + "." + m.setting() + ".allow-port-25: never on the hosted service; use 587 "
+                        + "with STARTTLS or 465");
+            }
+        }
+        for (Target t : targets) {
+            String host = t.host();
             boolean viaProxy = installation.proxy() != null && !installation.proxy().bypasses(host);
             Optional<OutboundCode> refused = guard.check(host, viaProxy);
             if (refused.isEmpty()) {
                 continue;
             }
-            String key = PREFIX + "." + e.getKey() + ".oauth.authority";
+            String key = t.key();
+            String setting = t.setting();
             switch (refused.get()) {
                 case OUT_ADDRESS_BLOCKED -> problems.add(key + ": an internal address, but "
                         + "platform.outbound.allow-internal-addresses is false (or a cloud metadata address, always "
-                        + "refused); allow internal addresses, or switch " + PREFIX + "." + e.getKey()
-                        + ".via-outbound off");
+                        + "refused); allow internal addresses, or switch " + setting + ".via-outbound off");
                 case OUT_HOST_UNKNOWN -> LOG.log(System.Logger.Level.WARNING, "{0}: the name does not resolve yet; "
-                        + "the token request will be checked again when it is made", key);
+                        + "it is checked again at each connection", key);
                 default -> problems.add(key + ": refused by the outbound settings (" + refused.get().name() + ")");
             }
         }
