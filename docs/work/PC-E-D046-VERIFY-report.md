@@ -8,7 +8,9 @@ tests (C's) or B's tenant-isolation review.
 
 | Part | State |
 |---|---|
-| Independent platform test `CrossCustomerIsolationTest` (15 cases) | **Verdict: passed.** 15 of 15 green on C's final head `9c3c742` (code of PR #141's head `0ef0d5c`); 10 of 15 red on the 1.4.0 code (section 3) |
+| Independent platform test `CrossCustomerIsolationTest` (15 cases) | **Verdict: passed.** 15 of 15 green on the final 1.4.1 candidate `ceb1685` (and before on `9c3c742`); 10 of 15 red on the 1.4.0 code (section 3) |
+| Full release validation of `ceb1685` | **Passed**: 2,154 tests, 0 failures, 0 errors (section 8) |
+| Publication checklist on `ceb1685` | **STOP**, the same verdict as A: the release workflow would refuse the tag, and the code is not the reason (section 8) |
 | 1.4.0 withdrawal on GitHub | Checked: correct on every point (section 4) |
 | Isolation in the app (two entities of one customer) | No crossing found in 3,000+ attempts (section 5) |
 | Two customers on one login key, in the app on 1.3.0 | **Crossing reproduced** (section 6): D-046 is in 1.3.0 too |
@@ -53,8 +55,9 @@ How it is run on a commit: copy the file onto that commit (detached), then
 | `0bbe9a7` | PR #141, first head | 5 of 8 green; 4–6 red; **race (7) red**: answers holding both customers' entities (32 admitted, 113 refused in 8 s) |
 | `868186b` | PR #141 on `release/1.4.1`, interim | not run: C asked me to wait for the final head |
 | `6f0f0d6` | the 1.4.0 code again, with case 15 added | **10 of 15 red** (the 9 above plus 15) |
-| **`9c3c742`** | **C's final head on `release/1.4.1`** (identity V7, store guards, lookup guard in each statement) | **15 of 15 green** (18.7 s); the race and the shared-key read cases green in 3 more runs |
-| `0ef0d5c` | PR #141's head now: `9c3c742` plus release notes only (`git diff` outside `docs/`: none) | the same code, so the same result |
+| `9c3c742` | C's head on `release/1.4.1` before `ceb1685` (identity V7, store guards, lookup guard in each statement) | **15 of 15 green** (18.7 s); the race and the shared-key read cases green in 3 more runs |
+| `0ef0d5c` | `9c3c742` plus release notes only (`git diff` outside `docs/`: none) | the same code, so the same result |
+| **`ceb1685`** | **PR #141's final head**: one issuer rule, the SQL function `idn_issuer_key(text)` used by the generated column, the store guard and the lookup (V7 changed in place, not yet released) | **15 of 15 green** (18.1 s); the four sharpest cases (race, shared-key admission, platform role, direct SQL) green in 2 more runs |
 
 Cases 13 and 14 already pass on 1.4.0; they stay in as guards.
 
@@ -152,3 +155,34 @@ After the test I removed the second customer's rows. The database has one custom
 Things still running, mine only: the containers `e-d046-pg` and `e-d046-vault`, the app on 127.0.0.1:55474 and the mock
 issuer. I keep them for the 1.4.1 check of the published artifacts. Afterwards I remove them with `docker rm -f -v` and stop
 the processes.
+
+## 8. Release validation and publication checklist on `ceb1685`
+
+**Full validation.** `mvn -B clean verify` of the whole reactor on `ceb16852489301e5fba78a34099ec83a55057281` on this
+laptop: BUILD SUCCESS in 11:06 min, 2,154 tests, 0 failures, 0 errors, 21 skipped. The skips happen on this laptop only:
+- 18 need TLS to 127.0.0.1, which the laptop's antivirus intercepts: identity-spring 2, integration-testkit 8,
+  notifications-spring 6, syslog-testkit 2.
+- 3 need symbolic links, which this Windows account can't make: integration-sftp 2, `WatchedFolder` 1.
+
+CI run 50729426677 on the same commit ran all 2,154 with 0 skipped. platform-setup runs 56 tests. The 57th `@Test` is in
+`DemoFilesGenerator`, which is not a default test class.
+
+**Publication checklist: STOP**, the same verdict as A, checked myself.
+- At `ceb1685`, 50 of the 53 POMs still say `1.4.0`. The other 3 are `examples/sample-app`, outside the reactor and
+  pinned to 1.2.0 as in 1.3.0.
+- `release/1.4.1` is `ebe007c` (the 1.4.0 tag's commit), and #141 is open.
+- `release.yml` takes a patch tag only from `release/<major>.<minor>.x` (here `release/1.4.x`, which does not exist), and
+  only with a successful `ci.yml` **push** run for that exact SHA. `ci.yml` pushes run only on main and `release/n.n.x`,
+  and `ceb1685` has a pull-request run only.
+
+The way out needs the owner's yes:
+1. `release/1.4.x` at `ebe007c`.
+2. #141 merged there.
+3. A version-only change to 1.4.1.
+
+For my GO on the resulting commit I check:
+- `git diff ceb1685 <final>` is exactly the 50 version lines;
+- push CI on `<final>` is green with 0 skipped;
+- my 15 cases pass again on `<final>`.
+
+Tag only after that push CI is green: a tag pushed earlier fails the guard, and a tag is never moved or reused.
