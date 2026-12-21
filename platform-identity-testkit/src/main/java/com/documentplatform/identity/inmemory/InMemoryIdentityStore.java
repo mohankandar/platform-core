@@ -738,6 +738,7 @@ public final class InMemoryIdentityStore implements EntityStore, LoginConnection
 
         @Override
         public Optional<OidcConnectionBinding> findActive(String providerId, URI issuer, String audience) {
+            if (sharedByCustomers(new ConnectionKey(providerId, issuer, audience))) return Optional.empty();
             List<Match> m = matches(new ConnectionKey(providerId, issuer, audience));
             if (m.size() != 1) return Optional.empty();
             LoginConnection c = m.get(0).connection();

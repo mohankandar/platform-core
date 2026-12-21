@@ -247,4 +247,17 @@ class SharedLoginKeyTest {
         assertEquals(IDN_CONNECTION_KEY_IN_USE, service.activate(TWO, "PRODUCT_A", v1.connectionId(), 1, "admin-2")
                 .result());
     }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"memory", "postgres"})
+    void theBindingLookupBindsNoOneWhenTwoCustomersShareTheKey(String kind) {
+        World w = world(kind);
+        w.customer(ONE, ONE_SLOT, "One");
+        w.customerOnly(TWO, "ENT-TWO-0002", "Two");
+        w.entities().suspend("ENT-TWO-0002");
+        w.connections().insert(connection(TWO, "PRODUCT_A", AUD), ChangeSource.SETUP, "setup");
+
+        assertEquals(java.util.Optional.empty(), ((com.documentplatform.identity.OidcConnectionBindingResolver)
+                w.lookup()).findActive("okta", ISSUER, AUD));
+    }
 }

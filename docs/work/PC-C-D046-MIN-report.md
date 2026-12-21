@@ -11,7 +11,7 @@ Customers may share a login connection key (provider ID, issuer, audience): the 
 
 ## Fix
 
-`PostgresIdentityLookup` and the in-memory `Lookup` first count the customers whose ACTIVE connection for the product matches the key. If there is more than one, `find`, `activeGrants` and `activePlatformGrants` return null: the library's existing "store unreadable" answer.
+`PostgresIdentityLookup` and the in-memory `Lookup` first count the customers whose ACTIVE connection for the product matches the key. If there is more than one, `find`, `activeGrants` and `activePlatformGrants` return null: the library's existing "store unreadable" answer. `findActive` (the single-entity binding) finds none. Before the fix it bound the person to the one customer that had an active entity.
 
 - Entities: `EntityMembershipResolver` refuses with `POLICY_UNAVAILABLE`.
 - Platform roles: `PlatformGroupAuthorization` refuses with `NO_ADMISSION_POLICY`.
@@ -40,8 +40,9 @@ As the design chat's 21:30 line asked: a connection does not become ACTIVE while
 - `activationRefusesAKeyAnotherCustomerHasActive`: refused, the draft stays VALIDATED, and the customer's own audience then activates.
 - `rollbackRefusesAKeyAnotherCustomerHasTakenMeanwhile`: refused while the other customer holds the key, and rolled back once it has moved.
 - `aStoreThatCannotTellRefusesActivation`: a store without the check refuses.
+- `theBindingLookupBindsNoOneWhenTwoCustomersShareTheKey`: red on the candidate (bound to customer ONE's entity), green with the fix.
 
-Part 2's tests use the new code, so on the candidate they do not compile (red). Part 1: on the unchanged candidate, the 4 refusal cases fail (both customers' entities are returned, and the platform grant crosses customers) and the 2 single-customer cases pass. With both parts, `SharedLoginKeyTest` passes 11 of 11. The full identity-core, -testkit, -jdbc and -spring suites pass, and so do platform-setup, platform-error-catalogue and platform-app-check, except `SetupJarTest` (it needs the jar that `mvn verify` packages; CI runs it).
+Part 2's tests use the new code, so on the candidate they do not compile (red). Part 1: on the unchanged candidate, the 4 refusal cases fail (both customers' entities are returned, and the platform grant crosses customers) and the 2 single-customer cases pass. With both parts, `SharedLoginKeyTest` passes 13 of 13. The full identity-core, -testkit, -jdbc and -spring suites pass, and so do platform-setup, platform-error-catalogue and platform-app-check, except `SetupJarTest` (it needs the jar that `mvn verify` packages; CI runs it).
 
 ## Release note
 

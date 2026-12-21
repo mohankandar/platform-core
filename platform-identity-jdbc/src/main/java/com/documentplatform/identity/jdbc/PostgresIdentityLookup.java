@@ -37,8 +37,8 @@ import java.util.UUID;
  *       through {@code EntityMembershipResolver}, which uses the two lookups above. Fails closed on ambiguity.</li>
  * </ul>
  * A key that more than one customer's ACTIVE connection matches cannot say whose person signed in: the candidates,
- * group grants and platform grants lookups then return null (the library refuses), so customers' grants are never
- * joined. Values are compared exactly as given; blank provider ID or audience gives no result. When the tables cannot be read,
+ * group grants and platform grants lookups then return null (the library refuses), and the binding lookup finds
+ * none, so customers' grants are never joined. Values are compared exactly as given; blank provider ID or audience gives no result. When the tables cannot be read,
  * the candidates and grants lookups return null (the library then refuses) and the resolver throws.
  */
 public final class PostgresIdentityLookup implements ActiveEntityCandidates, EntityGroupGrants, PlatformGroupGrants,
@@ -161,6 +161,7 @@ public final class PostgresIdentityLookup implements ActiveEntityCandidates, Ent
         record Row(UUID connectionId, String tenantId, UUID entity, long version) {
         }
         List<Row> rows = Sql.run(ds, "read login connection", c -> {
+            if (sharedByCustomers(c, key)) return List.of();
             List<Row> out = new ArrayList<>();
             try (PreparedStatement ps = c.prepareStatement("select c.connection_id, c.tenant_id, e.entity_uuid, "
                     + "c.configuration_version " + MATCH)) {
