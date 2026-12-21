@@ -1,18 +1,13 @@
 package com.documentplatform.notifications.jdbc;
 
+import com.documentplatform.database.schema.SchemaCheck;
+
 import javax.sql.DataSource;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.UncheckedIOException;
 import java.nio.charset.StandardCharsets;
-import java.sql.Connection;
-import java.sql.PreparedStatement;
-import java.sql.ResultSet;
-import java.sql.SQLException;
-import java.util.ArrayList;
 import java.util.List;
-import java.util.Map;
-import java.util.TreeMap;
 
 import static com.documentplatform.notifications.jdbc.NotificationSchemaException.Problem.CHECK_FAILED;
 import static com.documentplatform.notifications.jdbc.NotificationSchemaException.Problem.PRIVILEGES_MISSING;
@@ -49,6 +44,18 @@ public final class NotificationSchema {
     private static final List<String> SCRIPTS = List.of("V1__notifications.sql");
     private static final List<String> RIGHTS = List.of("SELECT", "INSERT", "UPDATE", "DELETE");
     private static final String RUN_STEP = "run the schema step (" + LOCATION + ") before starting the app";
+    private static final SchemaCheck CHECK;
+
+    static {
+        SchemaCheck check = SchemaCheck.of("Notifications tables", VERSION_TABLE, VERSION, new SchemaCheck.Codes(
+                TABLES_MISSING, VERSION_UNKNOWN, VERSION_OLDER, VERSION_NEWER, TABLES_INCOMPLETE, PRIVILEGES_MISSING,
+                CHECK_FAILED));
+        for (String table : TABLES) {
+            check = check.table(table, RIGHTS.toArray(String[]::new));
+        }
+        CHECK = check.runStep(RUN_STEP).grants("grant SELECT, INSERT, UPDATE and DELETE on the notif_ tables (and SELECT "
+                + "on " + VERSION_TABLE + ") to that user");
+    }
 
     private NotificationSchema() {
     }
@@ -80,86 +87,10 @@ public final class NotificationSchema {
      * @throws NotificationSchemaException naming exactly what is wrong and what to do
      */
     public static void verify(DataSource dataSource) {
-        try (Connection c = dataSource.getConnection()) {
-            List<String> missing = new ArrayList<>();
-            for (String table : TABLES) {
-                if (!exists(c, table)) {
-                    missing.add(table);
-                }
-            }
-            if (!exists(c, VERSION_TABLE)) {
-                if (missing.size() == TABLES.size()) {
-                    throw new NotificationSchemaException(TABLES_MISSING, "Notifications tables missing (expected "
-                            + "version " + VERSION + "): none of the notif_ tables exist in the database schema the "
-                            + "app connects to; " + RUN_STEP + ".");
-                }
-                throw new NotificationSchemaException(VERSION_UNKNOWN, "Notifications tables at an unknown version "
-                        + "(table " + VERSION_TABLE + " missing), expected version " + VERSION + ": " + RUN_STEP + ".");
-            }
-            requireRights(c, VERSION_TABLE, List.of("SELECT"));
-            int version = version(c);
-            if (version < VERSION) {
-                throw new NotificationSchemaException(VERSION_OLDER, "Notifications tables at version " + version
-                        + ", expected version " + VERSION + ": " + RUN_STEP + ".");
-            }
-            if (version > VERSION) {
-                throw new NotificationSchemaException(VERSION_NEWER, "Notifications tables at version " + version
-                        + ", newer than this app expects (version " + VERSION + "): install the app release that "
-                        + "matches the database, or restore the database.");
-            }
-            if (!missing.isEmpty()) {
-                throw new NotificationSchemaException(TABLES_INCOMPLETE, "Notifications tables incomplete at version "
-                        + version + ", missing: " + String.join(", ", missing) + "; " + RUN_STEP + ".");
-            }
-            for (String table : TABLES) {
-                requireRights(c, table, RIGHTS);
-            }
-        } catch (SQLException e) {
-            throw new NotificationSchemaException(CHECK_FAILED, "Notifications tables could not be checked: the "
-                    + "database could not be reached or refused the check (SQL state " + e.getSQLState() + ").", e);
-        }
-    }
-
-    private static boolean exists(Connection c, String table) throws SQLException {
-        try (PreparedStatement ps = c.prepareStatement("select to_regclass(?) is not null")) {
-            ps.setString(1, table);
-            try (ResultSet rs = ps.executeQuery()) {
-                rs.next();
-                return rs.getBoolean(1);
-            }
-        }
-    }
-
-    private static int version(Connection c) throws SQLException {
-        try (PreparedStatement ps = c.prepareStatement("select max(version) from " + VERSION_TABLE);
-             ResultSet rs = ps.executeQuery()) {
-            rs.next();
-            int v = rs.getInt(1);
-            if (rs.wasNull()) {
-                throw new NotificationSchemaException(VERSION_UNKNOWN, "Notifications tables at an unknown version ("
-                        + VERSION_TABLE + " is empty), expected version " + VERSION + ": " + RUN_STEP + ".");
-            }
-            return v;
-        }
-    }
-
-    private static void requireRights(Connection c, String table, List<String> rights) throws SQLException {
-        Map<String, Boolean> held = new TreeMap<>();
-        try (PreparedStatement ps = c.prepareStatement("select has_table_privilege(to_regclass(?), ?)")) {
-            for (String right : rights) {
-                ps.setString(1, table);
-                ps.setString(2, right);
-                try (ResultSet rs = ps.executeQuery()) {
-                    rs.next();
-                    held.put(right, rs.getBoolean(1));
-                }
-            }
-        }
-        List<String> lacking = rights.stream().filter(r -> !held.get(r)).toList();
-        if (!lacking.isEmpty()) {
-            throw new NotificationSchemaException(PRIVILEGES_MISSING, "The app's database user lacks "
-                    + String.join(", ", lacking) + " on " + table + ": grant SELECT, INSERT, UPDATE and DELETE on the "
-                    + "notif_ tables (and SELECT on " + VERSION_TABLE + ") to that user.");
+        try {
+            CHECK.verify(dataSource);
+        } catch (SchemaCheck.Failed f) {
+            throw new NotificationSchemaException((NotificationSchemaException.Problem) f.code(), f.getMessage());
         }
     }
 }

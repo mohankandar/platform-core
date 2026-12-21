@@ -58,9 +58,10 @@ class StartupSchemaCheckTest {
         Db db = Db.empty();
         NotificationSchemaException e = refused(db.owner);
         assertEquals(Problem.TABLES_MISSING, e.problem());
-        assertEquals("Notifications tables missing (expected version 1): none of the notif_ tables exist in the "
-                + "database schema the app connects to; run the schema step (db/platform/notifications) before "
-                + "starting the app.", e.getMessage());
+        assertEquals("Notifications tables missing (expected version 1): notif_tenant, notif_destination, "
+                + "notif_event_settings, notif_outbox, notif_summary_item, notif_condition, notif_approval_request do not "
+                + "exist in the database schema the app connects to; run the schema step (db/platform/notifications) "
+                + "before starting the app.", e.getMessage());
         assertEquals(List.of(), db.tables(), "startup created nothing, even as the schema owner");
     }
 
@@ -100,8 +101,8 @@ class StartupSchemaCheckTest {
         db.exec("drop table notif_condition", "drop table notif_summary_item");
         NotificationSchemaException e = refused(db.owner);
         assertEquals(Problem.TABLES_INCOMPLETE, e.problem());
-        assertEquals("Notifications tables incomplete at version 1, missing: notif_summary_item, notif_condition; "
-                + "run the schema step (db/platform/notifications) before starting the app.", e.getMessage());
+        assertEquals("Notifications tables missing at version 1: notif_summary_item, notif_condition; run the schema "
+                + "step (db/platform/notifications) before starting the app.", e.getMessage());
     }
 
     @Test

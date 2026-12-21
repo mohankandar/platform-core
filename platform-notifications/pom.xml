@@ -16,6 +16,12 @@
             <artifactId>platform-errors</artifactId>
             <version>${project.version}</version>
         </dependency>
+        <!-- The start-up check of the notif_ tables (SchemaCheck). -->
+        <dependency>
+            <groupId>com.documentplatform.platform</groupId>
+            <artifactId>platform-database</artifactId>
+            <version>${project.version}</version>
+        </dependency>
         <!-- SMTP sender. Jakarta Mail API + Eclipse Angus implementation (same line Spring Boot 3 uses). -->
         <dependency>
             <groupId>org.eclipse.angus</groupId>
