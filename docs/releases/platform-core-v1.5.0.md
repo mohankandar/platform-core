@@ -34,4 +34,9 @@
   message (for example "The entity is activated.") instead of the refusal text "could not be changed / set".
   `ALREADY_SUSPENDED` and `NOT_SUSPENDED` (nothing changed, `refused()` false) are now kind INFO, not REFUSED. No code
   name changes.
+- `platform-notifications`: `NotificationSchema.verify` runs on `SchemaCheck`, and the module now depends on
+  `platform-database` (plain Java, only `platform-errors` beneath it). Codes, exception and the order of the refusals are
+  unchanged. Two texts change: when no table is there, the message lists the missing tables; at the right version it
+  reads "missing at version N: t1, t2" instead of "incomplete at version N, missing: …". `CHECK_FAILED` carries the SQL
+  state only, no driver exception as its cause.
 - Build only: UnboundID LDAP SDK 7.0.7 (Apache 2.0) in identity-core's tests only.
