@@ -64,4 +64,4 @@ connection is a send begun; the test reads no message):
 The rest of notifications-spring and integration-spring stay green, and so do app check and the catalogue.
 
 **Docs**: install guide notifications section 6, the jobs design's section 8 row, the CLAUDE.md row and the API
-record. The release-notes entry waits for the next release's file (1.4.0 is being released).
+record. The release line is in `docs/releases/platform-core-v1.5.0.md`.
