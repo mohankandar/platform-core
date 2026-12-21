@@ -34,4 +34,9 @@
   message (for example "The entity is activated.") instead of the refusal text "could not be changed / set".
   `ALREADY_SUSPENDED` and `NOT_SUSPENDED` (nothing changed, `refused()` false) are now kind INFO, not REFUSED. No code
   name changes.
+- `platform-licensing`: `LicensingSchema.verify` runs on `SchemaCheck`. Codes, exception and the order of the refusals
+  are unchanged. Two texts change, so read the codes, not the words, if a script matches them: when no table is there,
+  the message lists the missing tables instead of "none of the lic_ tables exist"; at the right version it reads
+  "missing at version N: t1, t2" instead of "incomplete at version N, missing: …". `LIC_CHECK_FAILED` carries the SQL
+  state only, no driver exception as its cause (the driver's text can name the database's host and login).
 - Build only: UnboundID LDAP SDK 7.0.7 (Apache 2.0) in identity-core's tests only.
