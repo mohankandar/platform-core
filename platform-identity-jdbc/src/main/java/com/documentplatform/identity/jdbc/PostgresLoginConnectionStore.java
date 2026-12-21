@@ -77,6 +77,7 @@ public final class PostgresLoginConnectionStore implements LoginConnectionStore 
                 throw new IllegalStateException("login connection " + v1.connectionId() + " already exists");
             }
             requireNoOther(c, v1);
+            requireKeyFree(c, v1);
             try (PreparedStatement ps = c.prepareStatement("insert into idn_login_connection (" + COLUMNS
                     + ") values (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)")) {
                 bind(ps, v1);
@@ -127,6 +128,7 @@ public final class PostgresLoginConnectionStore implements LoginConnectionStore 
                 throw new IllegalArgumentException("a login connection keeps its customer and product");
             }
             requireNoOther(c, next);
+            requireKeyFree(c, next);
             write(c, next);
             if (tested) {
                 try (PreparedStatement ps = c.prepareStatement("update idn_login_connection set test_sign_in_version "
@@ -162,6 +164,7 @@ public final class PostgresLoginConnectionStore implements LoginConnectionStore 
                 }
             }
             LoginConnection on = with(t, IdentityConnectionStatus.ACTIVE, t.configurationVersion() + 1);
+            requireKeyFree(c, on);
             write(c, on);
             history(c, on, source, changedBy);
             return Optional.of(on);
@@ -208,6 +211,7 @@ public final class PostgresLoginConnectionStore implements LoginConnectionStore 
                 history(c, off, source, changedBy);
             }
             LoginConnection on = with(restore, IdentityConnectionStatus.ACTIVE, restore.configurationVersion() + 1);
+            requireKeyFree(c, on);
             write(c, on);
             history(c, on, source, changedBy);
             return Optional.of(on);
@@ -317,6 +321,35 @@ public final class PostgresLoginConnectionStore implements LoginConnectionStore 
             ps.setString(1, tenantId);
             try (ResultSet rs = ps.executeQuery()) {
                 if (!rs.next()) throw new IllegalStateException("customer " + tenantId + " is not stored");
+            }
+        }
+    }
+
+    /**
+     * One customer per key: an ACTIVE connection's provider ID, issuer and API audience for the product are no other
+     * customer's ACTIVE ones. Under a transaction-scoped advisory lock on the key, so two customers' writes on one key
+     * run one after the other and the second sees the first.
+     */
+    private static void requireKeyFree(Connection c, LoginConnection conn) throws SQLException {
+        if (conn.status() != IdentityConnectionStatus.ACTIVE) return;
+        try (PreparedStatement ps = c.prepareStatement("select pg_advisory_xact_lock(hashtextextended(?, 0))")) {
+            ps.setString(1, "idn_login_connection_key|" + conn.productCode() + "|" + conn.providerId() + "|"
+                    + conn.issuer() + "|" + conn.apiAudience());
+            ps.execute();
+        }
+        try (PreparedStatement ps = c.prepareStatement("select 1 from idn_login_connection where status = 'ACTIVE' "
+                + "and product_code = ? and provider_id = ? and issuer_uri = ? and api_audience = ? "
+                + "and tenant_id <> ? limit 1")) {
+            ps.setString(1, conn.productCode());
+            ps.setString(2, conn.providerId());
+            ps.setString(3, conn.issuer().toString());
+            ps.setString(4, conn.apiAudience());
+            ps.setString(5, conn.tenantId());
+            try (ResultSet rs = ps.executeQuery()) {
+                if (rs.next()) {
+                    throw new IllegalStateException("another customer's ACTIVE login connection for "
+                            + conn.productCode() + " has this provider, issuer and API audience");
+                }
             }
         }
     }
