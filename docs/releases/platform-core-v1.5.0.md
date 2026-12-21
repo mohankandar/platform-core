@@ -19,6 +19,9 @@
   erase replay): neither the check nor the sender runs while the work gate's `erase-log` condition is closed, and the
   waiting messages go out when it opens. The licence does not hold them back. Without platform-jobs-spring, or with
   `platform.jobs.enabled=false`, nothing changes. `docs/install/notifications.md` section 6.
+- `platform-notifications`, `-spring`: a delivery code that is not tried again no longer says "It is tried again"; its
+  message says it waits for IT. `mail.security=NONE` with a login logs a warning at start-up naming the setting (the
+  login travels unencrypted); nothing else changes. `docs/install/notifications.md` section 1.
 - `platform-identity-core`, `-spring`: test sign-ins for SAML and LDAP login systems, `SamlTestSignIn` (metadata from its
   address or a file: entity ID, its `validUntil`, signing certificates in their dates, the signature against a pinned certificate, an https
   single sign-on address, the groups attribute) and `LdapTestSignIn` (ldaps or StartTLS on the configured name, bind,
