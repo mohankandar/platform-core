@@ -36,7 +36,9 @@ import java.util.UUID;
  *       exactly one ACTIVE entity (the binding names that entity). Otherwise empty: the person chooses an entity
  *       through {@code EntityMembershipResolver}, which uses the two lookups above. Fails closed on ambiguity.</li>
  * </ul>
- * Values are compared exactly as given; blank provider ID or audience gives no result. When the tables cannot be read,
+ * A key that more than one customer's ACTIVE connection matches cannot say whose person signed in: the candidates,
+ * group grants and platform grants lookups then return null (the library refuses), so customers' grants are never
+ * joined. Values are compared exactly as given; blank provider ID or audience gives no result. When the tables cannot be read,
  * the candidates and grants lookups return null (the library then refuses) and the resolver throws.
  */
 public final class PostgresIdentityLookup implements ActiveEntityCandidates, EntityGroupGrants, PlatformGroupGrants,
@@ -62,6 +64,7 @@ public final class PostgresIdentityLookup implements ActiveEntityCandidates, Ent
         if (blank(key)) return Set.of();
         try {
             return Sql.run(ds, "read entity candidates", c -> {
+                if (sharedByCustomers(c, key)) return null;
                 Set<EntityId> out = new LinkedHashSet<>();
                 try (PreparedStatement ps = c.prepareStatement("select e.entity_uuid " + MATCH + " order by e.slot_id")) {
                     bind(ps, key);
@@ -83,6 +86,7 @@ public final class PostgresIdentityLookup implements ActiveEntityCandidates, Ent
         if (blank(key)) return Map.of();
         try {
             return Sql.run(ds, "read group grants", c -> {
+                if (sharedByCustomers(c, key)) return null;
                 Map<EntityId, Map<String, Set<String>>> out = new LinkedHashMap<>();
                 try (PreparedStatement ps = c.prepareStatement("select e.entity_uuid, g.external_group, g.role "
                         + "from idn_login_connection c join idn_entity e on e.tenant_id = c.tenant_id "
@@ -119,6 +123,7 @@ public final class PostgresIdentityLookup implements ActiveEntityCandidates, Ent
         if (blank(key)) return Map.of();
         try {
             return Sql.run(ds, "read platform grants", c -> {
+                if (sharedByCustomers(c, key)) return null;
                 Map<String, Map<String, Set<String>>> byTenant = new LinkedHashMap<>();
                 try (PreparedStatement ps = c.prepareStatement("select g.tenant_id, g.external_group, g.role "
                         + "from idn_login_connection c join idn_platform_grant g on g.tenant_id = c.tenant_id "
@@ -179,6 +184,23 @@ public final class PostgresIdentityLookup implements ActiveEntityCandidates, Ent
         Row r = rows.get(0);
         return Optional.of(new OidcConnectionBinding(r.connectionId(), r.entity(), providerId, issuer, audience,
                 r.version()));
+    }
+
+    /** True when more than one customer's ACTIVE connection for the product matches the key (logged, no names). */
+    private boolean sharedByCustomers(java.sql.Connection c, ConnectionKey key) throws java.sql.SQLException {
+        try (PreparedStatement ps = c.prepareStatement("select count(distinct c.tenant_id) from idn_login_connection c "
+                + "where c.status = 'ACTIVE' and c.product_code = ? and c.provider_id = ? and c.issuer_uri = ? "
+                + "and c.api_audience = ?")) {
+            bind(ps, key);
+            try (ResultSet rs = ps.executeQuery()) {
+                rs.next();
+                int customers = rs.getInt(1);
+                if (customers <= 1) return false;
+                LOG.log(System.Logger.Level.ERROR, "The ACTIVE login connections of {0} customers match one connection "
+                        + "key; sign-in through it is refused until each customer has its own", customers);
+                return true;
+            }
+        }
     }
 
     private void bind(PreparedStatement ps, ConnectionKey key) throws java.sql.SQLException {
