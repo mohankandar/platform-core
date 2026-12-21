@@ -62,11 +62,11 @@
     <properties>
         <maven.compiler.release>21</maven.compiler.release>
         <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
-        <spring.security.version>7.2.0</spring.security.version>
+        <spring.security.version>7.2.1</spring.security.version>
         <!-- The platform baseline (P046): Spring Boot 4.2, with what it manages (Framework 7.1, Security 7.2). Pinned, not imported, so
              platform-bom never brings Boot's versions into an app: the app's own Boot 4.2 version wins. docs/design/platform-baseline.md -->
-        <spring.boot.version>4.2.0</spring.boot.version>
-        <spring.framework.version>7.1.0</spring.framework.version>
+        <spring.boot.version>4.2.1</spring.boot.version>
+        <spring.framework.version>7.1.1</spring.framework.version>
         <micrometer.version>1.18.0</micrometer.version>
         <servlet.version>6.1.0</servlet.version>
         <slf4j.version>2.0.20</slf4j.version>
@@ -74,7 +74,7 @@
         <assertj.version>3.27.7</assertj.version>
         <junit.version>6.1.3</junit.version>
         <angus.mail.version>2.0.5</angus.mail.version>
-        <greenmail.version>2.1.17</greenmail.version>
+        <greenmail.version>2.1.18</greenmail.version>
         <testcontainers.version>2.0.5</testcontainers.version>
         <postgresql.version>42.7.14</postgresql.version>
         <pdfbox.version>3.0.8</pdfbox.version>
