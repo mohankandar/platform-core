@@ -44,6 +44,7 @@ class OutcomeCodeTextsTest {
     private static <R extends Enum<R> & PlatformCode> void checkSuccesses(R[] all, Predicate<R> refused) {
         List<R> successes = Arrays.stream(all).filter(refused.negate()).toList();
         assertFalse(successes.isEmpty());
+        R refusal = Arrays.stream(all).filter(refused).findFirst().orElseThrow();
         Set<String> messages = new HashSet<>();
         for (R r : successes) {
             String message = r.userMessage();
@@ -53,6 +54,9 @@ class OutcomeCodeTextsTest {
                     r.name() + " is a success; its message must not say 'could not': " + message);
             assertFalse(r.cause().isBlank(), r.name() + " cause");
             assertFalse(r.fix().isBlank(), r.name() + " fix");
+            assertFalse(r.supportNote().isBlank(), r.name() + " support");
+            assertNotEquals(refusal.supportNote(), r.supportNote(),
+                    r.name() + " is a success; it must not inherit the refusals' support note");
             assertTrue(messages.add(message), r.name() + " shares its message with another success code");
         }
     }
