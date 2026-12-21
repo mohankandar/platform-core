@@ -149,6 +149,22 @@ class WorkGateTest {
         }
     }
 
+    @Test
+    void aReasonThatIsNotAFixedWordIsLeftOutOfTheLog() {
+        try (LogCapture log = new LogCapture(CachingGate.class)) {
+            WorkGate g = gate(Duration.ZERO);
+            erase.close(JobCode.JOB_STORE_FAILED, "restored for pat.doe@example.test");
+            g.check();
+            erase.open();
+            g.check();
+            erase.close(JobCode.JOB_STORE_FAILED, "RESTORE_DETECTED");
+            g.check();
+            assertFalse(log.all().contains("pat.doe"), log.all());
+            assertTrue(log.lines().get(0).contains("reason withheld"), log.all());
+            assertTrue(log.lines().get(2).contains("RESTORE_DETECTED"), log.all());
+        }
+    }
+
     static final class CodedFailure extends RuntimeException implements HasPlatformCode {
         private final PlatformCode code;
 
