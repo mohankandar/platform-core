@@ -138,6 +138,62 @@ class MonitoringWiringTest {
     }
 
     /**
+     * A mail server whose setting says via-outbound is checked over the sender's own connection (the address guard, the
+     * proxy with its sign-in); the others still connect directly.
+     */
+    @Test
+    void aMailServerViaOutboundIsCheckedOverTheSendersConnection() throws Exception {
+        String p = "platform.notifications.";
+        Map<String, String> props = Map.of(p + "mail.host", "mail.example.test", p + "mail.from-address",
+                "n@corp.example", p + "mail.via-outbound", "true", p + "mail-servers.east.host", "east.invalid",
+                p + "mail-servers.east.from-address", "n@corp.example", p + "mail-servers.east.tenants", "T1");
+        var bound = new org.springframework.boot.context.properties.bind.Binder(
+                new org.springframework.boot.context.properties.source.MapConfigurationPropertySource(props))
+                .bindOrCreate("platform.notifications",
+                        com.documentplatform.notifications.spring.NotificationsProperties.class);
+        var config = com.documentplatform.notifications.spring.internal.NotificationsConfig.from(bound);
+        List<String> asked = new java.util.concurrent.CopyOnWriteArrayList<>();
+        boolean[] refuse = {false};
+        try (java.net.ServerSocket proxyEnd = new java.net.ServerSocket(0, 5,
+                java.net.InetAddress.getLoopbackAddress())) {
+            com.documentplatform.notifications.transport.SocketTransport sockets = (host, port, timeout) -> {
+                asked.add(host + ":" + port);
+                if (refuse[0]) {
+                    throw new com.documentplatform.notifications.transport.HttpTransport.Failed(
+                            com.documentplatform.notifications.transport.HttpTransport.Failed.Kind.REFUSED,
+                            "OUT_ADDRESS_BLOCKED");
+                }
+                try {
+                    return new java.net.Socket(java.net.InetAddress.getLoopbackAddress(), proxyEnd.getLocalPort());
+                } catch (java.io.IOException e) {
+                    throw new com.documentplatform.notifications.transport.HttpTransport.Failed(
+                            com.documentplatform.notifications.transport.HttpTransport.Failed.Kind.UNREACHABLE,
+                            "OUT_CANT_CONNECT");
+                }
+            };
+            runner().withBean(com.documentplatform.notifications.spring.internal.NotificationsConfig.class,
+                            () -> config)
+                    .withBean(com.documentplatform.notifications.transport.SocketTransport.class, () -> sockets)
+                    .run(ctx -> {
+                        List<CheckResult> all = ctx.getBean(DependencyStatus.class).runAll();
+                        CheckResult main = all.stream().filter(r -> r.name().equals("channel-mail")).findFirst()
+                                .orElseThrow();
+                        assertEquals(MonitoringCode.MON_WORKING, main.code());
+                        assertEquals(List.of("mail.example.test:587"), asked.stream().distinct().toList(),
+                                "only the via-outbound server");
+                        CheckResult east = all.stream().filter(r -> r.name().equals("channel-mail-east"))
+                                .findFirst().orElseThrow();
+                        assertEquals(MonitoringCode.MON_CHANNEL_UNREACHABLE, east.code(), "direct, as before");
+                        refuse[0] = true;
+                        CheckResult refused = ctx.getBean(DependencyStatus.class).runAll().stream()
+                                .filter(r -> r.name().equals("channel-mail")).findFirst().orElseThrow();
+                        assertEquals(MonitoringCode.MON_CHANNEL_OUTBOUND_REFUSED, refused.code());
+                        assertTrue(refused.cause().contains("OUT_ADDRESS_BLOCKED"), refused.cause());
+                    });
+        }
+    }
+
+    /**
      * monitoring-34 (P039): the mail check uses the sender's own settings: the port from the security when none is
      * set, and under Microsoft 365 the sender mailbox as the from-address (no false DOWN).
      */

@@ -1,5 +1,13 @@
 package com.documentplatform.notifications.spring;
 
+import com.documentplatform.notifications.email.MailServer;
+import com.documentplatform.notifications.transport.HttpTransport.Failed;
+import javax.net.ssl.SSLSocketFactory;
+import java.net.Socket;
+import java.time.Duration;
+import com.documentplatform.notifications.transport.SocketTransport;
+import java.util.function.Function;
+
 import com.documentplatform.notifications.spring.internal.NotificationsConfig;
 import com.documentplatform.notifications.Channel;
 import com.documentplatform.notifications.ChannelKind;
@@ -36,9 +44,22 @@ final class NotificationChannels implements AutoCloseable {
     /** @param webhooks the transport of the Teams and Slack posts (P059, webhook.via-outbound), or null: direct */
     NotificationChannels(NotificationsConfig config, SecretResolver secrets, DestinationHealth health,
                          MicrosoftTokens tokens, HttpTransport webhooks) {
+        this(config, secrets, health, tokens, webhooks, null);
+    }
+
+    /**
+     * @param mailSockets the connection of the mail servers whose setting says via-outbound, or null: every server
+     *                    directly
+     */
+    NotificationChannels(NotificationsConfig config, SecretResolver secrets, DestinationHealth health,
+                         MicrosoftTokens tokens, HttpTransport webhooks, SocketTransport mailSockets) {
         List<Channel> list = new ArrayList<>();
         if (config.anyMail()) {
-            list.add(new ObservedChannel(new EmailChannel(config::mailServer, secrets, null, tokens), health));
+            Function<MailServer, SocketTransport> sockets = mailSockets == null ? null
+                    : server -> config.outboundMail(server).map(m -> forServer(mailSockets,
+                    server.port(), m.allowPort25())).orElse(null);
+            list.add(new ObservedChannel(new EmailChannel(config::mailServer, secrets, null, tokens, sockets),
+                    health));
         }
         if (!config.teams().isEmpty()) {
             TeamsChannel teams = webhooks == null
@@ -57,6 +78,25 @@ final class NotificationChannels implements AutoCloseable {
             config.slack().keySet().forEach(id -> health.expect(id, ChannelKind.SLACK));
         }
         this.channels = List.copyOf(list);
+    }
+
+    /**
+     * The transport for one mail server: port 25 refused unless its setting allows it (the start-up check refuses such
+     * settings already; this holds for a server whose port the app changes later too).
+     */
+    static SocketTransport forServer(SocketTransport base, int port, boolean allowPort25) {
+        if (port != 25 || allowPort25) return base;
+        return new SocketTransport() {
+            @Override
+            public Socket open(String host, int p, Duration connectTimeout) throws Failed {
+                throw new Failed(Failed.Kind.REFUSED, "MAIL_PORT_25_NOT_ALLOWED");
+            }
+
+            @Override
+            public SSLSocketFactory tls() {
+                return base.tls();
+            }
+        };
     }
 
     public List<Channel> channels() {

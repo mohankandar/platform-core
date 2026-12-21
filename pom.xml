@@ -4,7 +4,7 @@
     <modelVersion>4.0.0</modelVersion>
     <groupId>com.documentplatform.platform</groupId>
     <artifactId>platform-core</artifactId>
-    <version>1.4.0-SNAPSHOT</version>
+    <version>1.5.0-SNAPSHOT</version>
     <packaging>pom</packaging>
     <name>platform-core</name>
     <description>Shared platform libraries for document products</description>
@@ -39,6 +39,8 @@
         <module>platform-web-spring</module>
         <module>platform-integration</module>
         <module>platform-integration-testkit</module>
+        <module>platform-integration-sftp-testkit</module>
+        <module>platform-integration-sftp</module>
         <module>platform-integration-spring</module>
         <module>platform-monitoring</module>
         <module>platform-monitoring-testkit</module>
@@ -53,6 +55,9 @@
         <module>platform-error-catalogue</module>
         <module>platform-images</module>
         <module>platform-images-testkit</module>
+        <module>platform-jobs</module>
+        <module>platform-jobs-testkit</module>
+        <module>platform-jobs-spring</module>
     </modules>
     <properties>
         <maven.compiler.release>21</maven.compiler.release>
@@ -80,6 +85,9 @@
         <hikaricp.version>7.1.0</hikaricp.version>
         <!-- Declared where used, so the published POMs carry it (P043): httpcore as Boot 4.2 manages it. Nimbus comes with Spring Security. -->
         <httpcore5.version>5.4.4</httpcore5.version>
+        <!-- SFTP (platform-integration-sftp): Apache MINA SSHD, Apache-2.0; Bouncy Castle (MIT) for its Ed25519 keys. -->
+        <sshd.version>2.21.0</sshd.version>
+        <bouncycastle.version>1.87</bouncycastle.version>
     </properties>
     <distributionManagement>
         <!-- Releases only (tags platform-core-vX.Y.Z, published by .github/workflows/release.yml). -->

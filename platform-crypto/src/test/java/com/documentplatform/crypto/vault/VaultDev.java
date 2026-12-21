@@ -45,6 +45,8 @@ final class VaultDev {
                 resource("/vault/crypto-setup.hcl"))));
         root("PUT", "/v1/sys/policies/acl/platform-crypto-offboard", VaultJson.write(Map.of("policy",
                 resource("/vault/crypto-offboard.hcl"))));
+        root("PUT", "/v1/sys/policies/acl/platform-crypto-raise", VaultJson.write(Map.of("policy",
+                resource("/vault/crypto-raise.hcl"))));
         root("POST", "/v1/sys/auth/approle", "{\"type\":\"approle\"}");
         root("POST", "/v1/auth/approle/role/" + ROLE, "{\"token_policies\":\"platform-crypto-app\","
                 + "\"token_ttl\":\"15m\",\"secret_id_ttl\":\"1h\"}");

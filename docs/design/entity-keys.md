@@ -107,6 +107,42 @@ Limits to state in the guide:
   default). The command asks for the date of the last complete `--rewrap-keys` and refuses inside the backup retention. Raising
   can be undone in Vault, as long as nobody trimmed the old versions.
 
+## 7a. Step 3 in detail (decided 16:37, built)
+
+**`KeyVersionsInUse`** (platform-crypto, plain Java): `List<InUse> oldest()`, one `InUse(store, KeyScope, oldestVersion,
+count, unknown)` per key the store holds data under; `unknown` counts items whose version the store cannot tell. A store
+that cannot answer throws; the caller names the store.
+
+**Case fields:** the envelope (`pck1.` + base64) does not show its key in SQL, and reading every envelope daily is a full
+scan in Java. So schema V4 adds two columns to `fld_record`, `wrap_entity` (null = the customer's key) and `wrap_version`,
+written on every write and rewrap in the same statement. Rows from before V4 have `wrap_version` null and count as
+`unknown`; `FieldValues.rewrap` fills them. The query is one `group by` over an index. No backfill in the schema step
+(it cannot open envelopes).
+
+**Certificates:** `int_credential` holds a few rows per integration; its `KeyVersionsInUse` reads the sealed values
+(`pcv1.`) and asks `ValueCipher.keyVersion`, no schema change. That code sits in platform-integration (not in A's list).
+
+**Daily check `key-versions`** (platform-crypto-spring, a `DependencyCheck` bean when platform-monitoring is on the
+classpath, as model-governance-spring does; every 24 h, not required at start): for each key in use it reads the key's
+`min_decryption_version` (read only, the app's policy) and is DOWN with `CRYPTO_KEY_VERSION_CUT_OFF` when that is above the
+oldest version in use (stored data no longer opens), HAVING_PROBLEMS with `CRYPTO_KEY_VERSIONS_UNKNOWN` when a store cannot
+answer or holds `unknown` items. The app's own stores are its `KeyVersionsInUse` beans.
+
+**`KeyVersionRaise`** (platform-crypto): `plan(scope, newLowest, lastFullRewrap, backupRetention)` then `apply`. It refuses
+with `CRYPTO_KEY_VERSION_IN_USE` (store and count) while anything is older or `unknown`, and with
+`CRYPTO_RAISE_INSIDE_BACKUP_RETENTION` until `lastFullRewrap + backupRetention` has passed (retention 30–90 days, default
+35, the erase log's range). It never lowers and never goes above the latest version. Its Vault login is its own
+(`PLATFORM_CRYPTO_RAISE_VAULT_*`), policy `platform-crypto-raise`:
+
+```
+path "transit/keys/customer-*"        { capabilities = ["read"] }
+path "transit/keys/customer-*/config" { capabilities = ["update"]
+                                        allowed_parameters = { "min_decryption_version" = [] } }
+```
+
+To be proven against Vault in the tests first: that this policy cannot set `deletion_allowed`, `exportable` or
+`min_encryption_version`, and cannot rotate, trim or delete.
+
 ## 8. Customer exit must find the entity keys
 
 `crypto destroy-customer-keys` destroys two keys today. With entity keys it would leave the entities' data readable and still
@@ -133,7 +169,7 @@ may still sit under the customer's key, and the command would have to prove that
 app's policy. Vault refuses `encrypt` on a missing key as a create the login may not do (HTTP 403, not 404), so after a
 403 the key service reads the key and answers `CRYPTO_KEY_MISSING` when it is not there.
 
-**Still to be proven (step 3):** that a policy can be limited to `min_decryption_version` (`allowed_parameters`).
+**Proven against Vault 1.21.4** (`KeyVersionRaiseVaultTest`): the raise policy changes `min_decryption_version` and is refused (403) for `deletion_allowed`, `exportable`, `min_encryption_version`, rotate, trim, delete and data keys; the app's own policy cannot raise.
 
 ## 10. Order of the work
 

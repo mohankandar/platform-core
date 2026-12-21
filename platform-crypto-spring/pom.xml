@@ -4,7 +4,7 @@
     <parent>
         <groupId>com.documentplatform.platform</groupId>
         <artifactId>platform-core</artifactId>
-        <version>1.4.0-SNAPSHOT</version>
+        <version>1.5.0-SNAPSHOT</version>
     </parent>
     <artifactId>platform-crypto-spring</artifactId>
     <description>Spring Boot wiring for platform-crypto: validated configuration properties (platform.crypto: Vault
@@ -12,6 +12,12 @@
         service (Vault Transit) and the ciphers (values, record envelopes, streams, fingerprints) as beans, and a health
         indicator showing the key service's state without secrets.</description>
     <dependencies>
+        <dependency>
+            <groupId>com.documentplatform.platform</groupId>
+            <artifactId>platform-monitoring</artifactId>
+            <version>${project.version}</version>
+            <optional>true</optional>
+        </dependency>
         <dependency>
             <groupId>com.documentplatform.platform</groupId>
             <artifactId>platform-crypto</artifactId>

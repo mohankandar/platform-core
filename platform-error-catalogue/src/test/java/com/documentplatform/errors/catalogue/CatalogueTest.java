@@ -84,7 +84,8 @@ class CatalogueTest {
                 "com.documentplatform.modelgov.spring.ModelGovConfig$Invalid",
                 "com.documentplatform.identity.spring.PushCallerConfigException",
                 "com.documentplatform.monitoring.spring.MonitoringConfigException",
-                "com.documentplatform.syslog.spring.SyslogConfigException");
+                "com.documentplatform.syslog.spring.SyslogConfigException",
+                "com.documentplatform.jobs.spring.JobsConfigException");
         Set<String> codes = new TreeSet<>();
         for (String name : classes) {
             java.lang.reflect.Constructor<?> c = Class.forName(name).getDeclaredConstructor(List.class);
@@ -125,6 +126,7 @@ class CatalogueTest {
         checks.put("erase-log", () -> com.documentplatform.eraselog.jdbc.EraseLogSchema.verify(failing));
         checks.put("integration", () -> com.documentplatform.integration.jdbc.IntegrationSchema.verify(failing));
         checks.put("model-governance", () -> com.documentplatform.modelgov.jdbc.ModelGovSchema.verify(failing));
+        checks.put("jobs", () -> com.documentplatform.jobs.jdbc.JobSchema.verify(failing));
         for (Map.Entry<String, org.junit.jupiter.api.function.Executable> c : checks.entrySet()) {
             Throwable t = assertThrows(Throwable.class, c.getValue(), c.getKey());
             assertInstanceOf(com.documentplatform.errors.HasPlatformCode.class, t, c.getKey() + ": " + t);

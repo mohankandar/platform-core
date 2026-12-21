@@ -30,6 +30,8 @@ class ReleasedSqlFilesTest {
                     "6015d24515ecd352d5b27e9abacbf7b959a60f254633e4129b974bdce598fc8a"),
             Map.entry("platform-fields/src/main/resources/db/platform/fields/V2__fields_search_path.sql",
                     "31e5f1312b325e77e0a0ae6f708ed7124a65f5c8c8195de9d435f9a0244456da"),
+            Map.entry("platform-fields/src/main/resources/db/platform/fields/V4__fields_wrap_key.sql",
+                    "7732c5ced818401b18c763a50c0d0ba7e35418cf00825f4b77467d30673a4819"),
             Map.entry("platform-fields/src/main/resources/db/platform/fields/V3__fields_option_names.sql",
                     "f7b76bea5881b1531f430e8585603c5e57c5ecffb84465b9d6461464e15fe97a"),
             Map.entry("platform-identity-jdbc/src/main/resources/db/platform/identity/V5__identity_history_and_search_path.sql",
@@ -75,7 +77,9 @@ class ReleasedSqlFilesTest {
             Map.entry("platform-model-governance/src/main/resources/db/platform/modelgov/V4__modelgov_validation_location.sql",
                     "37f64a5ce6163dbfd602a210e9e66d6aa4c66f67dc9dba0b8dba08dbdbad884f"),
             Map.entry("platform-notifications/src/main/resources/db/platform/notifications/V1__notifications.sql",
-                    "0bc9fbe0a3aae64af373c86a7aaf94f1a436310a78a8484bf3ef33d95160286e")));
+                    "0bc9fbe0a3aae64af373c86a7aaf94f1a436310a78a8484bf3ef33d95160286e"),
+            Map.entry("platform-jobs/src/main/resources/db/platform/jobs/V1__jobs.sql",
+                    "5f948fdd0db22f1707d4f2c2c86cf34b36aaf513e6af15c539545ab2642ad504")));
 
     /** The repository root: this module's parent folder (as {@code CatalogueTest} reads {@code ../pom.xml}). */
     static Path root() {

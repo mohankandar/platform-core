@@ -9,6 +9,10 @@ import com.documentplatform.notifications.Recipient;
 import com.documentplatform.notifications.SendResult;
 import com.documentplatform.notifications.secret.Secret;
 import com.documentplatform.notifications.secret.SecretResolver;
+import com.documentplatform.notifications.transport.HttpTransport;
+import com.documentplatform.notifications.transport.SocketTransport;
+import jakarta.mail.Authenticator;
+import jakarta.mail.PasswordAuthentication;
 import jakarta.mail.Address;
 import jakarta.mail.AuthenticationFailedException;
 import jakarta.mail.MessagingException;
@@ -22,10 +26,14 @@ import org.eclipse.angus.mail.smtp.SMTPSendFailedException;
 import org.eclipse.angus.mail.smtp.SMTPSenderFailedException;
 import org.eclipse.angus.mail.smtp.SMTPTransport;
 
+import javax.net.ssl.SNIHostName;
 import javax.net.ssl.SSLException;
+import javax.net.ssl.SSLParameters;
+import javax.net.ssl.SSLSocket;
 import javax.net.ssl.SSLSocketFactory;
 import java.io.IOException;
 import java.io.UnsupportedEncodingException;
+import java.net.Socket;
 import java.net.SocketTimeoutException;
 import java.nio.charset.StandardCharsets;
 import java.security.GeneralSecurityException;
@@ -36,6 +44,8 @@ import java.util.Optional;
 import java.util.Properties;
 import java.util.Set;
 import java.util.UUID;
+import java.util.function.Function;
+import java.util.regex.Pattern;
 
 /**
  * Sends e-mail through the customer's own mail server (SMTP, with Jakarta Mail / Eclipse Angus). Host, port, TLS
@@ -47,6 +57,11 @@ import java.util.UUID;
  *
  * <p>Microsoft 365 ({@link MailAuth#OAUTH2_MICROSOFT}): the sender signs in with {@code AUTH XOAUTH2} as the sender
  * mailbox, with a token from {@link MicrosoftTokens} (client-credentials flow); no password login is tried.
+ *
+ * <p><b>Through the outbound settings</b> (a {@link SocketTransport} for the server): the transport opens the
+ * connection (address check, the proxy's tunnel), and SMTP runs on that socket. STARTTLS upgrades it as usual; for
+ * {@link MailSecurity#TLS} it is wrapped in TLS here, before the first SMTP byte, with the server's name checked.
+ * The password or token goes to Angus only through the session's authenticator, never into its settings.
  *
  * <p>Failures come back as specific codes. Nothing from the server's reply, the login or the addresses is kept:
  * Jakarta Mail's debug output is off and the authentication trace is never enabled.
@@ -71,6 +86,9 @@ public final class EmailChannel implements Channel {
     private final SecretResolver secrets;
     private final SSLSocketFactory sslSocketFactory;
     private final MicrosoftTokens tokens;
+    private final Function<MailServer, SocketTransport> sockets;
+
+    private static final Pattern IPV4 = Pattern.compile("[0-9]{1,3}(\\.[0-9]{1,3}){3}");
 
     public EmailChannel(MailServerDirectory servers, SecretResolver secrets) {
         this(servers, secrets, null);
@@ -89,10 +107,20 @@ public final class EmailChannel implements Channel {
      */
     public EmailChannel(MailServerDirectory servers, SecretResolver secrets, SSLSocketFactory sslSocketFactory,
                         MicrosoftTokens tokens) {
+        this(servers, secrets, sslSocketFactory, tokens, null);
+    }
+
+    /**
+     * @param sockets the connection of each mail server whose connection follows the outbound settings, or null (for
+     *                the function, or for a server) to connect directly as before
+     */
+    public EmailChannel(MailServerDirectory servers, SecretResolver secrets, SSLSocketFactory sslSocketFactory,
+                        MicrosoftTokens tokens, Function<MailServer, SocketTransport> sockets) {
         this.servers = Objects.requireNonNull(servers, "servers");
         this.secrets = Objects.requireNonNull(secrets, "secrets");
         this.sslSocketFactory = sslSocketFactory;
         this.tokens = Objects.requireNonNull(tokens, "tokens");
+        this.sockets = sockets;
     }
 
     @Override
@@ -136,7 +164,9 @@ public final class EmailChannel implements Channel {
                 trace.setLevel(java.util.logging.Level.INFO);
             }
         }
-        Session session = Session.getInstance(properties(server));
+        SocketTransport tunnel = sockets == null ? null : sockets.apply(server);
+        Session session = tunnel == null ? Session.getInstance(properties(server))
+                : Session.getInstance(tunnelProperties(server, tunnel), signIn(server, password));
         FailureCode refused = null;
         int sent = 0;
         Transport transport = null;
@@ -154,10 +184,19 @@ public final class EmailChannel implements Channel {
                     close(transport);
                     transport = null;
                     try {
-                        transport = session.getTransport(protocol(server));
-                        transport.connect(server.host(), server.port(), server.username(), password);
+                        if (tunnel == null) {
+                            transport = session.getTransport(protocol(server));
+                            transport.connect(server.host(), server.port(), server.username(), password);
+                        } else {
+                            Socket socket = open(tunnel, server);
+                            SMTPTransport smtp = (SMTPTransport) session.getTransport("smtp");
+                            transport = smtp;
+                            smtp.connect(socket);
+                        }
                     } catch (MessagingException e) {
                         return SendResult.failed(failure(e, transport, server));
+                    } catch (Unopened u) {
+                        return SendResult.failed(u.code);
                     }
                 }
                 try {
@@ -195,6 +234,106 @@ public final class EmailChannel implements Channel {
             tokens.invalidate(server.oauth()); // a permission granted later is only in a new token
         }
         return code;
+    }
+
+    /** The connection could not be opened; the code says why. */
+    private static final class Unopened extends Exception {
+        final FailureCode code;
+
+        Unopened(FailureCode code) {
+            super(code.name(), null, false, false);
+            this.code = code;
+        }
+    }
+
+    /**
+     * The connection through the transport, read timeout set, in TLS from the start for {@link MailSecurity#TLS}, and
+     * named after the server for Angus (its certificate check after STARTTLS uses that name).
+     */
+    private Socket open(SocketTransport tunnel, MailServer server) throws Unopened {
+        Socket plain;
+        try {
+            plain = tunnel.open(server.host(), server.port(), server.connectTimeout());
+        } catch (HttpTransport.Failed f) {
+            throw new Unopened(switch (f.kind()) {
+                case REFUSED -> FailureCode.MAIL_OUTBOUND_REFUSED;
+                case TIMEOUT -> FailureCode.MAIL_TIMEOUT;
+                case UNREACHABLE -> FailureCode.MAIL_SERVER_UNREACHABLE;
+            });
+        }
+        try {
+            plain.setSoTimeout((int) Math.min(Integer.MAX_VALUE, server.readTimeout().toMillis()));
+            Socket named = new NamedSocket(plain, server.host(), server.port(), server.readTimeout());
+            if (server.security() != MailSecurity.TLS) return named;
+            return tls(named, server, tunnel);
+        } catch (SSLException e) {
+            closeQuietly(plain);
+            throw new Unopened(FailureCode.MAIL_TLS_FAILED);
+        } catch (SocketTimeoutException e) {
+            closeQuietly(plain);
+            throw new Unopened(FailureCode.MAIL_TIMEOUT);
+        } catch (IOException e) {
+            closeQuietly(plain);
+            throw new Unopened(FailureCode.MAIL_SERVER_UNREACHABLE);
+        }
+    }
+
+    /** TLS from the first byte: TLS 1.3 or 1.2, the server's name checked and sent as SNI (never an address). */
+    private Socket tls(Socket named, MailServer server, SocketTransport tunnel) throws IOException {
+        SSLSocketFactory factory = trust(tunnel);
+        SSLSocket s = (SSLSocket) factory.createSocket(named, server.host(), server.port(), true);
+        SSLParameters p = s.getSSLParameters();
+        p.setProtocols(new String[]{"TLSv1.3", "TLSv1.2"});
+        p.setEndpointIdentificationAlgorithm("HTTPS");
+        String h = server.host();
+        if (!h.contains(":") && !IPV4.matcher(h).matches()) p.setServerNames(List.of(new SNIHostName(h)));
+        s.setSSLParameters(p);
+        s.startHandshake();
+        return s;
+    }
+
+    /** The transport's trust, else the one this sender was given, else the runtime's. */
+    private SSLSocketFactory trust(SocketTransport tunnel) {
+        SSLSocketFactory t = tunnel.tls();
+        if (t != null) return t;
+        return sslSocketFactory != null ? sslSocketFactory : (SSLSocketFactory) SSLSocketFactory.getDefault();
+    }
+
+    /** The login for {@code connect(Socket)}: Angus asks the session's authenticator; nothing goes into its settings. */
+    private static Authenticator signIn(MailServer server, String password) {
+        return new Authenticator() {
+            @Override
+            protected PasswordAuthentication getPasswordAuthentication() {
+                return server.username() == null || password == null ? null
+                        : new PasswordAuthentication(server.username(), password);
+            }
+        };
+    }
+
+    /**
+     * The settings for SMTP on a socket that is already open: always protocol {@code smtp} (TLS from the start is done
+     * in {@link #open}); STARTTLS required when asked, on the transport's trust; the user name, never the password.
+     */
+    private Properties tunnelProperties(MailServer server, SocketTransport tunnel) {
+        Properties props = properties(server);
+        if (server.security() == MailSecurity.TLS) {
+            Properties plain = new Properties();
+            props.forEach((k, v) -> plain.put(((String) k).replace("mail.smtps.", "mail.smtp."), v));
+            plain.put("mail.transport.protocol", "smtp");
+            props = plain;
+        }
+        if (server.username() != null) props.put("mail.smtp.user", server.username());
+        SSLSocketFactory t = tunnel.tls();
+        if (t != null && server.security() == MailSecurity.STARTTLS) props.put("mail.smtp.ssl.socketFactory", t);
+        return props;
+    }
+
+    private static void closeQuietly(Socket s) {
+        try {
+            s.close();
+        } catch (IOException ignored) {
+            // closing anyway
+        }
     }
 
     private static String protocol(MailServer server) {

@@ -177,7 +177,7 @@ WARNING lines when a login token cannot be revoked. Redirects are never followed
 
 ## 7. Vault set-up
 
-Transit at `transit/`, KV version 2 at `secret/` (both are settings), the AppRole method at `approle/`. The two
+Transit at `transit/`, KV version 2 at `secret/` (both are settings), the AppRole method at `approle/`. The four
 policies (the same text is used by the tests, `platform-crypto/src/test/resources/vault/`):
 
 ```hcl
@@ -201,9 +201,16 @@ path "transit/keys/+/rotate"                  { capabilities = ["update"] }
 path "transit/keys/+"                         { capabilities = ["read", "delete"] }
 path "transit/keys/+/config"                  { capabilities = ["update"] }
 path "transit/keys"                           { capabilities = ["list"] }
+
+# platform-crypto-raise: the app's raise command only (KeyVersionRaise, docs/design/entity-keys.md section 7a). Reads
+# the key and may change min_decryption_version and no other setting; never to the app.
+path "transit/keys/+"                         { capabilities = ["read"] }
+path "transit/keys/+/config"                  { capabilities = ["update"]
+                                                allowed_parameters = { "min_decryption_version" = [] } }
 ```
 
-Retiring a version (`transit/keys/<name>/config`, `min_decryption_version`) is an operator action with an admin token.
+Retiring a version (`transit/keys/<name>/config`, `min_decryption_version`) goes through `KeyVersionRaise` with the
+raise policy (since 1.4.0), which refuses while stored data or backups still need the old version.
 App login: AppRole (role with `token_policies = platform-crypto-app`) is recommended for servers; a token file kept up
 to date by Vault Agent or the orchestrator is the alternative; a plain token for local runs. The app builds:
 

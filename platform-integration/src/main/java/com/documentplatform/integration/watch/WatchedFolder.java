@@ -6,6 +6,7 @@ import com.documentplatform.integration.config.FolderTarget;
 import com.documentplatform.integration.config.IntegrationConfig;
 import com.documentplatform.integration.config.Kind;
 import com.documentplatform.integration.config.WatchSource;
+import com.documentplatform.integration.folder.FileLocations;
 import com.documentplatform.integration.folder.LinkRefusedException;
 import com.documentplatform.integration.intake.IntakeAnswer;
 import com.documentplatform.integration.intake.IntakeFile;
@@ -88,7 +89,7 @@ public final class WatchedFolder {
     private static final int MAX_REMEMBERED = 10_000;
     private static final SecureRandom RANDOM = new SecureRandom();
 
-    private final WatchFiles files;
+    private final FileLocations locations;
     private final Installation installation;
     private final Scanning scanning;
     private final Clock clock;
@@ -100,8 +101,14 @@ public final class WatchedFolder {
     private record Seen(String snapshot, Instant since) {
     }
 
+    /** The same files for every integration without an SFTP server (local folders and shares, or a test's folder). */
     public WatchedFolder(WatchFiles files, Installation installation, Scanning scanning, Clock clock) {
-        this.files = Objects.requireNonNull(files, "files");
+        this(FileLocations.only(files), installation, scanning, clock);
+    }
+
+    /** Each integration's folder where it is: local, a share, or on an SFTP server. */
+    public WatchedFolder(FileLocations locations, Installation installation, Scanning scanning, Clock clock) {
+        this.locations = Objects.requireNonNull(locations, "locations");
         this.installation = Objects.requireNonNull(installation, "installation");
         this.scanning = Objects.requireNonNull(scanning, "scanning");
         this.clock = Objects.requireNonNull(clock, "clock");
@@ -128,6 +135,15 @@ public final class WatchedFolder {
             return new HealthResult(c.id(), stored.version(), Outcome.NOT_CONFIGURED, IntegrationCode.INT_CONFIG_INVALID,
                     null, 0, null, now);
         }
+        try (FileLocations.Opened<WatchFiles> opened = locations.forWatch(c)) {
+            return health(stored, opened.files());
+        } catch (FileLocations.Unavailable u) {
+            return health(stored, u.outcome(), u.code());
+        }
+    }
+
+    private HealthResult health(StoredIntegration stored, WatchFiles files) {
+        IntegrationConfig c = stored.config();
         Path root;
         try {
             root = files.resolve(c.watch().root());
@@ -152,6 +168,8 @@ public final class WatchedFolder {
         } catch (AccessDeniedException e) {
             return health(stored, Outcome.NOT_CONFIGURED, IntegrationCode.INT_WATCH_NO_PERMISSION);
         } catch (IOException e) {
+            FileLocations.Unavailable place = files.placeFailure(e);
+            if (place != null) return health(stored, place.outcome(), place.code());
             return files.reachable(root) ? health(stored, Outcome.OUTAGE, IntegrationCode.INT_WATCH_MOVE_FAILED)
                     : health(stored, Outcome.CANT_CONNECT, IntegrationCode.INT_WATCH_SHARE_UNREACHABLE);
         }
@@ -190,6 +208,8 @@ public final class WatchedFolder {
         final WatchSource w;
         final IntakeHandler<Drop> handler;
         final Instant now = clock.instant();
+        /** The folder's files, open for the pass. */
+        WatchFiles files;
         Path root;
         Path rootReal;
         Path processing;
@@ -222,7 +242,8 @@ public final class WatchedFolder {
                 return result(new WatchResult.Failure(Outcome.NOT_CONFIGURED, IntegrationCode.INT_CONFIG_INVALID, null));
             }
             String at = null;
-            try {
+            try (FileLocations.Opened<WatchFiles> opened = locations.forWatch(c)) {
+                files = opened.files();
                 open();
                 releaseStuck();
                 int handled = 0;
@@ -241,6 +262,10 @@ public final class WatchedFolder {
                 return result(null);
             } catch (Stop s) {
                 return result(new WatchResult.Failure(s.outcome, s.code, at));
+            } catch (FileLocations.Unavailable u) {
+                return result(new WatchResult.Failure(u.outcome(), u.code(), null));
+            } finally {
+                files = null;
             }
         }
 
@@ -283,6 +308,8 @@ public final class WatchedFolder {
 
         /** An I/O failure of the folder itself: the share is gone, or this account may not work there. */
         Stop failure(IOException e) {
+            FileLocations.Unavailable place = files.placeFailure(e);
+            if (place != null) return new Stop(place.outcome(), place.code());
             if (e instanceof LinkRefusedException) {
                 return new Stop(Outcome.NOT_CONFIGURED, IntegrationCode.INT_WATCH_LINK_REFUSED);
             }
