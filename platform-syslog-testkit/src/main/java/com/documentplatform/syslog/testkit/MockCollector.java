@@ -33,6 +33,9 @@ public final class MockCollector implements AutoCloseable {
 
     private enum Kind { TCP, TCP_LF, UDP, TLS, TLS_CLIENT }
 
+    /** The lowest port a collector takes; it takes one below the machine's ephemeral (client) range. */
+    private static final int LOWEST_PORT = 20000;
+
     private final Kind kind;
     private final SSLContext ssl;
     private final List<String> messages = new CopyOnWriteArrayList<>();
@@ -44,8 +47,8 @@ public final class MockCollector implements AutoCloseable {
     private volatile int port;
     private volatile ServerSocket server;
     private volatile DatagramSocket datagrams;
-    /** While stopped: a bound socket that does not listen, so the port stays ours and connects are refused. */
-    private volatile Socket holder;
+    /** Taken to close the listener and to record a new connection, so none accepted around a stop survives it. */
+    private final Object accepting = new Object();
 
     private MockCollector(Kind kind, SSLContext ssl) {
         this.kind = kind;
@@ -74,30 +77,71 @@ public final class MockCollector implements AutoCloseable {
         return new MockCollector(Kind.TLS_CLIENT, serverContext);
     }
 
-    /** Starts on a free port (the first time) or on the same port again. */
+    /**
+     * Starts on a free port (the first time) or on the same port again. The first port is taken below the machine's
+     * ephemeral range, from which clients get their own local ports: so while the collector is stopped, no client is
+     * given its port, nor connects to itself on it (which Linux allows on a free port in its own range). When the
+     * machine leaves no room below its range, any free port is taken.
+     */
     public synchronized MockCollector start() throws IOException {
-        release();
+        if (port != 0) {
+            listen(port);
+            return this;
+        }
+        int below = firstClientPort();
+        java.util.Random random = new java.util.Random();
+        for (int i = 0; i < 50 && below > LOWEST_PORT; i++) {
+            try {
+                listen(LOWEST_PORT + random.nextInt(below - LOWEST_PORT));
+                return this;
+            } catch (IOException taken) {
+                // in use or reserved: try another
+            }
+        }
+        listen(0);
+        return this;
+    }
+
+    /** The first port of the machine's ephemeral range: Linux's setting, else 32768 (the lowest common default). */
+    private static int firstClientPort() {
+        java.nio.file.Path range = java.nio.file.Path.of("/proc/sys/net/ipv4/ip_local_port_range");
+        try {
+            if (java.nio.file.Files.isReadable(range)) {
+                // readAllLines, not readString: the JDK trusts a /proc file's reported size, which is wrong there
+                return Integer.parseInt(java.nio.file.Files.readAllLines(range).get(0).trim().split("\\s+")[0]);
+            }
+        } catch (IOException | RuntimeException unreadable) {
+            // the common default below
+        }
+        return 32768;
+    }
+
+    private void listen(int on) throws IOException {
         InetAddress local = InetAddress.getLoopbackAddress();
         if (kind == Kind.UDP) {
-            datagrams = new DatagramSocket(port, local);
+            datagrams = new DatagramSocket(on, local);
             port = datagrams.getLocalPort();
-            Thread.ofVirtual().start(this::receive);
-            return this;
+            io("receive", this::receive);
+            return;
         }
         ServerSocket s;
         if (ssl != null) {
-            SSLServerSocket t = (SSLServerSocket) ssl.getServerSocketFactory().createServerSocket(port, 50, local);
+            SSLServerSocket t = (SSLServerSocket) ssl.getServerSocketFactory().createServerSocket(on, 50, local);
             t.setNeedClientAuth(kind == Kind.TLS_CLIENT);
             s = t;
         } else {
             s = new ServerSocket();
             s.setReuseAddress(true);
-            s.bind(new java.net.InetSocketAddress(local, port), 50);
+            try {
+                s.bind(new java.net.InetSocketAddress(local, on), 50);
+            } catch (IOException e) {
+                close(s);
+                throw e;
+            }
         }
         server = s;
         port = s.getLocalPort();
-        Thread.ofVirtual().start(() -> accept(s));
-        return this;
+        io("accept", () -> accept(s));
     }
 
     public int port() {
@@ -105,34 +149,20 @@ public final class MockCollector implements AutoCloseable {
     }
 
     /**
-     * Down: stops listening and closes every connection. The port stays this collector's for {@link #restart()}: a
-     * TCP or TLS collector keeps it bound without listening, so a connect is refused and nothing else on the machine
-     * takes the port (nor a client connecting to itself, which Linux allows on a free port in its ephemeral range).
+     * Down: stops listening and closes every connection, including one accepted as the listener closes. A connect is
+     * then refused until {@link #restart()}, which listens on the same port again.
      */
     public synchronized void stop() {
         down();
-        if (kind == Kind.UDP || holder != null || port == 0) return;
-        Socket s = new Socket();
-        try {
-            s.setReuseAddress(true);
-            s.bind(new java.net.InetSocketAddress(InetAddress.getLoopbackAddress(), port));
-            holder = s;
-        } catch (IOException e) {
-            close(s);
-            throw new java.io.UncheckedIOException("the stopped collector could not keep port " + port, e);
-        }
     }
 
     private void down() {
-        close(server);
-        server = null;
+        synchronized (accepting) {
+            close(server);
+            server = null;
+        }
         if (datagrams != null) datagrams.close();
         closeConnections();
-    }
-
-    private void release() {
-        close(holder);
-        holder = null;
     }
 
     public void restart() throws IOException {
@@ -188,16 +218,21 @@ public final class MockCollector implements AutoCloseable {
     @Override
     public synchronized void close() {
         down();
-        release();
     }
 
     private void accept(ServerSocket s) {
         while (!s.isClosed()) {
             try {
                 Socket c = s.accept();
-                open.add(c);
+                synchronized (accepting) {
+                    if (s.isClosed()) {
+                        close(c);
+                        return;
+                    }
+                    open.add(c);
+                }
                 connections.incrementAndGet();
-                Thread.ofVirtual().start(() -> read(c));
+                io("read", () -> read(c));
             } catch (IOException e) {
                 return;
             }
@@ -283,6 +318,15 @@ public final class MockCollector implements AutoCloseable {
                 return;
             }
         }
+    }
+
+    /**
+     * Each blocking socket call on its own platform thread. Closing a socket on which a virtual thread is blocked
+     * only takes effect once that thread wakes, so a stopped collector could go on taking connections; a platform
+     * thread's blocked call ends with the close.
+     */
+    private static void io(String what, Runnable task) {
+        Thread.ofPlatform().daemon().name("mock-collector-" + what).start(task);
     }
 
     private static void close(java.io.Closeable c) {
