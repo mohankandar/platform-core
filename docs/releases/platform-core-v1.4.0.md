@@ -1,5 +1,20 @@
 # platform-core 1.4.0
 
+> **WITHDRAWN: do not use.** This release has a critical tenant-isolation defect (D-046): when two customers share one
+> login key (provider, issuer and API audience), people of one customer can reach the other customer's entities and get
+> the other customer's staff role. No product may adopt it. **The same defect is in 1.3.0 and earlier releases.** Use
+> 1.4.1 when it is out. Until then, keep one customer per database, or check that no login key is shared; this query
+> returns nothing when none is (it compares issuers as stored, so also look for spellings of one issuer that differ
+> only in case, port or a trailing slash):
+>
+> ```sql
+> select product_code, provider_id, issuer_uri, api_audience, count(distinct tenant_id) as customers
+> from idn_login_connection where status = 'ACTIVE'
+> group by product_code, provider_id, issuer_uri, api_audience having count(distinct tenant_id) > 1;
+> ```
+>
+> The tag and the published packages are kept unchanged as a record; they are not removed or replaced.
+
 **Requires Spring Boot 4.2 and Java 21.** A minor release on 1.3.0. Every module has the same version. Import `platform-bom`
 1.4.0. Published to GitHub Packages, `https://maven.pkg.github.com/mohankandar/platform-core`.
 
