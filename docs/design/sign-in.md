@@ -1,6 +1,6 @@
 # Native sign-in: OIDC, SAML 2.0, LDAP / Active Directory and local accounts in the app
 
-**Status: PROPOSAL, revision 3. The owner's approval is needed; nothing is implemented before his yes.**
+**Status: PROPOSAL, revision 4. The owner's approval is needed; nothing is implemented before his yes.**
 Owner of the work: session A. Written 2026-12-20 / 21.
 
 ## Revision history
@@ -26,6 +26,10 @@ Owner of the work: session A. Written 2026-12-20 / 21.
   (section 14).
 - **Owner, 2026-12-21 01:36 (pre-production rule):** no production installations, so every compatibility layer,
   migration path and fallback that served only earlier versions is removed (sections 18 and 25 list what and how much).
+- **Revision 4 (2026-12-21, design chat 08:00):** session E's independent security read of revision 3 (`74e618d`:
+  16 MUST, 16 SHOULD, none changing the architecture) is folded in, every item. Where each one is answered:
+  section 23's last table. Also: LDAP DNs and SAML values shaped like paths count as names (section 14, pending
+  owner question 12). Estimates revised in section 25.
 
 ## Contents
 
@@ -218,6 +222,13 @@ public interface SignInProvider {
   - the local account ID.
 
   Never the e-mail address, which changes and can be reused.
+
+  **The connection ID is stable** (E D3). Replacing a connection through today's draft → test → activate flow keeps
+  the same connection ID; only the connection's version moves. So "person disabled in the app", per-person locks and
+  the audit's continuity survive a replacement, and a disabled person cannot sign in again after IT replaces the
+  connection. Test: disable a person, replace the connection, the person is still refused. Changing the provider's
+  key (issuer, entity ID, LDAP URL) is a new connection, not a replacement, and IT re-enables people there
+  deliberately.
 - **Every refusal is a `PlatformCode`** (`IDN_LOGIN_*`). The text never names the person, the group or the password.
 
 ## 6. Compatibility: Java 21, Spring Boot 4.2, Spring Security 7, Spring Session
@@ -245,22 +256,42 @@ OpenSAML's.
   - **The SAML return is a cross-site POST, which carries no `Lax` cookie either.** The SAML request store is
     therefore in the database, keyed by the request ID (section 11), not in the session. The session is made only
     after the assertion has been checked.
+  - **The SAML return is still bound to the browser that started it** (E D4, login CSRF): starting a SAML sign-in
+    sets a short-lived pre-login cookie `__Host-saml-pre` (`Secure`, `HttpOnly`, `SameSite=None`, 10 minutes, a
+    random value), and the stored request carries its hash. A response whose browser does not present the matching
+    cookie is refused (`IDN_LOGIN_SAML_NOT_THIS_BROWSER`). So an insider cannot post their own valid response into a
+    colleague's browser and have the colleague work in the insider's account.
 - **CSRF:**
-  - Spring Security's CSRF token on every state-changing call, in a header the SPA sends (`csrf().spa()`).
+  - Spring Security's CSRF token on every state-changing call, in a header the SPA sends.
+  - **The token is kept in the session, not in a script-readable cookie** (E D5): the SPA gets it from
+    `/api/session`, so a sibling subdomain (question 2) cannot plant it. `csrf().spa()`'s `XSRF-TOKEN` cookie
+    (double-submit, no `__Host-` prefix) is not used.
   - `SameSite=Lax` already keeps the cookie off cross-site POSTs.
-  - The `Origin` header must be the app's own on state-changing calls.
+  - The `Origin` header must be the app's own on state-changing calls; when it is missing, `Referer` must be. **A
+    state-changing call with neither is refused** (E D6), not passed.
   - GET calls change nothing (a rule the app already follows; checked by test).
 - **Fixation:** a new session ID at sign-in (Spring Security's default, kept). The pre-login session holds nothing but
-  the OIDC request.
+  the OIDC request. **The session ID is also renewed whenever a person's powers rise inside a live session** (E A7):
+  an MFA step-up, a support window opening for them, the emergency administrator's use.
+- **Pre-login sessions** (anonymous `/login` hits, E D7) live 10 minutes, are rate-limited per source address, and are
+  purged on their own schedule, so a flood of `/login` requests cannot grow the session table.
 - **Expiry:**
   - Idle: 30 minutes, which is Spring Session's `maxInactiveInterval`.
   - Absolute: 8 hours, added by platform-core: the sign-in time is a session attribute, checked on every request, and
     the session is deleted when it is older.
   - The customer sets both within platform limits (idle 5–60 minutes, absolute 1–12 hours).
   - The SPA learns the remaining time from `/api/session` and warns before the idle end.
-- **Revocation:** sessions are indexed by person, connection and customer (Spring Session's indexed repository; the
-  JDBC version's index columns are not verified). "Sign this person out", "disable account", a connection deactivated
-  and a customer suspended each delete the matching rows. It takes effect at the next request.
+  - **Polling never keeps a session alive** (E D1). Spring Session moves the last-access time on every request, so
+    platform-core keeps its own "last person action" time in the session and ends the session on it. `/api/session`
+    and the app's declared background calls (notifications, job status) do not move it. Test: polling only, no person
+    action, signed out at the idle limit.
+- **Validity on every request** (E D2): from a short cache cleared on change, every request checks that the session's
+  connection is ACTIVE, its customer is not suspended, the person is not disabled and the entity slot is still
+  licensed. A failing check deletes the session and refuses (`IDN_LOGIN_SESSION_NO_LONGER_VALID`). This is the wall.
+- **Revocation** is the clean-up behind that check: "sign this person out", "disable account", a connection
+  deactivated and a customer suspended each delete the matching rows. Spring Session JDBC indexes only the principal
+  name (not verified for 4.2.0), so platform-core keeps its own index rows (session → connection, customer, person) in
+  the same tables' transaction.
 - **Several instances:** Spring Session JDBC in the existing PostgreSQL, so no sticky routing.
   - The tables are made by the identity schema step under the identity history table, never by Boot. The runtime user
     may only read and write rows.
@@ -282,12 +313,15 @@ OpenSAML's.
 - **Sign-out:**
   1. `POST /logout` with the CSRF token.
   2. The session row is deleted and the cookie cleared; `Clear-Site-Data: "cache", "cookies", "storage"`.
-  3. Then the person is sent on to the customer's system: OIDC RP-initiated logout (`id_token_hint` kept on the
-     server for this only), or SAML single logout when the IdP supports it (`Saml2LogoutConfigurer`, verified).
+  3. Then the person is sent on to the customer's system: OIDC RP-initiated logout, or SAML single logout when the IdP
+     supports it (`Saml2LogoutConfigurer`, verified). The `id_token_hint` for RP-initiated logout is kept in the
+     session **sealed with `ValueCipher`** (E D8), like every upstream token: never in clear in the session row.
   4. LDAP and local accounts end in the app.
 - **Back-channel logout:** when the customer's OIDC system supports it (Okta and Entra differ; not verified per
   system), its logout token ends the matching sessions here (`OidcBackChannelLogoutFilter`, verified in the 7.2.0 jar).
-  The token is checked like an ID token: signature, issuer, audience and `events`.
+  The token is checked like an ID token: signature, issuer, audience and `events`. **It is scoped to its connection**
+  (E C3): a logout token from connection X ends only X's sessions, found by `(connection, sub)` or `(connection, sid)`,
+  never by `sub` alone. Its `jti` is kept until its expiry, and a repeat is refused (as the SAML replay cache).
 - **The customer's session can outlive ours, and the reverse.** A sign-in that finds the customer's session still
   alive needs no password again. That is the customer's policy, not ours. A customer can force a fresh password with
   `prompt=login` / `ForceAuthn` per connection.
@@ -314,7 +348,18 @@ OpenSAML's.
   - That also catches a person trying to script the browser API with a token.
   - If a customer needs a person-level API (not asked today; not verified that nobody uses one), it gets its own
     routes on the machine chain, never a mixed chain.
-- **Route lists are code in the app**, with a test that every controller sits on exactly one chain.
+- **A person's token never passes the machine chain** (E F1). The machine chain trusts the same customer issuer as
+  the new confidential web client, so:
+  - it accepts only the machine API audience, and that audience may never equal a connection's web client ID
+    (checked when a connection is activated, `IDN_LOGIN_AUDIENCE_IS_WEB_CLIENT`);
+  - it refuses ID tokens: a token with `nonce`, or one whose `typ` is not `at+jwt` where the issuer marks access
+    tokens;
+  - `IDN_PUSH_NOT_MACHINE` (configured claims) stays, as the second wall.
+- **A third chain for the public sign-in routes** (E F2): `/login`, `/login/oauth2/code/*`, `/saml2/**`, `/logout`,
+  the static files and the health endpoint each sit on an explicit, named chain. Every other path is denied, the
+  actuator included.
+- **Route lists are code in the app**, with a test that every controller sits on exactly one chain, and that every
+  path on no list is denied.
 - **D-046 for machines:** the bindings are per customer and product. The same one-key-one-customer rule applies to
   the issuer and audience the machine chain trusts, and C's 1.4.1 fix covers `MachineEntityBindings` through the
   lookups.
@@ -328,12 +373,16 @@ OpenSAML's.
   - The redirect URI is exact: `https://<app>/login/oauth2/code/<connection>`.
   - The ID token's signature is checked from the customer's JWKS, fetched through `platform.outbound.*` as the test
     sign-in does. Issuer, audience, expiry and `nonce` are checked, with 60 s of clock skew.
+  - **The callback stays on the connection that started it** (E C2, IdP mix-up): the `<connection>` in the callback
+    path must be the connection stored with `state` in the pre-login session, else the callback is refused. When the
+    customer's system returns `iss` (RFC 9207), it must equal that connection's issuer.
 - **Client authentication:** a client secret by secret reference (`SecretResolver`, never logged), or `private_key_jwt`
   with a key kept like the integrations' client certificates (sealed with `ValueCipher`, `IntegrationCredentials`'
   CURRENT / NEXT pattern). Entra prefers certificates; Okta takes both (not verified per tenant setting).
 - **Groups:** from the ID token or userinfo claim configured per connection, as immutable IDs (section 14).
   - **Entra** emits group object IDs by default (Microsoft's documentation; not verified on a tenant here). More than
-    200 groups gives an overage link instead (question 4).
+    200 groups gives an overage link instead (question 4). **A token with the overage link and no groups counts as no
+    groups** (E B4), with its own code in the audit (`IDN_LOGIN_GROUPS_OVERAGE`); nothing else is tried.
   - **Okta's** default `groups` claim gives names (not verified). An Okta connection must still deliver permanent
     group IDs (section 14): through a claim that carries the IDs, or by reading the person's group IDs from Okta's API
     at sign-in (question 5).
@@ -350,8 +399,13 @@ OpenSAML's.
     certificate from the IdP's current metadata.
   - **Algorithm allow-list:** RSA-SHA256 or better, ECDSA-SHA256 or better. SHA-1 is refused. Platform-core adds the
     allow-list (the library's default list is not verified).
-  - **Statements:** issuer, audience (our SP entity ID), recipient and destination (our ACS address),
-    `NotBefore` / `NotOnOrAfter`, within 60 s of clock skew.
+  - **Statements:** issuer, audience, recipient and destination, `NotBefore` / `NotOnOrAfter`, within 60 s of clock
+    skew.
+  - **SP entity ID and ACS address per connection** (E C1): `https://<app>/saml2/<connection>` and
+    `https://<app>/login/saml2/sso/<connection>` (one `RelyingPartyRegistration` per connection). An assertion is
+    accepted only when its audience and destination are that connection's own, and that connection is the one stored
+    with the `InResponseTo` request. So an assertion an IdP issued for one customer's connection is refused at every
+    other connection that trusts the same IdP certificate.
   - **`InResponseTo`** against the stored request. **The request store is in the database** (Spring's
     `Saml2AuthenticationRequestRepository` is pluggable). Two reasons: the cross-site POST back carries no
     `SameSite=Lax` cookie, and several instances must share it.
@@ -366,7 +420,8 @@ OpenSAML's.
   - Our SP keys (section 17) rotate the same way.
   - Expiry warnings at 30, 7 and 1 days through platform-monitoring.
 - **Attributes:** the person ID from a persistent `NameID` or a configured attribute; groups from a configured
-  attribute, as immutable IDs where the IdP offers them (AD FS: the group SID).
+  attribute that carries permanent group IDs (AD FS: the group SID). **A SAML connection whose group attribute does
+  not carry the declared ID form cannot be activated** (E B2); there is no name fallback (section 14).
 - **Test sign-in:** D's `SamlTestSignIn` (PR #133).
 
 ## 12. LDAP / Active Directory
@@ -385,10 +440,12 @@ OpenSAML's.
     bind, which many servers accept.
 - **Injection:** the user name is escaped for filters (RFC 4515) and DNs (RFC 4514), with Spring LDAP's `LdapEncoder`
   or UnboundID's encoders. Filters come only from the connection's template, with one placeholder.
-- **Groups:**
-  - AD `memberOf`, or a group search.
-  - Nested groups only when configured (`1.2.840.113556.1.4.1941`).
-  - Kept as immutable IDs (`objectGUID`, or `objectSid` for AD).
+- **Groups** (E B3: `memberOf` and the nested-group rule return **DNs**, and a DN is a renamable name):
+  - The group DNs come from AD `memberOf` or a group search; nested groups only when configured
+    (`1.2.840.113556.1.4.1941`).
+  - Each DN is then resolved, by a search at sign-in under the service account, to the group's `objectGUID` (or
+    `objectSid` for AD, `entryUUID` for other directories), in one search for all of the person's groups.
+  - A DN that cannot be resolved grants nothing. A DN is never stored, granted or matched.
 - **The person ID** is `objectGUID` or `entryUUID`, never the DN.
 - **The password in memory** lives only for the bind, in a `char[]` cleared afterwards. It is never in a log,
   exception, `toString` or session.
@@ -429,7 +486,8 @@ Kept to what enterprise installations need: customers without a usable directory
   - MFA on first use; it switches itself off when the time ends.
   - Every enable, sign-in and action is audited (section 15) and alerted.
   - It holds customer-level admin roles only: never vendor roles, and never an entity's documents unless granted for
-    that session.
+    that session. **That grant needs a second person** (E A6): the entity's own business admin, or a second customer
+    IT admin, never the person who enabled the emergency administrator.
 
 ## 14. Role separation and vendor support access
 
@@ -443,12 +501,19 @@ Kept to what enterprise installations need: customers without a usable directory
 
 **How it is enforced** (each is a check in code, with a negative test):
 
+**First: every role has a kind, and a role without one fails closed** (E A3). The app's catalogue declares a kind for
+each role. Start-up refuses a catalogue with a role of no kind (`IDN_ROLE_KIND_MISSING`, a `PlatformCode`). There is
+no default kind, so an undeclared role can never fall into "customer admin". Before C6 starts, the app's own plan must
+list which of its roles are which kind, today's platform-wide (`entity_id` `*`) roles included: any of those that is
+really staff or operator power is customer-grantable today (D-053 finding b). That list is signed off as an entry
+condition of phase 1. It lives in the app's plan, not here, because platform-core names no product.
+
 1. **The grant screens and the setup file** refuse a vendor role for any group of a customer connection
    (`IDN_ROLE_KIND_REFUSED`). The refusal sits in platform-core's grant stores, below every screen, so no app path can
    skip it.
 2. **Admission** gives vendor roles only to:
    - a person of the installation's **operator connection** (hosted), a connection that belongs to no customer;
-   - or a person named in an open **support window** (on premises).
+   - or the person named in an open **support window** (on premises), by immutable ID (below).
 3. **Permanent group IDs are mandatory, for every role kind** (owner 2026-12-21 00:32, D-053). No group name ever
    grants anything:
    - a grant stores only the provider's permanent group ID (Entra object ID, Okta group ID, AD `objectGUID` or SID,
@@ -456,6 +521,17 @@ Kept to what enterprise installations need: customers without a usable directory
    - each connection declares the ID form it expects (GUID, SID, Okta ID). The test sign-in refuses a connection
      whose groups don't have that form (`IDN_TEST_GROUP_IDS_MISSING`, new), so a connection that sends only names
      can't be activated. There is no fallback to names;
+   - **the form is checked when a grant is written too** (E B1): a group typed on the IT Admin screen or in the setup
+     file that does not have its connection's declared form is refused before it is stored
+     (`IDN_GROUP_ID_WRONG_FORM`). C's `GroupId.require` refuses only what is plainly a name (spaces, `/`, `\`, `,`),
+     so a bare `Finance` passes it; the declared form does not. At admission, a value from the token that does not
+     have the connection's form grants nothing;
+   - **LDAP DNs and SAML values shaped like paths count as names** (pending owner question 12): a DN such as
+     `CN=Finance,OU=Groups,…` or a path such as `/Finance/Admins` names a group by where it sits, and both can be
+     renamed. They are never stored, granted or matched; LDAP resolves DNs to IDs at sign-in (section 12);
+   - **a grant belongs to its connection** (E B5), not only to the customer and product. A customer with an LDAP and
+     an OIDC connection cannot see an ID from one directory match a grant written for the other (SIDs and Okta IDs
+     come from different namespaces);
    - no conversion of old name grants (owner 01:36): they grant nothing, and IT maps the IDs at set-up. The
      platform-core part is C's D-053 fix (a grant stored as `id:<ID>`, matched only as an ID), which this design
      builds on.
@@ -463,6 +539,11 @@ Kept to what enterprise installations need: customers without a usable directory
    at the next request.
 5. **D-046's lesson:** a platform or vendor role is never derived from a group name that two connections could share.
    The operator connection is a different connection with its own key.
+6. **The operator connection sits inside the one-key rule** (E A4, hosted). Section 16's unique key covers it as well:
+   no customer connection may have the operator's key (issuer / entity ID / LDAP URL, audience), checked at
+   activation and in every lookup (`IDN_CONNECTION_KEY_IN_USE`). No customer screen or setup file can create or
+   change the operator connection; only the operator's own setup step can. Otherwise a customer that registers the
+   operator's issuer would rebuild D-046 at the vendor level.
 
 **Vendor support access on premises:**
 
@@ -470,10 +551,19 @@ Kept to what enterprise installations need: customers without a usable directory
   setup command.
 - **The customer's IT opens a window** on the IT Admin screen. That needs a customer admin role with MFA. It
   states:
-  - who: a named person, who signs in through the customer's own connection (a guest account in their directory) or
-    a time-limited local account created for the window;
-  - how long: at most 72 hours, renewable (question 10);
-  - what scope: by default diagnostics and settings only, no documents; documents only per entity, ticked by IT;
+  - who: **by default the window's own time-limited local support account**, created for the window with MFA
+    (section 13). A guest in the customer's directory is allowed only when IT chooses it, and is then named by its
+    immutable person ID `(connection, subject)` (E A2), never by e-mail address, display name or user name, which the
+    directory can give to someone else while the window is open;
+  - **who may not be the window's person** (E A1): the IT admin who opens it, and anyone who holds a customer admin
+    role or an entity role of that customer. Checked when the window opens and at every admission under it
+    (`IDN_SUPPORT_WINDOW_PERSON_REFUSED`). Otherwise customer IT could name itself or a colleague and hold vendor
+    roles, which this section's table rules out;
+  - how long: at most 72 hours, renewable, **with at most 7 days in total** (E A5); after that a new window with a new
+    reason is needed (question 10). Every renewal is audited;
+  - what scope: by default diagnostics and settings only, no documents. Documents only per entity, ticked by IT and
+    **approved by a second person** (E A6): that entity's business admin, or a second customer IT admin, never the
+    opener;
   - why: a reason.
 - **When the window ends** (or IT closes it early), the person's sessions are deleted and any local support account
   is switched off. Admission refuses vendor roles outside a window (`IDN_SUPPORT_WINDOW_CLOSED`).
@@ -485,7 +575,17 @@ Kept to what enterprise installations need: customers without a usable directory
   - a customer admin cannot grant a vendor role;
   - a group named like the operator's group gets nothing;
   - the emergency administrator holds no vendor role;
-  - nothing in a fresh installation can sign in as the vendor.
+  - nothing in a fresh installation can sign in as the vendor;
+  - IT opens a window for itself, or for another IT admin, or for a holder of an entity role: refused;
+  - the window's guest is given a new e-mail address or display name in the directory mid-window: nothing changes,
+    and a different person with the old address gets nothing;
+  - a renewal past 7 days in total: refused;
+  - documents ticked for a window without the second person's approval: not reachable;
+  - a role with no kind in the catalogue: the app refuses to start;
+  - a customer connection with the operator's key: refused at activation and in every lookup;
+  - a grant whose group lacks the connection's declared form (a bare name such as `Finance`, a DN, a path): refused
+    when written; such a token value grants nothing;
+  - an ID granted on one connection, sent by the customer's other connection: no role.
 
 ## 15. The sign-in audit (D-048)
 
@@ -498,8 +598,12 @@ Kept to what enterprise installations need: customers without a usable directory
 - lock-out;
 - recovery started or finished;
 - a grant or role change, and a connection drafted, tested, activated, rolled back or discarded;
-- a support window opened, changed or closed;
-- the emergency administrator enabled, used or ended.
+- a support window opened, changed, renewed or closed;
+- the emergency administrator enabled, used or ended;
+- **the refused attempts** (E E3), which are what the audit exists to show: an attempt to grant a vendor role
+  (`IDN_ROLE_KIND_REFUSED`), a grant refused for its group form, a support window refused for its person, a CSRF or
+  `Origin` refusal, a bearer token on a browser route or a cookie on a machine route, a SAML response from another
+  browser, an OIDC callback on the wrong connection, and a back-channel logout with the sessions it ended.
 
 **Fields:**
 
@@ -509,7 +613,8 @@ Kept to what enterprise installations need: customers without a usable directory
 - the **immutable person ID** `(connection, subject)`;
 - the effective roles at the event;
 - the outcome code;
-- the source address.
+- the source address, **taken only from the configured trusted proxy** (E E4): the address the proxy saw, never a
+  client-supplied `X-Forwarded-For`, so a forged address is never written into the audit.
 
 For a refused sign-in with an unknown name, only a keyed fingerprint of the typed name is recorded (`Fingerprinter`).
 A typed "user name" is sometimes a password.
@@ -525,15 +630,24 @@ A typed "user name" is sometimes a password.
 - insert-only, with UPDATE / DELETE / TRUNCATE refused by trigger even for the owner (as for model governance's
   `mg_` tables);
 - each row carries the SHA-256 of the one before, with a daily chain check (as for the erase log);
-- kept for the customer's retention, 400 days by default.
+- **one line, whatever the number of instances** (E E2): each insert takes the chain's head under a transaction-level
+  advisory lock and a single sequence numbers the rows, as the erase log does, so two rows never chain to the same
+  predecessor;
+- **a copy outside the database** (E E1): every event also goes to the installation's SIEM through `platform-syslog`
+  (already built), and the chain head is written there and to the erase log's file area every hour. The database
+  owner can drop a trigger or cut the tail and keep the chain consistent; the copy outside then shows the cut;
+- kept for the customer's retention, 400 days by default. **Old rows leave only through an owner-run purge function**
+  (E E5), run as the schema owner with a floor of 400 days, as `mg_purge_measures` does for model governance; the
+  runtime user has no DELETE.
 
 **Where it lives:**
 
 - **platform-core** defines the events and the record (`SignInEvent`, `SignInAudit` port), emits them from the
   providers, the session wiring, the grant stores and the support windows, and offers an insert-only table
   `idn_signin_audit`.
-- **The app** wires the port into its own audit if that is already insert-only and chained (the first app's audit
-  store is not verified here), else uses the platform table. Either way, its audit screen shows them.
+- **The app** uses the platform table (E E5). Wiring the port into the app's own audit instead is allowed only once
+  phase 1 has shown that audit to be insert-only, chained and copied outside in the same way; until then, the platform
+  table. Either way, the app's audit screen shows the events.
 
 ## 16. Tenant isolation at every layer, and role changes during a live session
 
@@ -542,8 +656,8 @@ machine token, and a gap in one layer is caught by the next. D-046 is the worked
 
 | Layer | Rule | Today / to do |
 |---|---|---|
-| Sign-in | **One login connection, one customer.** The connection key (provider type, issuer / entity ID / LDAP URL, audience) is unique per product across customers: a partial unique index over ACTIVE rows on a stored **normalised** issuer (scheme and host lower case, default port dropped, trailing slash ignored, path case kept; E's D-046 test 12). Every lookup refuses a key that two customers match | 1.4.1 (C's #141) refuses shared keys in the lookups, in the same statement, and at activation under a lock; the index is the lasting form (identity schema, phase 1) |
-| Session | The customer is set from the connection, never from the login page's choice or a request parameter | new |
+| Sign-in | **One login connection, one customer.** The connection key (provider type, issuer / entity ID / LDAP URL, audience) is unique per product across customers **and the operator connection** (section 14, E A4): a partial unique index over ACTIVE rows on a stored **normalised** key: an issuer or SAML entity ID with scheme and host lower case, default port dropped, trailing slash ignored, path case kept (E's D-046 test 12); an LDAP URL the same way, with the default ports 389 and 636 dropped (E C5). Every lookup refuses a key that two customers match | 1.4.1 (C's #141) refuses shared keys in the lookups, in the same statement, and at activation under a lock; the index is the lasting form (identity schema, phase 1) |
+| Session | The customer is set from the connection, never from the login page's choice or a request parameter. **If the hosted service picks the customer by address** (`<customer>.<host>`, question 2), every request also checks that the session's customer is the customer the host names (E C4): host-only cookies keep a browser from sending one customer's cookie to another's host, but a script or tool can | new |
 | API, both chains | Every request: the session's or token's customer equals the entity's customer; the chosen entity re-checked (`X-Selected-Tenant-Id`); deny by default | entity check today; customer check new |
 | Database | Every row carries its entity. A second wall: PostgreSQL row-level security, with customer and entity set per transaction (question 6, optional) | entity columns today |
 | Document storage | Files sealed under the entity's own key (`CRYPTO_WRONG_ENTITY`) | platform-crypto; the app's storage to use it |
@@ -559,7 +673,7 @@ machine token, and a gap in one layer is caught by the next. D-046 is the worked
 |---|---|
 | Grant changed in the app (group → role) | next request (roles read per request, short cache ≤ 30 s, cleared on change) |
 | Person removed from a group in the customer's system | next sign-in (≤ the absolute limit), or at once when IT signs the person out; with question 8, at the next upstream refresh (≤ 15 min) |
-| Person disabled in the app, connection deactivated, customer suspended, licence slot removed | next request: matching sessions deleted |
+| Person disabled in the app, connection deactivated, customer suspended, licence slot removed | next request: the per-request validity check refuses (section 7, E D2); the matching sessions are then deleted |
 | Support window ended | next request |
 
 **Negative tests:** two customers on one installation with the same group names, issuers, user names and e-mail
@@ -575,6 +689,8 @@ There are no token signing keys, because the app issues no tokens. What remains:
 - **The OIDC client secret by secret reference, or the `private_key_jwt` key:** handled the same way.
 - **The LDAP service account password:** by secret reference.
 - **TOTP secrets:** `ValueCipher`. Password hashes are not secrets but are never shown.
+- **The `id_token_hint` kept for RP-initiated logout** (and the refresh token, if question 8 is yes): sealed with
+  `ValueCipher` in the session (E D8).
 
 ## 18. Replacing today's sign-in, and rollback
 
@@ -653,21 +769,43 @@ OpenLDAP.
   - a stolen cookie after sign-out;
   - a session past the absolute limit;
   - a cookie on a machine route, and a bearer token on a browser route;
-  - a state-changing call without CSRF, with a wrong `Origin`, or cross-site.
+  - a state-changing call without CSRF, with a wrong `Origin`, with neither `Origin` nor `Referer`, or cross-site;
+  - a CSRF value planted as a cookie from a sibling subdomain;
+  - polling only, no person action: signed out at the idle limit;
+  - a customer suspended, a connection deactivated, a person disabled or a slot removed with the session's index rows
+    left in place: refused at the next request by the validity check;
+  - the session ID unchanged after an MFA step-up or a support window opening: fails;
+  - a flood of anonymous `/login` hits: rate-limited, and the pre-login rows go after 10 minutes;
+  - on the hosted service by address: customer A's session cookie sent to customer B's host by a script: refused.
 - **OIDC:** a wrong `state` or `nonce`; a code without its verifier; a redirect URI one character off; an ID token from
-  another issuer or audience; `alg=none`.
+  another issuer or audience; `alg=none`; a callback on another connection than the one that started it, and an `iss`
+  that is not the connection's (mix-up); a back-channel logout token from connection X naming a `sub` that also exists
+  on connection Y (only X's session ends), and the same token twice; a token with the Entra overage link: no groups.
+- **Machine chain:** a person's ID token, and an access token issued to the web client, presented to a machine route:
+  refused; a connection whose web client ID equals the machine audience: activation refused; a path on no route list,
+  the actuator included: denied.
 - **SAML:**
   - an unsigned assertion, signature wrapping, a replay on a second instance;
   - an IdP-initiated response, an expired `NotOnOrAfter`, an assertion for another SP;
+  - an assertion issued for customer A's connection posted to customer B's connection that trusts the same IdP
+    certificate;
+  - a valid response posted into another browser (no pre-login cookie, or another one);
+  - a group attribute carrying names or paths: the connection cannot be activated;
   - XXE, SHA-1.
 - **LDAP:** filter injection (`*)(uid=*`), an empty password, special characters in a DN, a certificate for another
-  host.
+  host; a group DN that cannot be resolved to its ID grants nothing; a group renamed or moved keeps its grant (same
+  ID), and a new group given the old DN gets nothing; `ldap://HOST:389` and `ldap://host` are one key.
+- **Connections:** disable a person, replace the connection by a draft, activate it: the person is still refused.
 - **Local accounts:** lock-out, a reused TOTP code, a reused recovery link, enumeration by timing or message.
 - **Role separation and support windows:** the section 14 list.
 - **Audit:**
   - no secret in any audit row, checked by scanning rows for the test passwords and tokens;
   - UPDATE and DELETE refused;
-  - a broken chain detected.
+  - a broken chain detected;
+  - two instances inserting at once: one chain, no fork;
+  - the tail cut by the database owner: detected against the head kept outside;
+  - a forged `X-Forwarded-For` from the client: the audit keeps the proxy's address;
+  - every refusal listed in section 15 writes its event.
 - **Tenant isolation:** the section 16 attacks.
 
 **Load:** sign-in peaks, and the session table's per-request reads and writes measured at the expected request rate.
@@ -733,6 +871,44 @@ Assets:
 | Elevation of privilege | Group named like the operator's | admission | vendor roles only from the operator connection or a support window, by group ID (14, D-046 finding 2) |
 | Elevation of privilege | Hidden vendor account | product | none ships; support only through a window the customer opens (14) |
 | Elevation of privilege | Emergency administrator left on | on premises | off by default, time-limited, MFA, alert, no vendor role (13) |
+| Elevation of privilege | Customer IT opens a support window for itself or a colleague | support window | the window's person is never the opener, a customer admin or an entity-role holder; a local support account by default; immutable person ID; 7-day cap; second approver for documents (14) |
+| Elevation of privilege | A role the catalogue gave no kind | role catalogue | start-up refused, no default kind; the app's role list signed off before C6 (14) |
+| Elevation of privilege | A customer connection with the operator's key | hosted | the operator connection inside the one-key index and every lookup (14, 16) |
+| Elevation of privilege | A bare group name, DN or path that passes the plain-name check | grants, LDAP, SAML | the connection's declared ID form checked at write time and at admission; LDAP DNs resolved to IDs; a grant belongs to its connection (11, 12, 14) |
+| Spoofing | A person's web-client token used on the machine chain | API | machine audience never a web client ID; ID tokens refused (9) |
+| Spoofing | IdP mix-up between two connections | OIDC | callback bound to the connection stored with `state`; RFC 9207 `iss` (10) |
+| Spoofing | One customer's SAML assertion at another customer's connection | SAML | SP entity ID and ACS per connection, matched with `InResponseTo` (11) |
+| Spoofing | Login CSRF: an insider's SAML response posted into a colleague's browser | SAML | pre-login cookie bound to the stored request (7) |
+| Spoofing | A disabled person returns after the connection is replaced | sign-in | stable connection ID across replacement (5) |
+| Tampering | A planted CSRF cookie from a sibling subdomain | browser | CSRF token kept in the session, not in a cookie (7) |
+| Tampering | Audit tail cut, or chain forked by two instances | audit | head kept outside the database; one locked sequence (15) |
+| Repudiation | Forged source address in the audit | audit | address only from the trusted proxy (15) |
+| Denial of service | Back-channel logout token ends another connection's sessions | logout | scoped to `(connection, sub/sid)`, `jti` replay check (8) |
+| Denial of service | Pre-login session flood | session table | 10-minute life, rate limit, own purge (7) |
+| Elevation of privilege | An unattended browser stays signed in through polling | session | idle time moved only by person actions (7) |
+| Elevation of privilege | Revocation that relies on an index that may not exist | session | validity checked on every request; deletion is clean-up (7) |
+
+### Revision 4: where each item of E's security read is answered
+
+| Item | Section | | Item | Section |
+|---|---|---|---|---|
+| A1 window person not the opener, an admin or an entity-role holder | 14 | | D1 polling keeps no session alive | 7 |
+| A2 window person by immutable ID | 14 | | D2 validity on every request | 7, 16 |
+| A3 a role without a kind fails closed; the app's list | 14 | | D3 person ID survives a connection replacement | 5 |
+| A4 operator connection inside the one-key rule | 14, 16 | | D4 SAML response bound to the browser | 7 |
+| A5 renewals capped at 7 days | 14 | | D5 CSRF token in the session | 7 |
+| A6 second approver for documents | 13, 14 | | D6 neither `Origin` nor `Referer`: refused | 7 |
+| A7 new session ID when powers rise | 7 | | D7 pre-login sessions short, limited, purged | 7 |
+| B1 ID form checked when written and at admission | 14 | | D8 `id_token_hint` sealed | 8, 17 |
+| B2 SAML: no name fallback | 11 | | E1 audit copy and chain head outside | 15 |
+| B3 LDAP DNs resolved to IDs | 12 | | E2 one chain across instances | 15 |
+| B4 Entra overage = no groups | 10 | | E3 refusals audited | 15 |
+| B5 a grant belongs to its connection | 14 | | E4 source address from the trusted proxy | 15 |
+| C1 SAML SP entity ID and ACS per connection | 11 | | E5 platform table; purge function | 15 |
+| C2 OIDC callback on its own connection, `iss` | 10 | | F1 machine audience, ID tokens refused | 9 |
+| C3 back-channel logout scoped, `jti` | 8 | | F2 a chain for the public sign-in routes; deny the rest | 9 |
+| C4 per-request host check | 16 | | Tests for every item | 14, 20 |
+| C5 LDAP URL normalised in the key | 16 | | | |
 
 ## 24. What goes in platform-core and what in the app
 
@@ -742,8 +918,8 @@ Assets:
 |---|---|
 | `platform-identity-login` | `SignInProvider` and outcomes; the person ID; local accounts (Argon2id / PBKDF2, policy, blocklist, TOTP, recovery); the LDAP provider; role kinds and their checks; support windows; `SignInEvent` / `SignInAudit`; `IDN_LOGIN_*` codes |
 | `platform-identity-login-saml` | the SAML provider, database request store, replay cache, algorithm allow-list. Separate so only SAML apps need the Shibboleth repository |
-| `platform-identity-login-spring` | the browser chain (session, CSRF, fixation, headers), Spring Session JDBC with hashed IDs, absolute limit and index-based revocation, `oauth2Login` registrations from the database, logout (RP-initiated, back-channel, SAML), a helper for the machine chain's route split, `platform.identity.login.*` settings |
-| `platform-identity-jdbc` (new schema version) | the one-customer key on the normalised issuer, connections per type, session tables, SAML request and replay tables, local accounts, support windows, the insert-only audit table |
+| `platform-identity-login-spring` | the browser chain (session, CSRF token in the session, fixation and renewal when powers rise, headers), the public sign-in chain, Spring Session JDBC with hashed IDs, idle time from person actions, absolute limit, the per-request validity check and index-based revocation, `oauth2Login` registrations from the database, logout (RP-initiated, back-channel, SAML), a helper for the machine chain's route split, `platform.identity.login.*` settings |
+| `platform-identity-jdbc` (new schema version) | the one-customer key on the normalised issuer, entity ID and LDAP URL (operator connection included), stable connection IDs across replacement, connections per type, grants per connection, session tables, SAML request and replay tables, local accounts, support windows, the insert-only audit table |
 | `platform-identity-testkit` | in-memory stores, the test SAML IdP, the UnboundID test directory, `MockIssuer` as today |
 
 **The app:**
@@ -774,20 +950,20 @@ The reuse column is what each component builds on; nothing there is rebuilt.
 
 | # | Component | Where | Reuses | Mandatory | Days |
 |---|---|---|---|---|---|
-| C1 | Identity schema version: one-customer key, connections per type, sessions, SAML request / replay, local accounts, support windows, audit table | platform | identity-jdbc, the schema step, `SchemaCheck`, 1.4.1's guards | yes | 4–6 |
+| C1 | Identity schema version: one-customer key (operator connection and LDAP URL included), stable connection IDs, grants per connection, connections per type, sessions with own index rows, SAML request / replay, local accounts, support windows, audit table and purge function | platform | identity-jdbc, the schema step, `SchemaCheck`, 1.4.1's guards | yes | 5–7 |
 | C2 | Provider interface, outcomes, person ID, codes | platform | `AuthenticatedIdentity`, admission (`EntityMembershipResolver`, `PlatformGroupAuthorization`) | yes | 2–3 |
-| C3 | Browser session: chain, Spring Session JDBC, hashed IDs, absolute limit, revocation by index, CSRF, fixation, headers | platform | Spring Security, Spring Session (Boot-managed) | yes | 6–9 |
-| C4 | OIDC on the server: registrations from the database, PKCE + `nonce`, secret or `private_key_jwt`, RP-initiated and back-channel logout | platform | `OidcTestSignIn`, `IssuerFetch`, platform-outbound, `IntegrationCredentials`' key pattern, `MockIssuer` | yes | 4–6 |
-| C5 | Machine chain on its own routes; bearer refused on browser routes | app, platform helper | today's resource server chain, `PushCaller`, `RequiredAudienceValidator`, bindings | yes | 2–3 |
-| C6 | Role separation: role kinds, refusals in the grant stores, the ID form per connection checked at the test sign-in, support windows | platform, app | `EntityRoleCatalog`, `GrantHistory`, the grant stores, `PlatformGroupAuthorization`, C's D-053 fix (`id:` grants) | yes | 4–6 |
-| C7 | Sign-in audit (D-048): events, port, insert-only chained table | platform | `ReferenceId`, the model-governance triggers, the erase log's chain | yes | 3–4 |
-| C8 | LDAP / AD provider | platform | D's `LdapTestSignIn`, the private CA setting | yes (approved 21:14) | 4–6 |
+| C3 | Browser session: chain, Spring Session JDBC, hashed IDs, idle time from person actions, absolute limit, per-request validity check, revocation by index, CSRF token in the session, `Origin` / `Referer`, fixation and renewal when powers rise, pre-login limits, SAML pre-login cookie, headers | platform | Spring Security, Spring Session (Boot-managed) | yes | 8–12 |
+| C4 | OIDC on the server: registrations from the database, PKCE + `nonce`, mix-up defence (callback connection, `iss`), secret or `private_key_jwt`, RP-initiated logout with a sealed hint, back-channel logout scoped to the connection with `jti` replay | platform | `OidcTestSignIn`, `IssuerFetch`, platform-outbound, `IntegrationCredentials`' key pattern, `MockIssuer` | yes | 5–7 |
+| C5 | Machine chain on its own routes; bearer refused on browser routes; machine audience never a web client ID, ID tokens refused; the public sign-in chain and deny-by-default | app, platform helper | today's resource server chain, `PushCaller`, `RequiredAudienceValidator`, bindings | yes | 3–4 |
+| C6 | Role separation: role kinds (none fails closed), refusals in the grant stores, the ID form per connection checked at the test sign-in, at write time and at admission, support windows (person rules, immutable ID, 7-day cap, second approver) | platform, app | `EntityRoleCatalog`, `GrantHistory`, the grant stores, `PlatformGroupAuthorization`, C's D-053 fix (`id:` grants) | yes | 6–9 |
+| C7 | Sign-in audit (D-048): events incl. refusals, port, insert-only chained table with one locked sequence, copy and chain head outside (syslog), purge function, source address from the trusted proxy | platform | `ReferenceId`, the model-governance triggers and purge function, the erase log's chain, `platform-syslog` | yes | 4–5 |
+| C8 | LDAP / AD provider, group DNs resolved to IDs | platform | D's `LdapTestSignIn`, the private CA setting | yes (approved 21:14) | 5–7 |
 | C9 | Local accounts, TOTP, recovery, emergency administrator (platform part) | platform | `ValueCipher`, platform-notifications for links, Bouncy Castle | yes (approved 21:14) | 7–10 |
-| C10 | SAML provider, separate module, repository filter, request store, replay cache, metadata refresh | platform | D's `SamlTestSignIn`, Spring Security SAML | yes (approved 21:14) | 7–11 |
-| C11 | The app's screens: login page, IT Admin forms per type, local accounts, support windows | app | today's draft → test → activate → rollback screens | yes | 9–14 |
+| C10 | SAML provider, separate module, repository filter, request store, replay cache, metadata refresh, SP entity ID and ACS per connection | platform | D's `SamlTestSignIn`, Spring Security SAML | yes (approved 21:14) | 8–13 |
+| C11 | The app's screens: login page, IT Admin forms per type, local accounts, support windows with their approvals | app | today's draft → test → activate → rollback screens | yes | 10–15 |
 | C12 | The app's frontend: `auth.ts`'s token code removed, cookie + CSRF | app | today's API client | yes | 2–3 |
 | C13 | Guides and design updates | both | the existing guides | yes | 3–4 |
-| | **Mandatory implementation** | | | | **57–85** |
+| | **Mandatory implementation** | | | | **68–99** |
 
 **Optional (not in the total):**
 
@@ -803,7 +979,7 @@ The reuse column is what each component builds on; nothing there is rebuilt.
 
 | Part | Days |
 |---|---|
-| Negative security suite (section 20) incl. role separation, audit and isolation attacks | 8–12 |
+| Negative security suite (section 20) incl. role separation, audit and isolation attacks, and E's revision-4 tests | 10–15 |
 | Interoperability: Entra ID, Okta, AD FS / another SAML IdP, Active Directory, OpenLDAP | 5–8 |
 | Several instances, failover, session table load, key service down | 3–5 |
 | SAML certificate and SP key rotation drill | 1–2 |
@@ -811,17 +987,18 @@ The reuse column is what each component builds on; nothing there is rebuilt.
 | Air-gapped install proof | 2–3 |
 | Threat model review by an independent session, fixes | 3–5 |
 | Supply chain: repository filter proof, SBOM, dependency check, OpenSAML licence review | 2–3 |
-| **Total** | **25–40** |
+| **Total** | **27–43** |
 
-**Altogether: 82–125 person-days** (implementation 57–85, hardening 25–40).
+**Altogether: 95–142 person-days** (implementation 68–99, hardening 27–43). Revision 4 added 13–17 for E's
+security read, MUSTs and SHOULDs together (implementation +11–14, hardening +2–3).
 
 ### Phases, each shippable
 
 | Phase | What ships | Components | Implementation | Hardening |
 |---|---|---|---|---|
-| **1. Sessions with OIDC** | Server-side sessions with OIDC (Entra, Okta), machines on their own chain, role separation, audit; replaces today's sign-in | C1–C7, the OIDC part of C11, C12, C13 part | 32–48 | 14–22 |
-| **2. LDAP / AD and local accounts** | directories, local accounts with MFA, emergency administrator, local support accounts for windows | C8, C9, C11 part, C13 part | 15–22 | 6–10 |
-| **3. SAML** | SAML customers (AD FS and others) | C10, C11 part, C13 part | 10–15 | 5–8 |
+| **1. Sessions with OIDC** | Server-side sessions with OIDC (Entra, Okta), machines on their own chain, role separation, audit; replaces today's sign-in | C1–C7, the OIDC part of C11, C12, C13 part | 41–59 | 16–25 |
+| **2. LDAP / AD and local accounts** | directories, local accounts with MFA, emergency administrator, local support accounts for windows | C8, C9, C11 part, C13 part | 16–23 | 6–10 |
+| **3. SAML** | SAML customers (AD FS and others) | C10, C11 part, C13 part | 11–17 | 5–8 |
 
 ### Elapsed days with our five sessions
 
@@ -838,14 +1015,15 @@ Phases 2 and 3 depend only on C2 (the interface), so they run in parallel with p
 
 | Step | Elapsed working days |
 |---|---|
-| C1 and C2 | 6–9 |
-| C3 and C4 in parallel | 6–9 |
+| C1 and C2 | 7–10 |
+| C3 and C4 in parallel | 8–12 |
 | The app's frontend | 2–3 |
-| Phase 1 hardening tail (interoperability, several instances, clean install) | 4–7 |
-| **Phase 1** | **18–28** |
+| Phase 1 hardening tail (interoperability, several instances, clean install, revision-4 attacks) | 5–8 |
+| **Phase 1** | **22–33** |
 
-Phases 2 and 3 then need their own interoperability and hardening: **5–8 more** elapsed days. **All three: about 23–36
-elapsed working days**, if looks are turned round the same day and nothing urgent stops the sessions.
+Phases 2 and 3 then need their own interoperability and hardening: **6–9 more** elapsed days.
+**All three: about 28–42 elapsed working days**, if looks are turned round the same day and nothing urgent stops
+the sessions.
 
 ### What the pre-production rule removed (owner 2026-12-21 01:36)
 
@@ -855,7 +1033,7 @@ elapsed working days**, if looks are turned round the same day and nothing urgen
 | Mapping old person IDs (`(issuer, sub)` → `(connection, subject)`, Entra's pairwise `sub` → `oid`) | keeping person IDs of existing installations | inside C11 / C12 |
 | Converting today's name grants to IDs at the switch (look-up, IT confirmation, blocking rules) | existing grants written as names | C6 1–2 days |
 | The migration rehearsal on a copy of a real installation, and the mode-switch rollback drill | the same | hardening 3–5 days, replaced by a clean-install and release-rollback proof of 1–2 |
-| Owner question 12 (the rollback window) | the same | – |
+| Revision 3's owner question 12 (the rollback window; question 12 is now a different one) | the same | – |
 
 **Kept, because a real dependency or a security requirement needs them:**
 
@@ -866,7 +1044,7 @@ elapsed working days**, if looks are turned round the same day and nothing urgen
 - D-046's one-customer key;
 - a release rollback from backup.
 
-| | Before the rule (rev 3, `ccb5729`) | Now |
+| | Before the rule (rev 3, `ccb5729`) | After the rule (rev 3, `74e618d`) |
 |---|---|---|
 | Implementation | 60–90 | **57–85** |
 | Hardening | 27–43 | **25–40** |
@@ -876,18 +1054,23 @@ elapsed working days**, if looks are turned round the same day and nothing urgen
 | Elapsed, all three phases | 25–40 | **23–36** |
 | Embedded server for comparison (implementation; hardening) | 62–92 / 68–102 with BFF; 30–48 | 60–89 / 66–99 with BFF; 28–45 |
 
+Revision 4 then added E's security read on top of the right-hand column; the tables above carry its numbers.
+
 ### Embedded authorisation server, for comparison
 
 | | Implementation | Hardening |
 |---|---|---|
-| Without cookies | about 60–89 | about 28–45 |
-| With the later BFF step for cookies | about 66–99 | about 28–45 |
+| Without cookies | about 69–100 | about 30–48 |
+| With the later BFF step for cookies | about 75–110 | about 30–48 |
 
 How that comparison is reached:
 
 - **Implementation:** C3 is replaced by the server's wiring, which is 10–15 days: hashed store, reuse detection, Vault
   signing, JWKS. C12 shrinks to the issuer change. Adding the BFF step later costs 6–10 days.
 - **Hardening:** key rotation and withdrawal drills and token attacks add about 3–5 days.
+- **Revision 4:** E's items that are not about the session cookie (role separation, group IDs, SAML, LDAP, OIDC
+  mix-up and logout, the machine audience, the audit) apply to an embedded server just as much: +9–11 implementation
+  and +2–3 hardening there too. Only C3's session items (+2–3) are specific to this design.
 - **Elapsed:** about 3–6 days more, on the critical path.
 
 ## 26. Questions (owner)
@@ -910,9 +1093,13 @@ How that comparison is reached:
    customer's refresh token (sealed) and re-read groups every 15 minutes? *Recommendation: the first; the second
    optional.*
 9. **OCSP / CRL checks:** *Recommendation: off by default, a setting per connection.*
-10. **Vendor support windows:** at most 72 hours, renewable; scope by default diagnostics and settings, no documents?
-    *Recommendation: yes.*
+10. **Vendor support windows:** at most 72 hours, renewable up to 7 days in total; by default the window's own local
+    support account; scope by default diagnostics and settings, no documents, and documents only with a second
+    person's approval? *Recommendation: yes.*
 11. **Hashed session IDs:** if Spring Session JDBC can't take them cleanly, accept plain IDs behind the DML-only user
     and the short idle limit? *Recommendation: decide after the first step of phase 1 proves or disproves it.*
+12. **LDAP DNs and SAML values shaped like paths count as names** (D-053): never stored, granted or matched; LDAP
+    group DNs are resolved to their IDs at sign-in, and a SAML connection must send IDs (section 14)?
+    *Recommendation: yes.*
 
 No code, schema, version or library was added for this note.
