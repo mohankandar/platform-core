@@ -11,7 +11,9 @@ import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.List;
+import java.util.Objects;
 import java.util.concurrent.Executors;
+import java.util.function.BooleanSupplier;
 import java.util.concurrent.ScheduledExecutorService;
 import java.util.concurrent.TimeUnit;
 
@@ -39,6 +41,10 @@ import java.util.concurrent.TimeUnit;
  *
  * <p>A failure (database unreachable) is logged once with its neutral reason, then again when it clears; the threads
  * keep running.
+ *
+ * <p>With platform-jobs-spring in the app the tick is the job {@code notifications.tick} instead of this thread (on
+ * every instance, paused by the work gate's {@code erase-log} condition), and the sender asks that condition before each
+ * batch: nothing is sent while it is closed, for example from a restored database before the erase replay.
  */
 final class NotificationWorkers implements SmartLifecycle {
 
@@ -55,6 +61,8 @@ final class NotificationWorkers implements SmartLifecycle {
     private final Duration pollInterval;
     private final Approvals approvals;
     private final Duration retention;
+    private final boolean ownTick;
+    private final BooleanSupplier maySend;
 
     private volatile boolean running;
     private ScheduledExecutorService ticker;
@@ -75,6 +83,17 @@ final class NotificationWorkers implements SmartLifecycle {
      */
     NotificationWorkers(Notifier notifier, SenderSignal signal, Clock clock, Duration tickInterval,
                         Duration pollInterval, Approvals approvals, Duration retention) {
+        this(notifier, signal, clock, tickInterval, pollInterval, approvals, retention, true, () -> true);
+    }
+
+    /**
+     * @param ownTick whether this runs the tick on its own thread; false when the job {@code notifications.tick} does
+     * @param maySend asked before each batch: false holds the sending back (the work gate is closed); a failure to
+     *                answer counts as false
+     */
+    NotificationWorkers(Notifier notifier, SenderSignal signal, Clock clock, Duration tickInterval,
+                        Duration pollInterval, Approvals approvals, Duration retention, boolean ownTick,
+                        BooleanSupplier maySend) {
         this.notifier = notifier;
         this.signal = signal;
         this.clock = clock;
@@ -82,6 +101,17 @@ final class NotificationWorkers implements SmartLifecycle {
         this.pollInterval = pollInterval;
         this.approvals = approvals;
         this.retention = retention;
+        this.ownTick = ownTick;
+        this.maySend = Objects.requireNonNull(maySend, "maySend");
+    }
+
+    /** Whether the tick runs on this object's own thread (else as a job). */
+    boolean ownTick() {
+        return ownTick;
+    }
+
+    Duration tickInterval() {
+        return tickInterval;
     }
 
     @Override
@@ -90,13 +120,20 @@ final class NotificationWorkers implements SmartLifecycle {
             return;
         }
         running = true;
-        ticker = Executors.newSingleThreadScheduledExecutor(r -> daemon(r, "platform-notifications-tick"));
-        ticker.scheduleWithFixedDelay(this::tickOnce, tickInterval.toMillis(), tickInterval.toMillis(),
-                TimeUnit.MILLISECONDS);
+        if (ownTick) {
+            ticker = Executors.newSingleThreadScheduledExecutor(r -> daemon(r, "platform-notifications-tick"));
+            ticker.scheduleWithFixedDelay(this::tickOnce, tickInterval.toMillis(), tickInterval.toMillis(),
+                    TimeUnit.MILLISECONDS);
+        }
         sender = daemon(this::sendLoop, "platform-notifications-sender");
         sender.start();
-        LOG.log(Level.INFO, "Notifications started: tick every {0}s, sender polling every {1}s",
-                tickInterval.toSeconds(), pollInterval.toSeconds());
+        if (ownTick) {
+            LOG.log(Level.INFO, "Notifications started: tick every {0}s, sender polling every {1}s",
+                    tickInterval.toSeconds(), pollInterval.toSeconds());
+        } else {
+            LOG.log(Level.INFO, "Notifications started: tick as the job notifications.tick, sender polling every "
+                    + "{0}s and held back while the work gate is closed", pollInterval.toSeconds());
+        }
     }
 
     @Override
@@ -105,10 +142,11 @@ final class NotificationWorkers implements SmartLifecycle {
             return;
         }
         running = false;
-        ticker.shutdown();
+        if (ticker != null) ticker.shutdown();
         signal.raise();
         try {
-            ticker.awaitTermination(STOP_WAIT.toMillis(), TimeUnit.MILLISECONDS);
+            if (ticker != null) ticker.awaitTermination(STOP_WAIT.toMillis(), TimeUnit.MILLISECONDS);
+            ticker = null;
             // A send in progress is allowed to finish; one cut off is sent again after its lease, under its key.
             sender.join(STOP_WAIT.toMillis());
             if (sender.isAlive()) {
@@ -124,46 +162,80 @@ final class NotificationWorkers implements SmartLifecycle {
         return running;
     }
 
-    /** One tick; package-private for tests. */
+    /** One tick on the own thread, a failure logged once; package-private for tests. */
     void tickOnce() {
         try {
-            notifier.queueDue(clock.instant());
+            queueDue();
             tickFailures.cleared();
         } catch (RuntimeException e) {
             tickFailures.failed(e);
         }
         if (approvals != null) {
-            approvalHousekeeping();
+            try {
+                approvalHousekeeping();
+                approvalFailures.cleared();
+            } catch (RuntimeException e) {
+                approvalFailures.failed(e);
+            }
         }
     }
 
-    private void approvalHousekeeping() {
+    /**
+     * One tick as the job runs it: both parts are tried, and the first failure is thrown afterwards for the job
+     * runner to record ({@code JOB_FAILED} with its code; never its text).
+     */
+    void tick() {
+        RuntimeException first = null;
         try {
-            Instant now = clock.instant();
-            // Purge first: a request that expired longer ago than the retention (after a long outage) is not
-            // announced a month late.
-            if (lastPurge == null || !now.isBefore(lastPurge.plus(PURGE_EVERY))) {
-                int purged = approvals.purgeExpiredBefore(now.minus(retention));
-                lastPurge = now;
-                if (purged > 0) {
-                    LOG.log(Level.INFO, "Approval requests purged: {0} expired more than {1} days ago", purged,
-                            retention.toDays());
-                }
-            }
-            approvals.tellExpired(now);
-            approvalFailures.cleared();
+            queueDue();
         } catch (RuntimeException e) {
-            approvalFailures.failed(e);
+            first = e;
+        }
+        if (approvals != null) {
+            try {
+                approvalHousekeeping();
+            } catch (RuntimeException e) {
+                if (first == null) first = e;
+            }
+        }
+        if (first != null) throw first;
+    }
+
+    private void queueDue() {
+        notifier.queueDue(clock.instant());
+    }
+
+    private void approvalHousekeeping() {
+        Instant now = clock.instant();
+        // Purge first: a request that expired longer ago than the retention (after a long outage) is not
+        // announced a month late.
+        if (lastPurge == null || !now.isBefore(lastPurge.plus(PURGE_EVERY))) {
+            int purged = approvals.purgeExpiredBefore(now.minus(retention));
+            lastPurge = now;
+            if (purged > 0) {
+                LOG.log(Level.INFO, "Approval requests purged: {0} expired more than {1} days ago", purged,
+                        retention.toDays());
+            }
+        }
+        approvals.tellExpired(now);
+    }
+
+    /** Whether the gate lets the sender start a batch; a failure to answer holds it back. */
+    private boolean maySend() {
+        try {
+            return maySend.getAsBoolean();
+        } catch (RuntimeException e) {
+            return false;
         }
     }
 
     private void sendLoop() {
         while (running) {
             try {
-                List<DeliveryReport> sent;
-                do {
-                    sent = notifier.sendDue(clock.instant());
-                } while (running && sent.size() >= notifier.batchSize());
+                while (running && maySend()) {
+                    List<DeliveryReport> sent = notifier.sendDue(clock.instant());
+                    if (sent.size() < notifier.batchSize()) break;
+                }
                 sendFailures.cleared();
             } catch (RuntimeException e) {
                 sendFailures.failed(e);
