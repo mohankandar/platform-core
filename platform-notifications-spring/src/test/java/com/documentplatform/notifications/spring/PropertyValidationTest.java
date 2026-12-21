@@ -74,6 +74,10 @@ class PropertyValidationTest {
         String note = clear.notes().getFirst();
         assertTrue(note.startsWith(P + "mail.security is NONE with a login"), note);
         assertTrue(note.contains("unencrypted"), note);
+        assertFalse(note.contains("tunnel"), "without via-outbound there is no tunnel to name: " + note);
+        String tunnelled = config(concat(GOOD_MAIL, P + "mail.security=NONE", P + "mail.port=2525",
+                P + "mail.via-outbound=true")).notes().getFirst();
+        assertTrue(tunnelled.contains("through the proxy tunnel too"), tunnelled);
         assertFalse(note.contains("smtp.customer.example") || note.contains("notifications/mail-password")
                 || note.contains("notifications@customer.example"), "names the settings, never their values: " + note);
         assertEquals(java.util.List.of(), config(GOOD_MAIL).notes(), "STARTTLS: nothing to say");

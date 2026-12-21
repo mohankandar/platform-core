@@ -21,6 +21,8 @@ import java.util.concurrent.CopyOnWriteArrayList;
 final class TlsSmtpServer implements AutoCloseable {
 
     final List<String> logins = new CopyOnWriteArrayList<>();
+    /** Per login, in order: whether it came over TLS (a client that logs in before STARTTLS shows false). */
+    final List<Boolean> loginsOverTls = new CopyOnWriteArrayList<>();
     final List<Boolean> messagesOverTls = new CopyOnWriteArrayList<>();
     private final ServerSocket server;
     private final SSLContext tls;
@@ -93,6 +95,7 @@ final class TlsSmtpServer implements AutoCloseable {
                     String user = decode(line(in));
                     reply(out, "334 UGFzc3dvcmQ6");
                     logins.add(user + ":" + decode(line(in)));
+                    loginsOverTls.add(secure);
                     reply(out, "235 2.7.0 ok");
                 } else if (cmd.startsWith("AUTH XOAUTH2")) {
                     String rest = line.length() > 12 ? line.substring(13).trim() : "";
@@ -108,6 +111,7 @@ final class TlsSmtpServer implements AutoCloseable {
                         if (part.startsWith("auth=Bearer ")) bearer = part.substring(12);
                     }
                     logins.add("xoauth2 " + user + ":" + bearer);
+                    loginsOverTls.add(secure);
                     reply(out, "235 2.7.0 ok");
                 } else if (cmd.startsWith("AUTH PLAIN")) {
                     String rest = line.length() > 10 ? line.substring(11).trim() : "";
@@ -117,6 +121,7 @@ final class TlsSmtpServer implements AutoCloseable {
                     }
                     String[] parts = decode(rest).split("\u0000");
                     logins.add(parts[1] + ":" + parts[2]);
+                    loginsOverTls.add(secure);
                     reply(out, "235 2.7.0 ok");
                 } else if (cmd.startsWith("MAIL") || cmd.startsWith("RCPT") || cmd.startsWith("RSET")
                         || cmd.startsWith("NOOP")) {

@@ -191,6 +191,7 @@ class SmtpViaOutboundTest {
                 assertTrue(r.sent(), () -> "failed: " + r.failure());
                 assertEquals(List.of("localhost:" + startTls.port()), proxy.targets());
                 assertEquals(List.of("notify:Mail-Pw-SECRET-1"), startTls.logins);
+                assertEquals(List.of(true), startTls.loginsOverTls, "the login only after STARTTLS");
                 assertEquals(List.of(true), startTls.messagesOverTls);
             });
         }
@@ -278,7 +279,8 @@ class SmtpViaOutboundTest {
                         assertEquals(List.of("localhost:" + microsoft.getAddress().getPort(),
                                 "localhost:" + startTls.port()), proxy.targets(), "both through the proxy, in order");
                         assertEquals(List.of("xoauth2 notifications@customer.example:tok-SECRET-3"),
-                                startTls.logins, "the token as the XOAUTH2 login, inside TLS");
+                                startTls.logins, "the token as the XOAUTH2 login");
+                        assertEquals(List.of(true), startTls.loginsOverTls, "the token only after STARTTLS");
                         assertEquals(List.of(true), startTls.messagesOverTls);
                     });
         } finally {
