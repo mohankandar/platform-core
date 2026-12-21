@@ -4,7 +4,7 @@
     <parent>
         <groupId>com.documentplatform.platform</groupId>
         <artifactId>platform-core</artifactId>
-        <version>1.4.0-SNAPSHOT</version>
+        <version>1.5.0-SNAPSHOT</version>
     </parent>
     <artifactId>platform-notifications-spring</artifactId>
     <description>Spring Boot wiring for platform-notifications: auto-configuration of the Notifier from the app's
@@ -47,6 +47,25 @@
         <dependency>
             <groupId>com.documentplatform.platform</groupId>
             <artifactId>platform-outbound-spring</artifactId>
+            <version>${project.version}</version>
+            <scope>test</scope>
+        </dependency>
+        <!-- The tick as a platform-jobs job and the sender held by its work gate, only when the app adds platform-jobs-spring. -->
+        <dependency>
+            <groupId>com.documentplatform.platform</groupId>
+            <artifactId>platform-jobs</artifactId>
+            <version>${project.version}</version>
+            <optional>true</optional>
+        </dependency>
+        <dependency>
+            <groupId>com.documentplatform.platform</groupId>
+            <artifactId>platform-jobs-spring</artifactId>
+            <version>${project.version}</version>
+            <scope>test</scope>
+        </dependency>
+        <dependency>
+            <groupId>com.documentplatform.platform</groupId>
+            <artifactId>platform-jobs-testkit</artifactId>
             <version>${project.version}</version>
             <scope>test</scope>
         </dependency>

@@ -150,7 +150,8 @@ class CatalogueTest {
                         com.documentplatform.fields.jdbc.FieldSchema.VERSION_TABLE,
                         com.documentplatform.eraselog.jdbc.EraseLogSchema.VERSION_TABLE,
                         com.documentplatform.integration.jdbc.IntegrationSchema.VERSION_TABLE,
-                        com.documentplatform.modelgov.jdbc.ModelGovSchema.VERSION_TABLE)),
+                        com.documentplatform.modelgov.jdbc.ModelGovSchema.VERSION_TABLE,
+                        com.documentplatform.jobs.jdbc.JobSchema.VERSION_TABLE)),
                 new TreeSet<>(listed));
     }
 
