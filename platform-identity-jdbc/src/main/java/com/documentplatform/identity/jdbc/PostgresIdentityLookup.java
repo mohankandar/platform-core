@@ -102,7 +102,8 @@ public final class PostgresIdentityLookup implements ActiveEntityCandidates, Ent
                         + CUSTOMERS + " "
                         + "from idn_login_connection c join idn_entity e on e.tenant_id = c.tenant_id "
                         + "and e.status = 'ACTIVE' join idn_group_grant g on g.slot_id = e.slot_id "
-                        + "and g.product_code = c.product_code and g.issuer_uri = c.issuer_uri and " + StoredGroup.marked("g") + " "
+                        + "and g.product_code = c.product_code and g.issuer_uri = c.issuer_uri "
+                        + "and " + StoredGroup.marked("g") + " "
                         + "where c.status = 'ACTIVE' and c.product_code = ? and c.provider_id = ? and c.issuer_uri = ? "
                         + "and c.api_audience = ? order by e.slot_id, g.external_group, g.role")) {
                     bind(ps, key);
@@ -139,7 +140,8 @@ public final class PostgresIdentityLookup implements ActiveEntityCandidates, Ent
                 try (PreparedStatement ps = c.prepareStatement("select g.tenant_id, g.external_group, g.role, "
                         + CUSTOMERS + " "
                         + "from idn_login_connection c join idn_platform_grant g on g.tenant_id = c.tenant_id "
-                        + "and g.product_code = c.product_code and g.issuer_uri = c.issuer_uri and " + StoredGroup.marked("g") + " "
+                        + "and g.product_code = c.product_code and g.issuer_uri = c.issuer_uri "
+                        + "and " + StoredGroup.marked("g") + " "
                         + "where c.status = 'ACTIVE' and c.product_code = ? and c.provider_id = ? and c.issuer_uri = ? "
                         + "and c.api_audience = ? order by g.tenant_id, g.external_group, g.role")) {
                     bind(ps, key);
@@ -147,7 +149,8 @@ public final class PostgresIdentityLookup implements ActiveEntityCandidates, Ent
                         while (rs.next()) {
                             if (shared(rs.getInt(4))) return null;
                             byTenant.computeIfAbsent(rs.getString(1), t -> new LinkedHashMap<>())
-                                    .computeIfAbsent(StoredGroup.idOf(rs.getString(2)), g -> new LinkedHashSet<>()).add(rs.getString(3));
+                                    .computeIfAbsent(StoredGroup.idOf(rs.getString(2)), g -> new LinkedHashSet<>())
+                                    .add(rs.getString(3));
                         }
                     }
                 }

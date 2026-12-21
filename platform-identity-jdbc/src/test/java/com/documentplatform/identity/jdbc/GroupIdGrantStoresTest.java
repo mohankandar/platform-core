@@ -107,4 +107,33 @@ class GroupIdGrantStoresTest {
         assertEquals(3, w.db().count("select count(*) from idn_group_grant"), "the others kept");
         assertEquals(3, w.db().count("select count(*) from idn_platform_grant"));
     }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"memory", "postgres"})
+    void removingAGroupWhoseIdStartsWithTheMarkLeavesTheOtherGroupAlone(String kind) {
+        SharedLoginKeyTest.World w = oneCustomer(kind);
+        String marked = "id:" + UNDERWRITERS_ID; // another group's ID, equal to the stored form of UNDERWRITERS_ID
+        w.grants().add(ONE_SLOT, "PRODUCT_A", ISSUER,
+                List.of(new Grant(UNDERWRITERS_ID, "READER"), new Grant(marked, "READER")));
+        w.platform().changePlatform(ONE, "PRODUCT_A", ISSUER, List.of(new Grant(STAFF_ID, "PLATFORM_OPS"),
+                new Grant("id:" + STAFF_ID, "PLATFORM_OPS")), List.of(), GrantAuthor.setup("setup", "run-1"));
+
+        assertEquals(1, w.grants().remove(ONE_SLOT, "PRODUCT_A", ISSUER, List.of(new Grant(marked, "READER"))));
+        assertEquals(1, w.platform().changePlatform(ONE, "PRODUCT_A", ISSUER, List.of(),
+                List.of(new Grant("id:" + STAFF_ID, "PLATFORM_OPS")), GrantAuthor.setup("setup", "run-2")));
+
+        EntityId one = EntityId.of(EntityUuid.fromSlotId(ONE_SLOT));
+        assertEquals(Map.of(one, Set.of("READER")), w.resolver().authorizedEntities(ISSUER, List.of(UNDERWRITERS_ID)));
+        assertEquals(Map.of(), w.resolver().authorizedEntities(ISSUER, List.of(marked)));
+        assertEquals(Set.of(new Grant(UNDERWRITERS_ID, "READER")), w.grants().grants(ONE_SLOT, "PRODUCT_A", ISSUER));
+        assertEquals(Set.of("PLATFORM_OPS"), w.platformAuthorization().platformRoles(KEY, List.of(STAFF_ID)));
+        assertEquals(Set.of(new Grant(STAFF_ID, "PLATFORM_OPS")),
+                w.platform().platformGrants(ONE, "PRODUCT_A", ISSUER));
+        if (w.db() != null) {
+            assertEquals(1, w.db().count("select count(*) from idn_grant_history where change = 'REMOVED' and scope = "
+                    + "'ENTITY'"), "one history row, for the group removed");
+            assertEquals(1, w.db().count("select count(*) from idn_grant_history where change = 'REMOVED' and scope = "
+                    + "'PLATFORM'"));
+        }
+    }
 }

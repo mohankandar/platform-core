@@ -71,7 +71,8 @@ public final class PostgresGroupGrantStore implements GroupGrantStore, PlatformG
             Map<String, Set<Grant>> out = new TreeMap<>();
             try (PreparedStatement ps = c.prepareStatement("select g.slot_id, g.external_group, g.role "
                     + "from idn_group_grant g join idn_entity e on e.slot_id = g.slot_id "
-                    + "where e.tenant_id = ? and g.product_code = ? and g.issuer_uri = ? and " + StoredGroup.marked("g"))) {
+                    + "where e.tenant_id = ? and g.product_code = ? and g.issuer_uri = ? "
+                    + "and " + StoredGroup.marked("g"))) {
                 ps.setString(1, tenantId);
                 ps.setString(2, productCode);
                 ps.setString(3, issuer.toString());
@@ -108,7 +109,7 @@ public final class PostgresGroupGrantStore implements GroupGrantStore, PlatformG
             Slot slot = slot(c, slotId);
             List<Grant> removed = new ArrayList<>();
             try (PreparedStatement ps = c.prepareStatement("delete from idn_group_grant where slot_id = ? "
-                    + "and product_code = ? and issuer_uri = ? and external_group in (?, ?) and role = ?")) {
+                    + "and product_code = ? and issuer_uri = ? and " + StoredGroup.ROW + " and role = ?")) {
                 for (Grant g : new LinkedHashSet<>(remove)) {
                     ps.setString(1, slotId);
                     ps.setString(2, productCode);
@@ -218,7 +219,7 @@ public final class PostgresGroupGrantStore implements GroupGrantStore, PlatformG
             }
             List<Grant> removed = new ArrayList<>();
             try (PreparedStatement ps = c.prepareStatement("delete from idn_platform_grant where tenant_id = ? "
-                    + "and product_code = ? and issuer_uri = ? and external_group in (?, ?) and role = ?")) {
+                    + "and product_code = ? and issuer_uri = ? and " + StoredGroup.ROW + " and role = ?")) {
                 for (Grant g : new LinkedHashSet<>(remove)) {
                     ps.setString(1, tenantId);
                     ps.setString(2, productCode);
