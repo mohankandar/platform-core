@@ -14,6 +14,7 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.OptionalLong;
+import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.ScheduledExecutorService;
@@ -36,8 +37,10 @@ import java.util.regex.Pattern;
  * of the interval and one minute after {@link #start()}, plus up to 10 % so instances started together do not all try
  * at once. A one-instance job is tried at that pace (at most every minute) and runs when its lease row says it is due.
  *
- * <p>{@link #stop()}: no new runs; a running job is interrupted after the stop grace and its lease freed, the job
- * staying due for another instance.
+ * <p>{@link #stop()}: no new runs; a running job is interrupted after the stop grace. A job that then ends frees its
+ * lease, staying due for another instance; a job that ignores the interrupt keeps running and keeps its lease, no
+ * longer renewed, until the lease runs out, so it never runs on two instances at once. An exception or error from a
+ * job is a failure; the job's timer always goes on.
  */
 public final class JobRunner implements AutoCloseable {
 
@@ -82,6 +85,7 @@ public final class JobRunner implements AutoCloseable {
     private final ScheduledThreadPoolExecutor renewer;
     private ScheduledExecutorService pool;
     private volatile boolean stopping;
+    private volatile boolean graceOver;
 
     /**
      * @param leases the lease store; may be null when no job is {@link Job.Scope#ONE_INSTANCE}
@@ -104,7 +108,16 @@ public final class JobRunner implements AutoCloseable {
             if (byName.containsKey(name)) {
                 throw new JobException(JobCode.JOB_NAME_INVALID, "two jobs are named " + name);
             }
-            byName.put(name, new Slot(job, gate.only(job.gatedBy() == null ? WorkGate.ALL : job.gatedBy())));
+            Set<String> gatedBy = job.gatedBy() == null ? WorkGate.ALL : job.gatedBy();
+            byName.put(name, new Slot(job, gate.only(gatedBy)));
+            if (!gatedBy.equals(WorkGate.ALL)) {
+                List<String> unknown = gatedBy.stream().filter(n -> !gate.conditions().contains(n))
+                        .map(CachingGate::safe).sorted().toList();
+                if (!unknown.isEmpty()) {
+                    LOG.log(System.Logger.Level.INFO, "Job {0} names the gate conditions {1}, which this app does not "
+                            + "have; they do not pause it", name, String.join(", ", unknown));
+                }
+            }
         }
         List<String> problems = new ArrayList<>();
         List<String> needLeases = new ArrayList<>();
@@ -145,6 +158,7 @@ public final class JobRunner implements AutoCloseable {
     public synchronized void start() {
         if (pool != null) return;
         stopping = false;
+        graceOver = false;
         ScheduledThreadPoolExecutor p = new ScheduledThreadPoolExecutor(Math.max(1, slots.size()),
                 daemons("platform-job"));
         p.setRemoveOnCancelPolicy(true);
@@ -180,8 +194,10 @@ public final class JobRunner implements AutoCloseable {
                 Thread.currentThread().interrupt();
             }
         }
-        for (Map.Entry<String, Active> e : active.entrySet()) {
-            release(e.getKey(), e.getValue());
+        graceOver = true;
+        for (String job : active.keySet()) {
+            LOG.log(System.Logger.Level.WARNING, "Job {0} did not end when it was stopped; its lease is no longer "
+                    + "renewed and is left to run out, so no other instance runs it meanwhile", job);
         }
     }
 
@@ -227,9 +243,13 @@ public final class JobRunner implements AutoCloseable {
         t.setName("platform-job-" + name);
         try {
             cycle(name);
-        } catch (RuntimeException e) {
-            LOG.log(System.Logger.Level.WARNING, "{0}: job {1} could not be run ({2})", JobCode.JOB_FAILED, name,
-                    HasPlatformCode.codeOf(e).map(PlatformCode::name).orElse("no code"));
+        } catch (Throwable e) {
+            try {
+                LOG.log(System.Logger.Level.WARNING, "{0}: job {1} could not be run ({2})", JobCode.JOB_FAILED, name,
+                        HasPlatformCode.codeOf(e).map(PlatformCode::name).orElse("no code"));
+            } catch (Throwable ignored) {
+                // the timer goes on even when the log cannot be written (out of memory)
+            }
         } finally {
             t.setName(before);
         }
@@ -283,10 +303,11 @@ public final class JobRunner implements AutoCloseable {
         }
         boolean lost = !a.holds();
         if (lost) s.leaseLost();
-        boolean written = finish(s, fence, lost ? Outcome.LEASE_LOST : r.outcome, lost ? null : r.code,
+        Written written = finish(s, fence, lost ? Outcome.LEASE_LOST : r.outcome, lost ? null : r.code,
                 s.job.every());
-        if (!written && !lost) s.leaseLost();
-        Outcome outcome = lost || !written ? Outcome.LEASE_LOST : r.outcome;
+        if (written == Written.REFUSED && !lost) s.leaseLost();
+        Outcome outcome = lost || written == Written.REFUSED ? Outcome.LEASE_LOST
+                : written == Written.FAILED ? Outcome.STORE_FAILED : r.outcome;
         report(s, outcome, r.code);
         tell(s.name, outcome, took);
     }
@@ -325,7 +346,9 @@ public final class JobRunner implements AutoCloseable {
         } catch (InterruptedException e) {
             Thread.currentThread().interrupt();
             return new Result(Outcome.FAILED, null, true);
-        } catch (Exception e) {
+        } catch (VirtualMachineError e) {
+            throw e;
+        } catch (Exception | Error e) {
             if (stopping) return new Result(Outcome.FAILED, null, true);
             String code = HasPlatformCode.codeOf(e).map(PlatformCode::name).orElse(JobCode.JOB_FAILED.name());
             return new Result(Outcome.FAILED, code, false);
@@ -333,7 +356,7 @@ public final class JobRunner implements AutoCloseable {
     }
 
     private void renew(Slot s, Active a) {
-        if (a.lost) return;
+        if (a.lost || graceOver) return;
         try {
             if (leases.renew(s.name, settings.instanceId(), a.fence, settings.lease())) {
                 a.renewedAt = System.nanoTime();
@@ -345,16 +368,19 @@ public final class JobRunner implements AutoCloseable {
         }
     }
 
-    private boolean finish(Slot s, long fence, Outcome outcome, String code, Duration next) {
+    private Written finish(Slot s, long fence, Outcome outcome, String code, Duration next) {
         try {
             boolean done = leases.finish(s.name, settings.instanceId(), fence, outcome, code, next);
             s.storeWorks();
-            return done;
+            return done ? Written.YES : Written.REFUSED;
         } catch (RuntimeException e) {
             s.storeFailed();
-            return true;
+            return Written.FAILED;
         }
     }
+
+    /** Whether a run's outcome was recorded: yes, refused (the lease was taken over), or the store failed. */
+    private enum Written { YES, REFUSED, FAILED }
 
     private void release(String name, Active a) {
         try {

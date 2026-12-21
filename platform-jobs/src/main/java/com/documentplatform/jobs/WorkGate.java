@@ -55,7 +55,11 @@ public interface WorkGate {
         /** {@code [a-z0-9.-]{1,64}}, such as {@code erase-log}. */
         String name();
 
-        /** Open, or closed with the condition's code and a short reason (an enum name, never data). */
+        /**
+         * Open, or closed with the condition's code and a short reason (an enum name, never data; a reason that is not
+         * {@code [A-Z0-9_]{1,64}} is left out of the log). It must answer within its own time limit (a call to another
+         * service with a timeout): the gate waits for it, and so does every job and caller asking the gate meanwhile.
+         */
         Decision check() throws Exception;
     }
 
@@ -64,6 +68,7 @@ public interface WorkGate {
 
         String name();
 
+        /** As {@link Condition#check()}, for one entity; it too must answer within its own time limit. */
         Decision check(UUID entity) throws Exception;
     }
 

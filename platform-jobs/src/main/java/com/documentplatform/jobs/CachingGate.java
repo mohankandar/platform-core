@@ -20,6 +20,7 @@ import java.util.regex.Pattern;
 final class CachingGate implements WorkGate {
 
     static final Pattern NAME = Pattern.compile("[a-z0-9.-]{1,64}");
+    private static final Pattern REASON = Pattern.compile("[A-Z0-9_]{1,64}");
     private static final System.Logger LOG = System.getLogger(CachingGate.class.getName());
     private static final Duration LONGEST_CACHE = Duration.ofMinutes(10);
     /** Kept answers per entity condition before the oldest are dropped all at once. */
@@ -152,12 +153,18 @@ final class CachingGate implements WorkGate {
                 } else {
                     LOG.log(System.Logger.Level.WARNING, "{0}: work gate condition {1} is closed ({2}, {3})",
                             JobCode.JOB_GATE_CLOSED, name, d.code() == null ? "no code" : d.code().name(),
-                            d.reason() == null ? "no reason" : d.reason());
+                            reason(d.reason()));
                 }
             }
             wasOpen = d.open();
             return d;
         }
+    }
+
+    /** The condition's reason for the log: a fixed word only, so a careless condition's data stays out. */
+    static String reason(String reason) {
+        if (reason == null) return "no reason";
+        return REASON.matcher(reason).matches() ? reason : "reason withheld";
     }
 
     /** One entity condition with its kept answers per entity. */

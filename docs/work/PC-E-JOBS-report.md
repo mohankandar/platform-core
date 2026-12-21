@@ -15,8 +15,13 @@ New modules `platform-jobs`, `platform-jobs-testkit` and `platform-jobs-spring`,
   - the gate is checked first, and a closed gate is a skip, not a failure;
   - a failure is logged once with its code and reference, never the exception's text, and again when the job works;
   - first run after the shorter of the interval and one minute, plus up to 10 %;
-  - `stop()` interrupts a running job after the stop grace and frees its lease, so the job stays due for another
-    instance.
+  - `stop()` interrupts a running job after the stop grace; a job that then ends frees its lease, so it stays due
+    for another instance; a job that ignores the interrupt keeps its lease, no longer renewed, until it runs out, so
+    it never runs on two instances at once (D's look, should 1);
+  - an exception or an `Error` from a job is a failure and the job's timer goes on (D's look, should 2);
+  - a gate condition a job names that the app does not have is logged once at start; a closed condition's reason is
+    logged only when it is a fixed word `[A-Z0-9_]{1,64}`; a run whose outcome the store could not record is told to
+    the listeners and meters as `STORE_FAILED` (D's look, notes 1, 3 and 4; note 2 is in the conditions' javadoc).
 - **RunOnce, through the lease row `job_lease`:**
   - claim only when the job is due and free; renew every third of the lease on the runner's own thread;
   - finish sets the next due time from the run's start; a skip keeps the job due;

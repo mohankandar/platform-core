@@ -76,7 +76,7 @@ A job paused by the gate is not a failure, and it runs as soon as the gate opens
 | DOWN, `JOB_STORE_FAILED` | `job_lease` cannot be read |
 
 **Meters (with Micrometer):**
-- `platform.job.runs{job, outcome}`, where the outcome is `OK`, `FAILED`, `LEASE_LOST` or `SKIPPED_GATE`;
+- `platform.job.runs{job, outcome}`, where the outcome is `OK`, `FAILED`, `LEASE_LOST`, `SKIPPED_GATE` or `STORE_FAILED` (the run's outcome could not be recorded; the job runs again once its lease runs out);
 - `platform.job.duration{job}`.
 
 ## 5. Codes
