@@ -32,9 +32,11 @@ and match only marked rows. The older rows are kept, are no longer listed, and g
 `setup apply` with the IDs writes the grants anew. IDs typed in another upper and lower case than the token carries
 grant nothing either. A group ID is at most 197 characters.
 
-**Known downstream consumer:** the first product app (on 1.3.0) shows and writes grants. Before it moves to 1.4.1 it
-must show and write permanent group IDs, and drop any script that inserts grants with SQL. Whether anyone else uses the
-published packages is not known.
+**Known downstream consumer:** the first product app (on 1.3.0) shows and writes grants. It implements no grant lookup or
+store of its own: it uses the Postgres store and lookup, so the stored mark covers it. Before it moves to 1.4.1 it must
+show and write permanent group IDs, its one-time copy of grants from an older table of its own must carry IDs (the store
+refuses names), and its tests that insert grant rows with SQL must write through the stores. Whether anyone else uses
+the published packages is not known.
 
 ## Behaviour change
 
