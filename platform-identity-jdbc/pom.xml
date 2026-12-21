@@ -12,6 +12,12 @@
         Postgres stores (plain JDBC) implementing the admission interfaces of platform-identity-core, the entity slots for
         platform-licensing, and the slot activation store. Plain Java, no Spring.</description>
     <dependencies>
+        <!-- The start-up check of the idn_ tables (SchemaCheck). -->
+        <dependency>
+            <groupId>com.documentplatform.platform</groupId>
+            <artifactId>platform-database</artifactId>
+            <version>${project.version}</version>
+        </dependency>
         <dependency>
             <groupId>com.documentplatform.platform</groupId>
             <artifactId>platform-identity-core</artifactId>

@@ -20,15 +20,74 @@ import static org.junit.jupiter.api.Assertions.*;
 class IdentitySchemaTest {
 
     private static final String DML = "select, insert, update, delete";
+    private static final String RUN_STEP = "run the identity schema step (Flyway location db/platform/identity, "
+            + "history table idn_schema_history) before starting the app";
+
+    private static String refusal(DataSource ds) {
+        return assertThrows(IdentitySchemaException.class, () -> IdentitySchema.verify(ds)).getMessage();
+    }
+
+    /** The full text of each refusal, which IT reads at a failed start; the missing tables are named. */
+    @Test
+    void eachRefusalSaysWhatIsWrongAndWhatToDo() {
+        Pg noVersion = Pg.migrated();
+        noVersion.exec("drop table idn_schema_version");
+        assertEquals("Identity tables at an unknown version (table idn_schema_version missing), expected version 6: "
+                + RUN_STEP + ".", refusal(noVersion.owner));
+
+        Pg emptyVersion = Pg.migrated();
+        emptyVersion.exec("delete from idn_schema_version");
+        assertEquals("Identity tables at an unknown version (idn_schema_version is empty), expected version 6: "
+                + RUN_STEP + ".", refusal(emptyVersion.owner));
+
+        Pg older = Pg.migrated();
+        older.exec("update idn_schema_version set version = 5");
+        assertEquals("Identity tables at version 5, expected version 6: " + RUN_STEP + ".", refusal(older.owner));
+
+        Pg newer = Pg.migrated();
+        newer.exec("update idn_schema_version set version = 7");
+        assertEquals("Identity tables at version 7, newer than this app expects (version 6): install the app release "
+                + "that matches the database, or restore the database.", refusal(newer.owner));
+
+        Pg incomplete = Pg.migrated();
+        incomplete.exec("drop table idn_platform_grant", "drop table idn_grant_history");
+        assertEquals("Identity tables missing at version 6: idn_grant_history, idn_platform_grant; " + RUN_STEP + ".",
+                refusal(incomplete.owner));
+
+        assertEquals("The app's database user lacks DELETE on idn_customer: grant SELECT, INSERT, UPDATE and DELETE on "
+                + "the idn_ tables (and SELECT on idn_schema_version) to that user.",
+                refusal(Pg.migrated().appUser("select, insert, update")));
+    }
+
+    /** A failed check carries the SQL state only: a driver's message can name the host, port and login. */
+    @Test
+    void aFailedCheckCarriesNoDriverException() {
+        java.sql.Connection connection = (java.sql.Connection) java.lang.reflect.Proxy.newProxyInstance(
+                getClass().getClassLoader(), new Class<?>[]{java.sql.Connection.class}, (p, m, a) -> {
+                    if (m.getName().equals("close")) return null;
+                    throw new java.sql.SQLException("connection to db.internal:5432 as made_up_login failed", "08006");
+                });
+        DataSource failing = (DataSource) java.lang.reflect.Proxy.newProxyInstance(getClass().getClassLoader(),
+                new Class<?>[]{DataSource.class}, (p, m, a) -> {
+                    if (m.getName().equals("getConnection")) return connection;
+                    throw new UnsupportedOperationException(m.getName());
+                });
+        IdentitySchemaException e = assertThrows(IdentitySchemaException.class, () -> IdentitySchema.verify(failing));
+        assertEquals(IDN_CHECK_FAILED, e.problem());
+        assertEquals("Identity tables could not be checked: the database could not be reached or refused the check "
+                + "(SQL state 08006).", e.getMessage());
+        assertNull(e.getCause());
+    }
 
     @Test
     void theTablesComeOnlyFromTheSchemaRun() {
         Pg empty = Pg.empty();
         IdentitySchemaException e = assertThrows(IdentitySchemaException.class, () -> IdentitySchema.verify(empty.owner));
         assertEquals(IDN_TABLES_MISSING, e.problem());
-        assertEquals("Identity tables missing (expected version 6): none of the idn_ tables exist in the database "
-                + "schema the app connects to; run the identity schema step (Flyway location db/platform/identity, "
-                + "history table idn_schema_history) before starting the app.", e.getMessage());
+        assertEquals("Identity tables missing (expected version 6): idn_customer, idn_entity, idn_login_connection, "
+                + "idn_login_connection_history, idn_group_grant, idn_machine_binding, idn_machine_binding_history, "
+                + "idn_grant_history, idn_platform_grant do not exist in the database schema the app connects to; "
+                + RUN_STEP + ".", e.getMessage());
         assertEquals(List.of(), empty.tables(), "the startup check created nothing");
 
         Pg migrated = Pg.migrated();
@@ -66,9 +125,7 @@ class IdentitySchemaTest {
         incomplete.exec("drop table idn_group_grant");
         IdentitySchemaException i = assertThrows(IdentitySchemaException.class, () -> IdentitySchema.verify(incomplete.owner));
         assertEquals(IDN_TABLES_INCOMPLETE, i.problem());
-        assertEquals("Identity tables incomplete at version 6, missing: idn_group_grant; run the identity schema step "
-                + "(Flyway location db/platform/identity, history table idn_schema_history) before starting the app.",
-                i.getMessage());
+        assertEquals("Identity tables missing at version 6: idn_group_grant; " + RUN_STEP + ".", i.getMessage());
 
         Pg noDelete = Pg.migrated();
         IdentitySchemaException rights = assertThrows(IdentitySchemaException.class,

@@ -116,4 +116,8 @@ Known limit: uploaded client certificates stay under the customer's key in 1.4.0
   the private CA trusted. New port `transport.SocketTransport`, new `EmailChannel` constructor, setting
   `mail.allow-port-25` (and per server; on premises only). The 1.3.0 warning "its SMTP connection follows in 1.5.0" is gone.
   `MAIL_OUTBOUND_REFUSED` is kind REFUSED now, and its message no longer says it is tried again.
+- `platform-identity-jdbc`: the start-up table check runs on `SchemaCheck`; codes, exception and order unchanged. Two
+  texts change. With no table there, the message lists the missing tables instead of "none of the idn_ tables exist".
+  At the right version, it reads "missing at version N: t1, t2" instead of "incomplete at version N, missing: …".
+  `IDN_CHECK_FAILED` no longer carries the driver's exception as its cause, only the SQL state.
 - Build only: GreenMail 2.1.17, maven-surefire-plugin 3.7.0.

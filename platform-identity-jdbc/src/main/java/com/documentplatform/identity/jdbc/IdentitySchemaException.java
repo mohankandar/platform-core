@@ -32,11 +32,6 @@ public final class IdentitySchemaException extends IllegalStateException
         this.problem = problem;
     }
 
-    IdentitySchemaException(Problem problem, String message, Throwable cause) {
-        super(message, cause);
-        this.problem = problem;
-    }
-
     @Override
     public com.documentplatform.errors.PlatformCode platformCode() {
         return problem();
