@@ -112,6 +112,7 @@ class CrossCustomerIsolationTest {
         } catch (RuntimeException refused) {
             // the store refuses: write it as older data would be
         }
+        asOlderData(db);
         try {
             db.exec("insert into idn_login_connection (connection_id, tenant_id, product_code, provider_id, "
                     + "provider_type, issuer_uri, browser_client_id, api_audience, status, configuration_version) "
@@ -121,6 +122,14 @@ class CrossCustomerIsolationTest {
         } catch (RuntimeException refused) {
             return "refused by the store and by the database";
         }
+    }
+
+    /**
+     * Older data: drops the database's own one-customer-per-key index if the schema has one (identity V7), so a reader can
+     * be checked against rows an earlier version could hold. Used only after the store itself was tried.
+     */
+    private static void asOlderData(Pg db) {
+        db.exec("drop index if exists idn_login_connection_one_key");
     }
 
     private static boolean refusedOrEmpty(Supplier<? extends Map<?, ?>> call, List<String> seen) {
@@ -270,16 +279,19 @@ class CrossCustomerIsolationTest {
                 + "issuer_uri, browser_client_id, api_audience, status, configuration_version) values ('" + beta
                 + "', '" + BETA + "', '" + PRODUCT + "', '" + PROVIDER + "', 'OIDC', '" + HUB + "', 'browser-client', '"
                 + AUDIENCE + "', 'DISABLED', 1)");
+        asOlderData(db);
         PostgresIdentityLookup lookup = new PostgresIdentityLookup(app(db), PRODUCT);
         EntityMembershipResolver resolver = new EntityMembershipResolver(lookup, lookup, ROLES,
                 new AdmissionSettings(true, true, PROVIDER, AUDIENCE));
         AtomicBoolean stop = new AtomicBoolean();
+        java.util.concurrent.atomic.AtomicInteger flips = new java.util.concurrent.atomic.AtomicInteger();
         Thread flipper = new Thread(() -> {
             try (java.sql.Connection c = db.owner.getConnection(); java.sql.Statement st = c.createStatement()) {
                 while (!stop.get()) {
                     st.execute("update idn_login_connection set status = 'ACTIVE' where connection_id = '" + beta + "'");
                     st.execute("update idn_login_connection set status = 'DISABLED' where connection_id = '" + beta
                             + "'");
+                    flips.incrementAndGet();
                 }
             } catch (java.sql.SQLException e) {
                 throw new IllegalStateException(e);
@@ -307,6 +319,7 @@ class CrossCustomerIsolationTest {
         assertEquals(List.of(), crossings, "answers holding Beta's entity while Beta was switched on and off ("
                 + admitted + " admitted, " + refused + " refused)");
         assertTrue(admitted + refused > 50, "too few sign-ins to say anything: " + (admitted + refused));
+        assertTrue(flips.get() > 50, "Beta's connection was switched too rarely to say anything: " + flips.get());
     }
 
     @Test
@@ -554,5 +567,40 @@ class CrossCustomerIsolationTest {
         }
         assertEquals(Set.of("PLATFORM_OPS"), platform.platformRoles(KEY, List.of("ops-staff")),
                 "control: the platform grant itself gives the staff role");
+    }
+
+    /**
+     * The database itself, for anyone who writes it directly (the schema owner included): a second customer's ACTIVE
+     * connection on a key another customer holds, in any spelling of the issuer, is refused when it is written.
+     */
+    @Test
+    void theDatabaseRefusesASecondCustomerOnAKeyEvenByDirectSql() {
+        List<String> stored = new ArrayList<>();
+        for (String issuer : List.of(HUB.toString(), "https://hub.example.test/realms/shared/",
+                "https://HUB.EXAMPLE.TEST/realms/shared", "HTTPS://hub.example.test/realms/shared",
+                "https://hub.example.test:443/realms/shared")) {
+            Pg db = world();
+            new PostgresLoginConnectionStore(app(db))
+                    .insert(connection(ALPHA, HUB, IdentityConnectionStatus.ACTIVE), ChangeSource.SETUP, "setup");
+            UUID beta = UUID.randomUUID();
+            String values = "('" + beta + "', '" + BETA + "', '" + PRODUCT + "', '" + PROVIDER + "', 'OIDC', '" + issuer
+                    + "', 'browser-client', '" + AUDIENCE + "', ";
+            String insert = "insert into idn_login_connection (connection_id, tenant_id, product_code, provider_id, "
+                    + "provider_type, issuer_uri, browser_client_id, api_audience, status, configuration_version) values ";
+            try {
+                db.exec(insert + values + "'ACTIVE', 1)");
+                stored.add("insert ACTIVE " + issuer);
+            } catch (RuntimeException refused) {
+                // refused by the database: fine
+            }
+            try {
+                db.exec(insert + values.replace(beta.toString(), UUID.randomUUID().toString()) + "'DISABLED', 1)");
+                db.exec("update idn_login_connection set status = 'ACTIVE' where tenant_id = '" + BETA + "'");
+                stored.add("update to ACTIVE " + issuer);
+            } catch (RuntimeException refused) {
+                // refused by the database: fine
+            }
+        }
+        assertEquals(List.of(), stored, "the database stored a second customer ACTIVE on the key Alpha holds");
     }
 }
