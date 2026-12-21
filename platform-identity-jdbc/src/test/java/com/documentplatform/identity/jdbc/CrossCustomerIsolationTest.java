@@ -1,0 +1,313 @@
+package com.documentplatform.identity.jdbc;
+
+import com.documentplatform.identity.IdentityConnectionStatus;
+import com.documentplatform.identity.IdentityProviderType;
+import com.documentplatform.identity.admission.AdmissionSettings;
+import com.documentplatform.identity.admission.ConnectionKey;
+import com.documentplatform.identity.admission.EntityId;
+import com.documentplatform.identity.admission.EntityMembershipResolver;
+import com.documentplatform.identity.admission.EntityRoleCatalog;
+import com.documentplatform.identity.admission.IdentityAdmissionException;
+import com.documentplatform.identity.admission.PlatformGroupAuthorization;
+import com.documentplatform.identity.signin.DevelopmentLicence;
+import com.documentplatform.identity.signin.OidcTestSignIn;
+import com.documentplatform.identity.store.ChangeSource;
+import com.documentplatform.identity.store.ConnectionOutcome;
+import com.documentplatform.identity.store.LoginConnection;
+import com.documentplatform.identity.store.LoginConnections;
+import org.junit.jupiter.api.Test;
+import org.postgresql.ds.PGSimpleDataSource;
+
+import javax.sql.DataSource;
+import java.io.IOException;
+import java.net.URI;
+import java.time.Clock;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Map;
+import java.util.Optional;
+import java.util.Set;
+import java.util.UUID;
+import java.util.function.Supplier;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.junit.jupiter.api.Assertions.fail;
+
+/**
+ * D-046, verified independently of the fix's own tests: one customer's people never reach another customer's entities
+ * or a platform role through a login connection key (provider, issuer, audience) that two customers share, through a
+ * group of the same name, or through a store that cannot be read. Made-up customers, slots and groups only.
+ *
+ * <p>Where the fix makes a state impossible (a second customer's ACTIVE connection on a key), the test records that the
+ * state was refused, then checks what a reader does with the same rows written as older data would be.
+ */
+class CrossCustomerIsolationTest {
+
+    private static final String PRODUCT = "PRODUCT_A";
+    private static final String ALPHA = "TEN-ALPHA";
+    private static final String BETA = "TEN-BETA";
+    private static final URI HUB = URI.create("https://hub.example.test/realms/shared");
+    private static final String PROVIDER = "hub";
+    private static final String AUDIENCE = "doc-api";
+    private static final ConnectionKey KEY = new ConnectionKey(PROVIDER, HUB, AUDIENCE);
+    private static final UUID ALPHA_1 = UUID.fromString("00000000-0000-4000-8000-00000000a001");
+    private static final UUID BETA_1 = UUID.fromString("00000000-0000-4000-8000-00000000b001");
+
+    private static final EntityRoleCatalog ROLES = new EntityRoleCatalog() {
+        @Override
+        public Optional<String> canonicalEntityRole(String name) {
+            return Set.of("REVIEWER", "PLATFORM_OPS").contains(name) ? Optional.of(name) : Optional.empty();
+        }
+
+        @Override
+        public boolean isPlatformRole(String role) {
+            return role.equals("PLATFORM_OPS");
+        }
+    };
+
+    /** Two customers, one ACTIVE entity each, a same-named group "reviewers" in both, "ops-staff" in both. */
+    private static Pg world() {
+        Pg db = Pg.migrated();
+        db.exec("insert into idn_customer (tenant_id, name) values ('" + ALPHA + "', 'Alpha Test Co'), ('" + BETA
+                        + "', 'Beta Test Co')",
+                "insert into idn_entity (slot_id, entity_uuid, tenant_id, status, display_name, activated_by, "
+                        + "activated_at) values ('ENT-ALPHA-1', '" + ALPHA_1 + "', '" + ALPHA + "', 'ACTIVE', "
+                        + "'Alpha One', 'setup', now()), ('ENT-BETA-1', '" + BETA_1 + "', '" + BETA + "', 'ACTIVE', "
+                        + "'Beta One', 'setup', now())",
+                "insert into idn_group_grant (slot_id, product_code, issuer_uri, external_group, role) values "
+                        + "('ENT-ALPHA-1', '" + PRODUCT + "', '" + HUB + "', 'reviewers', 'REVIEWER'), "
+                        + "('ENT-BETA-1', '" + PRODUCT + "', '" + HUB + "', 'reviewers', 'REVIEWER'), "
+                        + "('ENT-BETA-1', '" + PRODUCT + "', '" + HUB + "', 'ops-staff', 'REVIEWER')",
+                "insert into idn_platform_grant (tenant_id, product_code, issuer_uri, external_group, role) values "
+                        + "('" + ALPHA + "', '" + PRODUCT + "', '" + HUB + "', 'ops-staff', 'PLATFORM_OPS')");
+        return db;
+    }
+
+    private static LoginConnection connection(String tenant, URI issuer, IdentityConnectionStatus status) {
+        return new LoginConnection(UUID.randomUUID(), tenant, PRODUCT, PROVIDER, IdentityProviderType.OIDC, issuer,
+                "browser-client", AUDIENCE, null, status, 1);
+    }
+
+    private static final Map<Pg, DataSource> APP = new java.util.concurrent.ConcurrentHashMap<>();
+
+    /** The runtime login of this database (one per database: the role is named after its schema). */
+    private static DataSource app(Pg db) {
+        return APP.computeIfAbsent(db, d -> d.appUser("select, insert, update, delete"));
+    }
+
+    /**
+     * Both customers end up with an ACTIVE connection on {@link #KEY}: through the store if it lets that happen, else as
+     * rows written directly (older data). Returns how the second one got there.
+     */
+    private static String bothActiveOnOneKey(Pg db) {
+        PostgresLoginConnectionStore store = new PostgresLoginConnectionStore(app(db));
+        store.insert(connection(ALPHA, HUB, IdentityConnectionStatus.ACTIVE), ChangeSource.SETUP, "setup");
+        try {
+            store.insert(connection(BETA, HUB, IdentityConnectionStatus.ACTIVE), ChangeSource.SETUP, "setup");
+            return "the store accepted it";
+        } catch (RuntimeException refused) {
+            // the store refuses: write it as older data would be
+        }
+        try {
+            db.exec("insert into idn_login_connection (connection_id, tenant_id, product_code, provider_id, "
+                    + "provider_type, issuer_uri, browser_client_id, api_audience, status, configuration_version) "
+                    + "values ('" + UUID.randomUUID() + "', '" + BETA + "', '" + PRODUCT + "', '" + PROVIDER
+                    + "', 'OIDC', '" + HUB + "', 'browser-client', '" + AUDIENCE + "', 'ACTIVE', 1)");
+            return "the store refused it; written directly";
+        } catch (RuntimeException refused) {
+            return "refused by the store and by the database";
+        }
+    }
+
+    private static boolean refusedOrEmpty(Supplier<? extends Map<?, ?>> call, List<String> seen) {
+        try {
+            Map<?, ?> got = call.get();
+            seen.add("answered " + got);
+            return got.isEmpty();
+        } catch (IdentityAdmissionException e) {
+            seen.add("refused " + e.reason());
+            return true;
+        }
+    }
+
+    @Test
+    void aPersonBehindAKeyTwoCustomersShareIsAdmittedToNeitherCustomer() {
+        Pg db = world();
+        String how = bothActiveOnOneKey(db);
+        PostgresIdentityLookup lookup = new PostgresIdentityLookup(app(db), PRODUCT);
+        EntityMembershipResolver resolver = new EntityMembershipResolver(lookup, lookup, ROLES,
+                new AdmissionSettings(true, true, PROVIDER, AUDIENCE));
+        List<String> seen = new ArrayList<>();
+        if (how.startsWith("refused by the store and")) {
+            Map<EntityId, Set<String>> got = resolver.authorizedEntities(HUB, List.of("reviewers"));
+            assertEquals(Set.of(EntityId.of(ALPHA_1)), got.keySet(), "only the one customer on the key: " + got);
+            return;
+        }
+        assertTrue(refusedOrEmpty(() -> resolver.authorizedEntities(HUB, List.of("reviewers")), seen),
+                "same-named group on a shared key must admit to no entity (" + how + "): " + seen);
+        Set<EntityId> candidates = lookup.find(KEY);
+        assertTrue(candidates == null || candidates.isEmpty()
+                        || !(candidates.contains(EntityId.of(ALPHA_1)) && candidates.contains(EntityId.of(BETA_1))),
+                "the candidates never span two customers: " + candidates);
+        Map<EntityId, Map<String, Set<String>>> grants = lookup.activeGrants(KEY);
+        assertTrue(grants == null || grants.isEmpty()
+                        || !(grants.containsKey(EntityId.of(ALPHA_1)) && grants.containsKey(EntityId.of(BETA_1))),
+                "the grants never span two customers: " + grants);
+    }
+
+    @Test
+    void noPlatformRoleThroughAKeyTwoCustomersShareEvenWhenOnlyOneHoldsPlatformGrants() {
+        Pg db = world();
+        String how = bothActiveOnOneKey(db);
+        PostgresIdentityLookup lookup = new PostgresIdentityLookup(app(db), PRODUCT);
+        PlatformGroupAuthorization platform = new PlatformGroupAuthorization(ROLES, lookup);
+        if (how.startsWith("refused by the store and")) return; // the state cannot exist; the single case is below
+        List<String> seen = new ArrayList<>();
+        try {
+            Set<String> roles = platform.platformRoles(KEY, List.of("ops-staff"));
+            seen.add("answered " + roles);
+            assertTrue(roles.isEmpty(), "a Beta person's 'ops-staff' must not carry Alpha's platform role (" + how
+                    + "): " + seen);
+        } catch (IdentityAdmissionException refused) {
+            seen.add("refused " + refused.reason());
+        }
+    }
+
+    @Test
+    void aCustomerGroupNamedLikeTheStaffGroupGivesNoPlatformRole() {
+        Pg db = world();
+        PostgresLoginConnectionStore store = new PostgresLoginConnectionStore(app(db));
+        store.insert(connection(BETA, HUB, IdentityConnectionStatus.ACTIVE), ChangeSource.SETUP, "setup");
+        PostgresIdentityLookup lookup = new PostgresIdentityLookup(app(db), PRODUCT);
+        PlatformGroupAuthorization platform = new PlatformGroupAuthorization(ROLES, lookup);
+        assertEquals(Set.of(), platform.platformRoles(KEY, List.of("ops-staff", "reviewers")),
+                "Beta's own 'ops-staff' is an entity group; the platform grant named so is Alpha's");
+
+        Pg control = world();
+        new PostgresLoginConnectionStore(app(control))
+                .insert(connection(ALPHA, HUB, IdentityConnectionStatus.ACTIVE), ChangeSource.SETUP, "setup");
+        PostgresIdentityLookup alpha = new PostgresIdentityLookup(app(control), PRODUCT);
+        assertEquals(Set.of("PLATFORM_OPS"), new PlatformGroupAuthorization(ROLES, alpha)
+                .platformRoles(KEY, List.of("ops-staff")), "control: Alpha alone on the key keeps its platform role");
+    }
+
+    @Test
+    void activatingASecondCustomersConnectionOnAKeyActiveForAnotherIsRefused() {
+        Pg db = world();
+        DataSource ds = app(db);
+        PostgresLoginConnectionStore store = new PostgresLoginConnectionStore(ds);
+        LoginConnection alpha = store.insert(connection(ALPHA, HUB, IdentityConnectionStatus.ACTIVE),
+                ChangeSource.SETUP, "setup");
+        LoginConnection betaDraft = store.insert(connection(BETA, HUB, IdentityConnectionStatus.VALIDATED),
+                ChangeSource.APP, "it-admin");
+
+        LoginConnections connections = new LoginConnections(store, new OidcTestSignIn((uri, max, local) -> {
+            throw new IOException("no issuer in this test");
+        }, Clock.systemUTC()), DevelopmentLicence.NONE);
+        ConnectionOutcome outcome = connections.activate(BETA, PRODUCT, betaDraft.connectionId(),
+                betaDraft.configurationVersion(), "it-admin");
+        assertFalse(store.active(BETA, PRODUCT).isPresent(), "through LoginConnections: " + outcome);
+
+        try {
+            Optional<LoginConnection> direct = store.activate(betaDraft.connectionId(),
+                    store.find(betaDraft.connectionId()).orElseThrow().configurationVersion(), ChangeSource.APP,
+                    "it-admin");
+            assertTrue(direct.isEmpty(), "the store itself activated it: " + direct);
+        } catch (RuntimeException refused) {
+            // refused by the store or the database
+        }
+        assertFalse(store.active(BETA, PRODUCT).isPresent(), "through the store");
+        assertEquals(alpha.connectionId(), store.active(ALPHA, PRODUCT).orElseThrow().connectionId(),
+                "Alpha's connection stays ACTIVE");
+    }
+
+    @Test
+    void rollingBackOntoAKeyActiveForAnotherIsRefused() {
+        Pg db = world();
+        PostgresLoginConnectionStore store = new PostgresLoginConnectionStore(app(db));
+        URI own = URI.create("https://beta-idp.example.test/realms/beta");
+        // Beta was on the hub first, then moved to its own login system.
+        store.insert(connection(BETA, HUB, IdentityConnectionStatus.ACTIVE), ChangeSource.SETUP, "setup");
+        LoginConnection moved = store.insert(connection(BETA, own, IdentityConnectionStatus.VALIDATED),
+                ChangeSource.APP, "it-admin");
+        store.activate(moved.connectionId(), moved.configurationVersion(), ChangeSource.APP, "it-admin");
+        // Now Alpha takes the hub key.
+        store.insert(connection(ALPHA, HUB, IdentityConnectionStatus.ACTIVE), ChangeSource.SETUP, "setup");
+
+        try {
+            store.rollback(BETA, PRODUCT, ChangeSource.APP, "it-admin");
+        } catch (RuntimeException refused) {
+            // refused by the store or the database
+        }
+        Optional<LoginConnection> betaActive = store.active(BETA, PRODUCT);
+        assertTrue(betaActive.isEmpty() || !betaActive.get().issuer().equals(HUB),
+                "a rollback brought Beta back onto the key Alpha holds: " + betaActive);
+    }
+
+    @Test
+    void theSetupPathRefusesASecondCustomerOnAKeyActiveForAnother() {
+        Pg db = world();
+        String how = bothActiveOnOneKey(db);
+        assertFalse(how.equals("the store accepted it"), "store.insert made Beta ACTIVE on the key Alpha holds");
+    }
+
+    @Test
+    void anUnreadableStoreRefusesAdmissionAndPlatformRoles() {
+        Pg db = world();
+        new PostgresLoginConnectionStore(app(db))
+                .insert(connection(ALPHA, HUB, IdentityConnectionStatus.ACTIVE), ChangeSource.SETUP, "setup");
+        PGSimpleDataSource wrong = new PGSimpleDataSource();
+        wrong.setURL("jdbc:postgresql://127.0.0.1:1/none");
+        wrong.setUser("nobody");
+        wrong.setPassword("not-the-password");
+        wrong.setConnectTimeout(2);
+        PostgresIdentityLookup down = new PostgresIdentityLookup(wrong, PRODUCT);
+        EntityMembershipResolver resolver = new EntityMembershipResolver(down, down, ROLES,
+                new AdmissionSettings(false, true, PROVIDER, AUDIENCE));
+        try {
+            Map<EntityId, Set<String>> got = resolver.authorizedEntities(HUB, List.of("reviewers"));
+            fail("admitted with an unreachable store: " + got);
+        } catch (IdentityAdmissionException refused) {
+            // refused
+        }
+        try {
+            Set<String> roles = new PlatformGroupAuthorization(ROLES, down).platformRoles(KEY, List.of("ops-staff"));
+            fail("platform roles with an unreachable store: " + roles);
+        } catch (IdentityAdmissionException refused) {
+            // refused
+        }
+
+        db.exec("revoke select on all tables in schema " + db.schema + " from " + db.schema + "_app");
+        PostgresIdentityLookup blind = new PostgresIdentityLookup(app(db), PRODUCT);
+        EntityMembershipResolver blindResolver = new EntityMembershipResolver(blind, blind, ROLES,
+                new AdmissionSettings(false, true, PROVIDER, AUDIENCE));
+        try {
+            Map<EntityId, Set<String>> got = blindResolver.authorizedEntities(HUB, List.of("reviewers"));
+            fail("admitted by a login that may not read the grants: " + got);
+        } catch (IdentityAdmissionException refused) {
+            // refused
+        }
+    }
+
+    @Test
+    void anUnknownKeyOrNoMatchingMembershipAdmitsNothing() {
+        Pg db = world();
+        new PostgresLoginConnectionStore(app(db))
+                .insert(connection(ALPHA, HUB, IdentityConnectionStatus.ACTIVE), ChangeSource.SETUP, "setup");
+        PostgresIdentityLookup lookup = new PostgresIdentityLookup(app(db), PRODUCT);
+        EntityMembershipResolver resolver = new EntityMembershipResolver(lookup, lookup, ROLES,
+                new AdmissionSettings(false, true, PROVIDER, AUDIENCE));
+        assertEquals(Map.of(), resolver.authorizedEntities(URI.create("https://other.example.test/realms/x"),
+                List.of("reviewers")), "unknown issuer");
+        assertEquals(Map.of(), resolver.authorizedEntities(HUB, List.of()), "no groups");
+        assertEquals(Map.of(), resolver.authorizedEntities(HUB, List.of("Reviewers", "reviewers ")),
+                "a group name is matched exactly");
+        EntityMembershipResolver otherAudience = new EntityMembershipResolver(lookup, lookup, ROLES,
+                new AdmissionSettings(false, true, PROVIDER, "other-api"));
+        assertEquals(Map.of(), otherAudience.authorizedEntities(HUB, List.of("reviewers")), "another audience");
+        assertEquals(Set.of(EntityId.of(ALPHA_1)), resolver.authorizedEntities(HUB, List.of("reviewers")).keySet(),
+                "control: Alpha's person reaches Alpha's entity");
+    }
+}
