@@ -22,12 +22,14 @@ import javax.sql.DataSource;
 import java.io.IOException;
 import java.net.URI;
 import java.time.Clock;
+import java.time.Duration;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
+import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.function.Supplier;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -251,6 +253,60 @@ class CrossCustomerIsolationTest {
         Pg db = world();
         String how = bothActiveOnOneKey(db);
         assertFalse(how.equals("the store accepted it"), "store.insert made Beta ACTIVE on the key Alpha holds");
+    }
+
+    /**
+     * The race A named (22:00): a second customer's connection that becomes ACTIVE between a guard and the read. Beta's
+     * row is switched ACTIVE and back as fast as the database allows while people sign in; no answer may ever hold
+     * Beta's entity, and no platform role but Alpha's own may come out.
+     */
+    @Test
+    void aSecondCustomerSwitchedOnAndOffDuringSignInsNeverCrosses() throws Exception {
+        Pg db = world();
+        new PostgresLoginConnectionStore(app(db))
+                .insert(connection(ALPHA, HUB, IdentityConnectionStatus.ACTIVE), ChangeSource.SETUP, "setup");
+        UUID beta = UUID.randomUUID();
+        db.exec("insert into idn_login_connection (connection_id, tenant_id, product_code, provider_id, provider_type, "
+                + "issuer_uri, browser_client_id, api_audience, status, configuration_version) values ('" + beta
+                + "', '" + BETA + "', '" + PRODUCT + "', '" + PROVIDER + "', 'OIDC', '" + HUB + "', 'browser-client', '"
+                + AUDIENCE + "', 'DISABLED', 1)");
+        PostgresIdentityLookup lookup = new PostgresIdentityLookup(app(db), PRODUCT);
+        EntityMembershipResolver resolver = new EntityMembershipResolver(lookup, lookup, ROLES,
+                new AdmissionSettings(true, true, PROVIDER, AUDIENCE));
+        AtomicBoolean stop = new AtomicBoolean();
+        Thread flipper = new Thread(() -> {
+            try (java.sql.Connection c = db.owner.getConnection(); java.sql.Statement st = c.createStatement()) {
+                while (!stop.get()) {
+                    st.execute("update idn_login_connection set status = 'ACTIVE' where connection_id = '" + beta + "'");
+                    st.execute("update idn_login_connection set status = 'DISABLED' where connection_id = '" + beta
+                            + "'");
+                }
+            } catch (java.sql.SQLException e) {
+                throw new IllegalStateException(e);
+            }
+        });
+        flipper.start();
+        List<String> crossings = new ArrayList<>();
+        int refused = 0;
+        int admitted = 0;
+        try {
+            long until = System.nanoTime() + Duration.ofSeconds(8).toNanos();
+            while (System.nanoTime() < until && crossings.size() < 5) {
+                try {
+                    Map<EntityId, Set<String>> got = resolver.authorizedEntities(HUB, List.of("reviewers"));
+                    if (got.containsKey(EntityId.of(BETA_1))) crossings.add("entities " + got.keySet());
+                    else admitted++;
+                } catch (IdentityAdmissionException e) {
+                    refused++;
+                }
+            }
+        } finally {
+            stop.set(true);
+            flipper.join(5000);
+        }
+        assertEquals(List.of(), crossings, "answers holding Beta's entity while Beta was switched on and off ("
+                + admitted + " admitted, " + refused + " refused)");
+        assertTrue(admitted + refused > 50, "too few sign-ins to say anything: " + (admitted + refused));
     }
 
     @Test
