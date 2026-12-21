@@ -159,6 +159,11 @@ It is built from **conditions**, each named, each answering open or closed with 
 | `entity-keys` | the app's `WorkGate.EntityCondition` bean | the entity has no wrapping key | `CRYPTO_KEY_MISSING` |
 | the app's own | any `WorkGate.Condition` bean | the app says so | the app's |
 
+**(built)** A decision also carries a `reason`, a fixed word: the licence has no code for "intake stopped", so its
+condition is closed with the state's name (`NOT_STARTED`, `EXPIRED_GRACE_OVER`) and no code; a condition that throws
+is closed with its exception's code and the reason `CHECK_FAILED`. One object may be both a `Condition` and an
+`EntityCondition` under one name.
+
 Entity keys come from the app or from crypto's owner, not from `platform-jobs`: per-entity keys are work in progress
 in crypto, and the gate should not depend on its internals. Once crypto offers a public "has key" call, crypto-spring
 can supply the condition.
@@ -231,6 +236,9 @@ versionTable, version, codes)`, `.table(name, rights…)`, `.function(signature,
 that the module wraps in its own exception. `platform-database` cannot name monitoring's code, so the caller logs the
 DML-only warning with its own code. `platform-jobs` uses it for `job_lease`.
 
+**(built)** `JobSchema.verify` does not ask `.dmlOnly()`: the monitoring module's database check already warns
+(`MON_DB_USER_TOO_POWERFUL`) for the app's login, and `platform-jobs` cannot name that code.
+
 ## 7. Codes (`JobCode`, `JOB_*`)
 
 | Code | Kind | When |
@@ -245,7 +253,9 @@ DML-only warning with its own code. `platform-jobs` uses it for `job_lease`.
 | `JOB_SETTINGS_INVALID` | REFUSED | `platform.jobs.*` wrong; every problem listed by setting name |
 | `JOB_TABLES_MISSING`, `JOB_VERSION_UNKNOWN`, `JOB_VERSION_OLDER`, `JOB_VERSION_NEWER`, `JOB_TABLES_INCOMPLETE`, `JOB_PRIVILEGES_MISSING`, `JOB_CHECK_FAILED` | REFUSED / FAILED | `job_lease` start-up check, the same family as every module's |
 
-Texts in `JobCode.codes.properties`; catalogue regenerated in the same change.
+Texts in `JobCode.codes.properties`; catalogue regenerated in the same change. **(built)** The Spring module's settings
+refusal is `JobsConfigException` (`JOB_SETTINGS_INVALID`, the shape every Spring module's refusal has); the core's
+own refusals are `JobException`.
 
 ## 8. What the helpers would replace (later, with each owner)
 
