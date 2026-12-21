@@ -116,4 +116,8 @@ Known limit: uploaded client certificates stay under the customer's key in 1.4.0
   the private CA trusted. New port `transport.SocketTransport`, new `EmailChannel` constructor, setting
   `mail.allow-port-25` (and per server; on premises only). The 1.3.0 warning "its SMTP connection follows in 1.5.0" is gone.
   `MAIL_OUTBOUND_REFUSED` is kind REFUSED now, and its message no longer says it is tried again.
+- `platform-monitoring`, `-spring`: the mail check `channel-mail` (and `channel-mail-<name>`) of a server whose setting says
+  `via-outbound` connects the way the sender does, through `platform.outbound.*`; a refusal by those rules is the new
+  `MON_CHANNEL_OUTBOUND_REFUSED` with the outbound code (before, the check connected directly and could show DOWN behind a
+  proxy). New `ChannelCheck.mail(name, settings, host, port, Connector)` and `ChannelCheck.Refused`.
 - Build only: GreenMail 2.1.17, maven-surefire-plugin 3.7.0.

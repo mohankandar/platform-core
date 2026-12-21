@@ -7044,6 +7044,7 @@ com.documentplatform.monitoring.DiagnosticBundle$Written new [java.util.List<jav
 com.documentplatform.monitoring.DiagnosticBundle$Written type record extends java.lang.Record implements []
 com.documentplatform.monitoring.MonitoringCode field static com.documentplatform.monitoring.MonitoringCode MON_BUNDLE_TOO_LARGE
 com.documentplatform.monitoring.MonitoringCode field static com.documentplatform.monitoring.MonitoringCode MON_CHANNEL_ADDRESS_INVALID
+com.documentplatform.monitoring.MonitoringCode field static com.documentplatform.monitoring.MonitoringCode MON_CHANNEL_OUTBOUND_REFUSED
 com.documentplatform.monitoring.MonitoringCode field static com.documentplatform.monitoring.MonitoringCode MON_CHANNEL_SETTINGS_INCOMPLETE
 com.documentplatform.monitoring.MonitoringCode field static com.documentplatform.monitoring.MonitoringCode MON_CHANNEL_UNREACHABLE
 com.documentplatform.monitoring.MonitoringCode field static com.documentplatform.monitoring.MonitoringCode MON_CHECK_FAILED
@@ -7107,9 +7108,15 @@ com.documentplatform.monitoring.Verdict type record extends java.lang.Record imp
 com.documentplatform.monitoring.checks.ChannelCheck method com.documentplatform.monitoring.Verdict check[]
 com.documentplatform.monitoring.checks.ChannelCheck method java.lang.String group[]
 com.documentplatform.monitoring.checks.ChannelCheck method java.lang.String name[]
+com.documentplatform.monitoring.checks.ChannelCheck method static com.documentplatform.monitoring.checks.ChannelCheck mail[java.lang.String, java.util.Map<java.lang.String, java.lang.String>, java.lang.String, int, com.documentplatform.monitoring.checks.ChannelCheck$Connector]
 com.documentplatform.monitoring.checks.ChannelCheck method static com.documentplatform.monitoring.checks.ChannelCheck mail[java.lang.String, java.util.Map<java.lang.String, java.lang.String>, java.lang.String, int]
 com.documentplatform.monitoring.checks.ChannelCheck method static com.documentplatform.monitoring.checks.ChannelCheck webhook[java.lang.String, java.net.URI]
 com.documentplatform.monitoring.checks.ChannelCheck type class final extends java.lang.Object implements [com.documentplatform.monitoring.DependencyCheck]
+com.documentplatform.monitoring.checks.ChannelCheck$Connector method abstract java.net.Socket open[java.lang.String, int, java.time.Duration] throws [java.lang.Exception]
+com.documentplatform.monitoring.checks.ChannelCheck$Connector type interface extends - implements []
+com.documentplatform.monitoring.checks.ChannelCheck$Refused method java.lang.String reason[]
+com.documentplatform.monitoring.checks.ChannelCheck$Refused new [java.lang.String]
+com.documentplatform.monitoring.checks.ChannelCheck$Refused type class final extends java.lang.Exception implements []
 com.documentplatform.monitoring.checks.DatabaseCheck method boolean requiredAtStartup[]
 com.documentplatform.monitoring.checks.DatabaseCheck method com.documentplatform.monitoring.Verdict check[]
 com.documentplatform.monitoring.checks.DatabaseCheck method java.lang.String name[]
