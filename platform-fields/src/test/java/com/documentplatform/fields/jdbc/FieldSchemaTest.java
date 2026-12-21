@@ -8,6 +8,7 @@ import java.util.List;
 import static com.documentplatform.fields.jdbc.FieldSchemaException.Problem.*;
 import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -15,15 +16,73 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 class FieldSchemaTest {
 
     private static final String DML = "select, insert, update, delete";
+    private static final String RUN_STEP = "run the fields schema step (Flyway location db/platform/fields, history "
+            + "table fld_schema_history) before starting the app";
+
+    private static String refusal(DataSource ds) {
+        return assertThrows(FieldSchemaException.class, () -> FieldSchema.verify(ds)).getMessage();
+    }
+
+    /** The full text of each refusal, which IT reads at a failed start; the missing tables are named. */
+    @Test
+    void eachRefusalSaysWhatIsWrongAndWhatToDo() {
+        Pg noVersion = Pg.migrated();
+        noVersion.exec("drop table fld_schema_version");
+        assertEquals("Field tables at an unknown version (table fld_schema_version missing), expected version 4: "
+                + RUN_STEP + ".", refusal(noVersion.owner));
+
+        Pg emptyVersion = Pg.migrated();
+        emptyVersion.exec("delete from fld_schema_version");
+        assertEquals("Field tables at an unknown version (fld_schema_version is empty), expected version 4: "
+                + RUN_STEP + ".", refusal(emptyVersion.owner));
+
+        Pg older = Pg.migrated();
+        older.exec("update fld_schema_version set version = 3");
+        assertEquals("Field tables at version 3, expected version 4: " + RUN_STEP + ".", refusal(older.owner));
+
+        Pg newer = Pg.migrated();
+        newer.exec("update fld_schema_version set version = 5");
+        assertEquals("Field tables at version 5, newer than this app expects (version 4): install the app release "
+                + "that matches the database, or restore the database.", refusal(newer.owner));
+
+        Pg incomplete = Pg.migrated();
+        incomplete.exec("drop table fld_value", "drop table fld_record");
+        assertEquals("Field tables missing at version 4: fld_record, fld_value; " + RUN_STEP + ".",
+                refusal(incomplete.owner));
+
+        assertEquals("The app's database user lacks INSERT, UPDATE on fld_field_definition: grant SELECT, INSERT, UPDATE "
+                + "and DELETE on the fld_ tables (and SELECT on fld_schema_version) to that user.",
+                refusal(Pg.migrated().appUser("select")));
+    }
+
+    /** A failed check carries the SQL state only: a driver's message can name the host, port and login. */
+    @Test
+    void aFailedCheckCarriesNoDriverException() {
+        java.sql.Connection connection = (java.sql.Connection) java.lang.reflect.Proxy.newProxyInstance(
+                getClass().getClassLoader(), new Class<?>[]{java.sql.Connection.class}, (p, m, a) -> {
+                    if (m.getName().equals("close")) return null;
+                    throw new java.sql.SQLException("connection to db.internal:5432 as made_up_login failed", "08006");
+                });
+        DataSource failing = (DataSource) java.lang.reflect.Proxy.newProxyInstance(getClass().getClassLoader(),
+                new Class<?>[]{DataSource.class}, (p, m, a) -> {
+                    if (m.getName().equals("getConnection")) return connection;
+                    throw new UnsupportedOperationException(m.getName());
+                });
+        FieldSchemaException e = assertThrows(FieldSchemaException.class, () -> FieldSchema.verify(failing));
+        assertEquals(FLD_CHECK_FAILED, e.problem());
+        assertEquals("Field tables could not be checked: the database could not be reached or refused the check "
+                + "(SQL state 08006).", e.getMessage());
+        assertNull(e.getCause());
+    }
 
     @Test
     void theTablesComeOnlyFromTheSchemaRun() {
         Pg empty = Pg.empty();
         FieldSchemaException e = assertThrows(FieldSchemaException.class, () -> FieldSchema.verify(empty.owner));
         assertEquals(FLD_TABLES_MISSING, e.problem());
-        assertEquals("Field tables missing (expected version 4): none of the fld_ tables exist in the database "
-                + "schema the app connects to; run the fields schema step (Flyway location db/platform/fields, "
-                + "history table fld_schema_history) before starting the app.", e.getMessage());
+        assertEquals("Field tables missing (expected version 4): fld_field_definition, fld_field_definition_history, "
+                + "fld_field_extension, fld_record, fld_value do not exist in the database schema the app connects to; "
+                + RUN_STEP + ".", e.getMessage());
         assertEquals(List.of(), empty.tables(), "the startup check created nothing");
 
         Pg migrated = Pg.migrated();
@@ -60,9 +119,7 @@ class FieldSchemaTest {
         incomplete.exec("drop table fld_field_extension");
         FieldSchemaException i = assertThrows(FieldSchemaException.class, () -> FieldSchema.verify(incomplete.owner));
         assertEquals(FLD_TABLES_INCOMPLETE, i.problem());
-        assertEquals("Field tables incomplete at version 4, missing: fld_field_extension; run the fields schema step "
-                + "(Flyway location db/platform/fields, history table fld_schema_history) before starting the app.",
-                i.getMessage());
+        assertEquals("Field tables missing at version 4: fld_field_extension; " + RUN_STEP + ".", i.getMessage());
 
         Pg readOnly = Pg.migrated();
         FieldSchemaException rights = assertThrows(FieldSchemaException.class,

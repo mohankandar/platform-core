@@ -15,6 +15,20 @@ for the two wordings that change on purpose (`docs/work/PC-C-SCHEMACHECK-report.
 - Green locally: integration (`PostgresIntegrationStoreTest`, `PostgresCredentialsAndCallbacksTest`), -spring
   (`IntegrationWiringTest`), app check (`FailureReportsTest`, `FlywayRunsTest`, `StableApiTest`), catalogue, guard.
 
+## 6. Fields (`platform-fields`)
+
+- `FieldSchema.verify` now runs on `SchemaCheck`; the codes, `FieldSchemaException`, the public constants, the
+  per-table rights and the grant words stay.
+- The trigram index `fld_value_partial` is not part of `verify`: `PostgresValueStore` looks for it itself when it
+  searches (prefix search without it), so it does not use `.optionalIndex` here; nothing changes there.
+- The same two texts change as for licensing, and `FLD_CHECK_FAILED` no longer carries the driver's exception; the
+  package-private cause constructor is gone. Its release-note line goes into the next release's notes.
+- Tests first: `FieldSchemaTest.eachRefusalSaysWhatIsWrongAndWhatToDo`, `aFailedCheckCarriesNoDriverException`, and
+  the two texts the module already pinned, updated. On the old code 4 failed for exactly those reasons; 7/7 on the new.
+- `platform-fields` now depends on `platform-database`.
+- Green locally: fields, erase log (its case-fields handler), setup, app check (`FailureReportsTest`,
+  `FlywayRunsTest`, `StableApiTest`, `StableNamesTest`), catalogue, guard.
+
 ## Still to move
 
 Identity, fields (A looks), notifications (D looks), licensing, model governance, erase log (A or E looks).
