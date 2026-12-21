@@ -34,6 +34,10 @@ Owner of the work: session A. Written 2026-12-20 / 21.
   estimates are reconciled into one authoritative set (section 25; section 4 still said 57–85, and the brief quoted
   revision 3's 82–125), and section 27 adds the delivery proposal: milestones, real session capacity, elapsed days and
   the minimum for the first commercial customer.
+- **Owner, 2026-12-21 09:45:** architecture approved; the full 95–142 and any implementation are not. Section 28 is the
+  minimum on-premises OIDC release (R1): vendor support access and the hosted service deferred and disabled,
+  privileged-user safeguards against late group removal, the nine time-boxed proofs. The owner's answers are recorded
+  in section 26.
 
 ## Contents
 
@@ -64,6 +68,7 @@ Owner of the work: session A. Written 2026-12-20 / 21.
 25. **Estimates**: by component, reuse, mandatory and optional, phases, person and elapsed days
 26. Questions
 27. **Delivery proposal**: milestones, prerequisites, capacity, elapsed time, the first customer
+28. **The minimum on-premises OIDC release (R1)**, owner 2026-12-21 09:45: scope, reuse, privileged users, proofs
 
 Facts marked **(verified)** were read on 2026-12-20 from the libraries' own POMs or jars, or from the code (platform-core
 `next`, the first app's `next`). **(not verified)** marks what still needs checking. Versions: Spring Boot 4.2.0's BOM
@@ -389,11 +394,14 @@ OpenSAML's.
   CURRENT / NEXT pattern). Entra prefers certificates; Okta takes both (not verified per tenant setting).
 - **Groups:** from the ID token or userinfo claim configured per connection, as immutable IDs (section 14).
   - **Entra** emits group object IDs by default (Microsoft's documentation; not verified on a tenant here). More than
-    200 groups gives an overage link instead (question 4). **A token with the overage link and no groups counts as no
-    groups** (E B4), with its own code in the audit (`IDN_LOGIN_GROUPS_OVERAGE`); nothing else is tried.
+    200 groups gives an overage link instead. **Owner 09:45 (question 4): application-assigned groups first**, so the
+    token carries only the groups assigned to the app; nested-group limits are written down in the install guide. **A
+    token with the overage link and no groups counts as no groups** (E B4), with its own code in the audit
+    (`IDN_LOGIN_GROUPS_OVERAGE`); nothing else is tried.
   - **Okta's** default `groups` claim gives names (not verified). An Okta connection must still deliver permanent
     group IDs (section 14): through a claim that carries the IDs, or by reading the person's group IDs from Okta's API
-    at sign-in (question 5).
+    at sign-in. **Owner 09:45 (question 5): proven on an authorised developer tenant before any API dependency**
+    (proof 7, section 28.6).
 - **Discovery and checks before activation:** today's `OidcTestSignIn`, unchanged.
 
 ## 11. SAML 2.0
@@ -429,7 +437,8 @@ OpenSAML's.
   - Expiry warnings at 30, 7 and 1 days through platform-monitoring.
 - **Attributes:** the person ID from a persistent `NameID` or a configured attribute; groups from a configured
   attribute that carries permanent group IDs (AD FS: the group SID). **A SAML connection whose group attribute does
-  not carry the declared ID form cannot be activated** (E B2); there is no name fallback (section 14).
+  not carry the declared ID form cannot be activated** (E B2); there is no name fallback (section 14). A mutable SAML
+  group path is never a permanent ID (owner 09:45).
 - **Test sign-in:** D's `SamlTestSignIn` (PR #133).
 
 ## 12. LDAP / Active Directory
@@ -534,7 +543,8 @@ condition of phase 1. It lives in the app's plan, not here, because platform-cor
      (`IDN_GROUP_ID_WRONG_FORM`). C's `GroupId.require` refuses only what is plainly a name (spaces, `/`, `\`, `,`),
      so a bare `Finance` passes it; the declared form does not. At admission, a value from the token that does not
      have the connection's form grants nothing;
-   - **LDAP DNs and SAML values shaped like paths count as names** (pending owner question 12): a DN such as
+   - **LDAP DNs and SAML values shaped like paths count as names** (owner 09:45, question 12: never permanent
+     authorisation identifiers): a DN such as
      `CN=Finance,OU=Groups,…` or a path such as `/Finance/Admins` names a group by where it sits, and both can be
      renamed. They are never stored, granted or matched; LDAP resolves DNs to IDs at sign-in (section 12);
    - **a grant belongs to its connection** (E B5), not only to the customer and product. A customer with an LDAP and
@@ -553,7 +563,9 @@ condition of phase 1. It lives in the app's plan, not here, because platform-cor
    change the operator connection; only the operator's own setup step can. Otherwise a customer that registers the
    operator's issuer would rebuild D-046 at the vendor level.
 
-**Vendor support access on premises:**
+**Vendor support access on premises:** **deferred and disabled in the first release (owner 09:45, section 28).** In
+R1 no role of vendor kind can be granted and admission gives a vendor role to nobody; support is the diagnostic bundle
+plus troubleshooting the customer controls. The design below is kept for when it is built.
 
 - **Off by default.** No vendor account, password, key or back door ships in the product. None is created by the
   setup command.
@@ -1002,6 +1014,9 @@ security read, MUSTs and SHOULDs together (implementation +11–14, hardening +2
 
 ### The authoritative numbers (revision 4, reconciled for the owner 2026-12-21 09:12)
 
+**Owner 09:45: the architecture is approved, this full scope is not. The first release is R1 (section 28, 46–67
+person-days).** The numbers below remain the reference for the whole roadmap.
+
 **This table is the one set of estimates. Every other figure in this note, section 4 and section 27 included, is derived
 from it.** The figures earlier revisions gave are only in "How the total moved", marked superseded.
 
@@ -1100,36 +1115,29 @@ How that comparison is reached:
   items (+2–3) are specific to this design.
 - **Elapsed:** about 3–6 days more, on the critical path.
 
-## 26. Questions (owner)
+## 26. Questions (owner): answered 2026-12-21 09:45
 
-1. **The browser:** server-side sessions with an `HttpOnly` cookie instead of an embedded authorisation server
-   (section 4)? *Recommendation: yes.*
-2. **Customer choice on the hosted service:** by address (`<customer>.<host>`), sign-in name, or e-mail domain?
-   *Recommendation: address, with sign-in name as the fallback.*
-3. **LDAP library:** Spring LDAP over JNDI (no new jar) or UnboundID (TLS pooling, Apache-2.0)? *Recommendation:
-   UnboundID, in the LDAP provider only.*
-4. **Entra group overage** (more than 200 groups): require "groups assigned to the application" in Entra, or read
-   Microsoft Graph? *Recommendation: require the Entra setting; Graph optional later.*
-5. **Okta group IDs** (IDs are mandatory, section 14): a token claim that carries the group IDs, or the person's group
-   IDs read from Okta's API at sign-in (an API token by secret reference, one call per sign-in)? *Recommendation: the
-   claim if Okta can emit IDs in it (to be proven on a developer tenant in phase 1's first step), else the API.*
-6. **Row-level security** as a second wall? *Recommendation: yes, after phase 1, in its own design note.*
-7. **Dependency scanning in CI:** GitHub's dependency review or OWASP Dependency-Check? *Recommendation: GitHub's, plus
-   an SBOM per release.*
-8. **Group changes during a session:** wait for the next sign-in (≤ 8 h, or IT signs the person out), or keep the
-   customer's refresh token (sealed) and re-read groups every 15 minutes? *Recommendation: the first; the second
-   optional.*
-9. **OCSP / CRL checks:** *Recommendation: off by default, a setting per connection.*
-10. **Vendor support windows:** at most 72 hours, renewable up to 7 days in total; by default the window's own local
-    support account; scope by default diagnostics and settings, no documents, and documents only with a second
-    person's approval? *Recommendation: yes.*
-11. **Hashed session IDs:** if Spring Session JDBC can't take them cleanly, accept plain IDs behind the DML-only user
-    and the short idle limit? *Recommendation: decide after the first step of phase 1 proves or disproves it.*
-12. **LDAP DNs and SAML values shaped like paths count as names** (D-053): never stored, granted or matched; LDAP
-    group DNs are resolved to their IDs at sign-in, and a SAML connection must send IDs (section 14)?
-    *Recommendation: yes.*
+| # | Question | Owner's answer (09:45) | Where it is applied |
+|---|---|---|---|
+| 1 | The browser: server-side sessions instead of an embedded authorisation server | **Yes**; the architecture is approved | sections 3, 7, 28 |
+| 2 | Customer choice on the hosted service | **Deferred**, with the hosted service | M5 |
+| 3 | LDAP library: Spring LDAP or UnboundID | **Compare both on real integration evidence** | proof 9 (28.6) |
+| 4 | Entra group overage | **Application-assigned groups first; nested-group limits documented** | section 10; proof 7 |
+| 5 | Okta group IDs: a claim or the API | **Prove on an authorised developer tenant before any API dependency** | proof 7 |
+| 6 | Row-level security | **A separate future assessment** | future (28.1) |
+| 7 | Dependency scanning | **GitHub dependency review plus a release SBOM, where free** | R1 hardening (28.4) |
+| 8 | Group changes during a session | **An 8-hour privilege-removal delay is not acceptable by default** without more safeguards | 28.3 |
+| 9 | OCSP / CRL checks | **Configurable** | C15 (28.2), off by default |
+| 10 | Vendor support windows | **Deferred, disabled in the first release**; separation kept; support = diagnostic bundle + customer troubleshooting | 28.1; section 14 |
+| 11 | Hashed session IDs | **Decided after the proof** | proof 4 (28.6) |
+| 12 | LDAP DNs and SAML paths count as names | **Yes: LDAP DNs and mutable SAML group paths are never permanent authorisation identifiers** | sections 11, 12, 14 |
+
+The questions as they were put, with the recommendations, are in revision 4 (`12d5195`).
 
 ## 27. Delivery proposal: milestones, capacity, elapsed time, the first customer
+
+**Owner 2026-12-21 09:45: the first release is now R1 (section 28), which replaces M1 below.** M2–M4 stay on the
+roadmap; M5 and vendor support access are deferred.
 
 **Owner 2026-12-21 09:12:** server-side sessions are approved **in principle**; **implementation is not authorised**.
 This section is the proposal for when it is. No security requirement is removed: every item of sections 7–16 is in
@@ -1240,5 +1248,138 @@ shippable at about 28–37.** B's time during M1 is the first thing to protect.
 OIDC, the minimum is M1: about 23–34 working days (focused, 28–37 if B stays at about 50 %) after the owner's yes and
 the prerequisites; about 35–53 if every session is shared. If it is AD over LDAP only, M3 adds nothing to the elapsed
 time. If it is SAML only, plan for about 30–44 (focused).
+
+## 28. The minimum on-premises OIDC release (R1), owner 2026-12-21 09:45
+
+**Owner 09:45:** the architecture is approved: native connectors, server-side sessions in the existing PostgreSQL,
+separate machine authentication, reusing Spring Security and Spring Session JDBC, no hub, no extra database or server.
+**The full 95–142 is not approved, and no implementation is authorised.** This section is the smallest independently
+usable enterprise release, with its security kept. It replaces M1 of section 27 as the first release; M2–M5 stay on
+the roadmap, and none of them blocks a ready customer.
+
+### 28.1 What R1 is: mandatory, optional and future
+
+| | What | Where |
+|---|---|---|
+| **Mandatory in R1** | Server-side sessions through OIDC (Authorization Code + PKCE + `nonce`) with Entra ID, Okta or any OIDC system that sends permanent group IDs; the cookie, CSRF, fixation, idle and absolute limits, the per-request validity check (section 7); the machine chain kept on its own routes and the public sign-in chain (section 9); D-046's one-customer key; role kinds failing closed, the ID form checked at test sign-in, write time and admission, grants per connection (section 14); **the privileged-user safeguards of 28.3**; the sign-in audit (section 15); certificate revocation as a setting (owner: configurable); the hardening of 28.4 | 28.2 |
+| **Disabled in R1, architecture kept** | **Vendor support windows, temporary vendor accounts, remote vendor access.** No role of vendor kind can be granted, and admission gives a vendor role to nobody: no customer-controlled identity can become a vendor identity, and no hidden account or back door ships. **Support is the diagnostic bundle** (`DiagnosticBundles`, already built) **plus troubleshooting the customer controls.** | section 14's rules stay; windows come later |
+| **Optional in R1, per installation** | OIDC back-channel logout where the customer's system offers it (proof first); the refresh-based group re-check (28.3 option a); hashed session IDs, if proof 4 shows Spring's own extension points can do it | 28.3, 28.6 |
+| **Future (roadmap, not in R1)** | M2 local accounts and break-glass; M3 LDAP / AD; M4 SAML; vendor support access; M5 hosted (owner: deferred until a hosted product needs it; today's tenant isolation stays as is); row-level security (a separate future assessment); Microsoft Graph for group overage; passkeys; SCIM; the air-gapped install proof | sections 12, 13, 11, 14, 16 |
+| **Not built at all** | migration layers or a second sign-in mode (owner 01:36); custom replacements of Spring Security or Spring Session JDBC: no forked or copied session repository, no own session index | 28.2 |
+
+### 28.2 What engineering remains after reuse
+
+| # | Component | What Spring, the JDK and platform-core already give | What we write | Days |
+|---|---|---|---|---|
+| C1 | Schema | Spring Session JDBC's PostgreSQL table script (copied into our schema step, `initialize-schema=never`); the identity schema step, `SchemaCheck`, 1.4.1's guards | the session tables in the identity schema step; a stable connection ID; grants per connection; the one-key index on the normalised issuer; the audit table, its trigger and purge function | 3–4 |
+| C2 | Identity from OIDC | `OidcUser`, `Authentication`; today's `AuthenticatedIdentity` and admission | the mapping from the verified ID token to `AuthenticatedIdentity` and the person ID `(connection, subject)`; `IDN_LOGIN_*` codes. The full provider interface comes with M2–M4 | 1–2 |
+| C3 | Browser session | `spring-session-jdbc` (repository, purge), `DefaultCookieSerializer` (`__Host-` name, `SameSite=Lax`), session fixation protection, `HttpSessionCsrfTokenRepository` (token in the session), security headers, `maxInactiveInterval`, revocation by principal (`FindByIndexNameSessionRepository`), Spring Security's Jackson modules for JSON attributes | the browser chain's configuration; the idle time from person actions; the absolute limit; the per-request validity check with its short cache; the `Origin` / `Referer` filter; pre-login limits; the JSON allow-list | 5–7 |
+| C4 | OIDC | `oauth2Login`, PKCE, `nonce`, ID token checks against the JWKS, `private_key_jwt`, RP-initiated logout | a `ClientRegistrationRepository` over the connections with a cache; the JWKS fetched through `platform-outbound`; the callback bound to the connection stored with `state`, and the RFC 9207 `iss` check if Spring 7.2 lacks it (not verified); our small principal with the ID token sealed for logout | 4–6 |
+| C5 | Machine chain | the resource server, `securityMatcher`, today's `PushCaller` and bindings | the audience-is-not-a-web-client check at activation; ID tokens refused; the public chain; deny-by-default; the route test (app) | 3–4 |
+| C6 | Role separation | `EntityRoleCatalog`, the grant stores, C's D-053 fix | role kinds with start-up refusal; vendor kinds never grantable and never admitted; the ID form per connection at write time and admission | 2–3 |
+| C7 | Audit | `ReferenceId`, the model-governance triggers and purge, the erase log's chain, `platform-syslog` | the events and port, the chained insert, the copy and chain head outside, the source address from the trusted proxy | 4–5 |
+| C11 | The app's screens | today's draft → test → activate → rollback connection screens | the login page; the OIDC fields on the connection screens; role kinds shown | 3–5 |
+| C12 | The app's frontend | the API client | `auth.ts`'s token code removed; cookie and CSRF from `/api/session` | 2–3 |
+| C13 | Guides | the existing guides | the sign-in section of the install guide | 1 |
+| C14 | Privileged-user safeguards (28.3) | `max_age` / `prompt=login` and `auth_time` in Spring's OIDC client | a short session limit for privileged roles; fresh sign-in for privileged actions; the app marks its privileged actions | 2–3 |
+| C15 | Certificate revocation setting | the JDK's `PKIXRevocationChecker` | the setting in `platform-outbound`, off by default | 1–2 |
+| | **R1 implementation** | | | **31–45** |
+
+### 28.3 Group changes for privileged users (owner: an 8-hour removal delay is not acceptable by default)
+
+A group change made in the customer's directory reaches the app only when it receives a new token. **Privileged**
+means a customer-admin-kind role, and any entity role the app's catalogue marks privileged (new `privileged` flag).
+
+| Safeguard | Removal delay it gives | Cost | R1 |
+|---|---|---|---|
+| (b) **Short absolute limit for privileged sessions:** 60 minutes by default (setting 15–120). A new sign-in is often silent while the customer's own session is alive, and it brings the current groups | ≤ 60 min for anything a privileged role can see | 0.5–1 | **mandatory** |
+| (c) **Fresh sign-in for privileged actions:** grant, connection, setting and role changes need a sign-in within the last 10 minutes (`max_age`, `auth_time` checked); the session ID and CSRF token are renewed after it | **none** for privileged actions: the fresh token carries the current groups | 1–1.5 (+ the app marks its actions, 0.5) | **mandatory** |
+| (e) IT's "sign this person out" and "disable in the app" | immediate | in C3 | **mandatory** |
+| (a) Re-check through the refresh token every 15 minutes (the customer's refresh token kept sealed; `offline_access`) | ≤ 15 min | 2–3, + 1 hardening | optional |
+| (d) Event-driven: OIDC back-channel logout where offered (scoped to the connection, `jti`; section 8); Shared Signals / CAEP later | at once, where offered | 1–2 + interoperability per provider; support per provider not verified | optional, after proof |
+| Ordinary (non-privileged) roles | the customer's absolute limit, 8 h by default, 1–12 h | – | unchanged |
+
+**Recommendation:** (b) + (c) + (e) in R1, 2–3 days (C14), plus 1 day of tests. Under (c), a privileged person removed
+from a group can no longer act with that role, because the action itself requires a new token. Under (b), what they
+can still see goes within 60 minutes. Propagation inside the customer's directory (how fast a removal reaches newly
+issued tokens) is the customer's system and is not verified here.
+
+### 28.4 Effort: R1 against M1, and what deferring saved
+
+| | Implementation | Hardening | Total |
+|---|---|---|---|
+| M1 of section 27 (before 09:45) | 37–51 | 17–25 | 54–76 |
+| **R1 (this section)** | **31–45** | **15–22** | **46–67** |
+
+**Where the difference comes from:**
+
+| Change | Implementation | Hardening |
+|---|---|---|
+| **Vendor support access deferred** (windows, approvals, renewal of the session on opening, their screens) | −4 to −6 | −1 (window tests) |
+| Custom Spring session pieces not built: the hashed-ID wrapper (decided after proof 4) and own session index rows | −3 | – |
+| OIDC back-channel logout made optional; the provider interface kept thin until M2–M4 | −2 | – |
+| The air-gapped install proof moved to the future (owner 2026-12-20: air-gapped is later) | – | −2 to −3 |
+| **Added:** privileged-user safeguards (C14) and certificate revocation setting (C15) | +3 to +5 | +1 |
+| **Net** | **−6** | **−2 to −3** |
+
+**Across the roadmap, deferring saves:** vendor support access 6–9 person-days (the R1 parts above plus M2's local
+support account and its tests), and the hosted service 5–8 (M5). Neither is lost: section 14's architecture stays, and
+both are built when asked for.
+
+**R1 hardening (15–22):** negative security suite incl. the privileged safeguards 6–8; Entra ID and Okta
+interoperability 2–3; several instances, failover, session table load 3–5; clean install and release rollback 1–2;
+threat model review by an independent session 2–3; dependency review and SBOM (free, owner 09:45) 1.
+**Not included:** the penetration test before go-live (the owner's call), the proofs (28.6), the owner's review time.
+
+### 28.5 Elapsed working days at real capacity
+
+The owner's 09:45 note: sign-in must not take all capacity. D-053, the security release and the app's integration,
+installation and recovery checks, performance, detection and redaction come first. So **shared (about 50 %) is the
+planning case**, and focused is shown only for comparison.
+
+| Session | R1 work | Person-days |
+|---|---|---|
+| A | C2, C3, the platform part of C14 | 7–11 |
+| C | C1, C4, C15 (in its own `platform-outbound`) | 8–12 |
+| D | C6; then the Entra ID and Okta interoperability | 2–3, then 2–3 |
+| E | C7, the platform helper of C5, the negative suite, independent verification (C verifies C7) | 5–6, then 6–8 |
+| B | C5's routes, C11, C12, the app part of C14, from about day 4 | 8–11 |
+
+| Step | Shared (≈ 50 %) | Focused (≈ 80 %) |
+|---|---|---|
+| Longest lane (B: start about day 4, then 8–11 person-days) | 20–26 | 14–18 |
+| Looks and rework | 3–4 | 2–3 |
+| Waiting for the laptop slot | 1 | 1 |
+| **R1 code complete** | **24–31** | **17–22** |
+| Remaining hardening (much runs alongside), and the fix and re-verify round | 6–8 | 4–5 |
+| **R1 shippable** | **about 30–39** | **about 21–27** |
+
+The days count from the owner's yes after the proofs (28.6) and the prerequisites of section 27.2: D-053
+clarified, 1.4.1 decided, the app's role list signed off, and authorised Entra ID and Okta developer tenants.
+
+### 28.6 The nine time-boxed proofs (owner 09:45: authorised; estimate first; never grown into the implementation)
+
+**Rules:** each proof runs on its own isolated branch (`p1/<session>-proof-<n>`), with throwaway containers only. No
+shared database, no frozen functionality, no release branch, no merge. A proof stops at its time box and reports one
+of three outcomes, with evidence: **proven**, **not proven** (the owner decides), or **killed** (a kill criterion was
+hit). Proof code is kept on its branch as a reference, never merged. **Proofs never run ahead of** D-053, the release
+or the installation work. They take capacity only when those leave it free.
+
+| # | Proof | Who | Time box (person-days) | "Proven" means | Kill criteria |
+|---|---|---|---|---|---|
+| 1 | OIDC code + PKCE, server-side login | A | 2 | `oauth2Login` in Boot 4.2 / Spring Security 7.2 with PKCE S256 and `nonce` against `MockIssuer`; registrations read from a database-backed repository; JWKS fetched through `platform-outbound`; the session is made only after the callback; the callback refused on another connection | Spring's login or code-exchange filters must be replaced or copied |
+| 2 | Spring Session JDBC on the existing PostgreSQL | C | 1.5 | Boot's session-jdbc with tables made by our schema step (`initialize-schema=never`), a DML-only runtime user, two app instances sharing sessions, the purge running on one instance at a time | it needs DDL rights at runtime, another data store, or sticky routing |
+| 3 | Secure session serialisation | A | 1.5 | attributes stored as JSON through Spring Security's Jackson support, our principal only, an allow-list of types; a crafted row with another type is refused; no Java serialisation anywhere in the table | Java serialisation can't be switched off without forking Spring Session |
+| 4 | Session IDs protected at rest (feasibility) | A | 1.5 | the table holds only a SHA-256 of the session ID, through Spring Session's supported extension points | it needs a copied or forked repository: then R1 keeps plain IDs behind the DML-only user and short limits, and the owner decides (his answer: decided after this proof) |
+| 5 | Browser vs machine separation | E | 1.5 | three chains (browser, machine, public sign-in); deny-by-default incl. the actuator; a bearer token refused on browser routes, a cookie on machine routes, an ID token on the machine chain; a test that lists every handler mapping | the split can't be expressed with `securityMatcher` and needs custom dispatch |
+| 6 | Revocation across instances | C | 1.5 | two instances: revoke by person (Spring's principal index) and the per-request validity check refuse the next request on the other instance, within the cache time (≤ 30 s) | it needs sticky routing, a message bus, or a custom repository |
+| 7 | Permanent group IDs for Entra ID and Okta | D | 2.5 | on authorised free developer tenants: Entra sends group object IDs for application-assigned groups (overage behaviour and nested-group limits written down); Okta sends group IDs in a claim, or it is shown that it can't | no authorised free tenant (then it waits; nothing is bought), or Okta needs an API call per sign-in: reported, no API dependency without the owner |
+| 8 | Per-provider group-ID provenance | E | 2 | per provider: how the app knows a value is a permanent ID the provider assigned (the declared form, the test sign-in's evidence, the provider's documentation), and the trust boundary: what the app can and can't enforce. **Runs inside or after E's D-053 clarification, never ahead of it** | the app can't tell IDs from names for a provider: that provider is refused, and the owner is told |
+| 9 | LDAP permanent group-ID resolution | D | 2 | Samba AD and OpenLDAP in throwaway containers: group DNs resolved to `objectGUID` / `objectSid` / `entryUUID` in one search; a renamed group keeps its grant; an unresolvable DN grants nothing; **UnboundID and Spring LDAP compared on the same tests** (TLS, pooling, timeouts), per the owner's answer | resolution needs more than read rights, or one search per group that can't be bounded |
+| | **All nine** | | **16** | | |
+
+**Order:** 2, 3 and 1 first (they decide sessions and OIDC); then 5, 6 and 4; then 7, 9 and 8 after D-053's
+clarification. **Elapsed:** about 6–9 working days with A, C, D and E at the shared rate, sooner where a session is
+free. Each proof reports on its own; the set is posted to the design chat before anyone starts.
 
 No code, schema, version or library was added for this note.
