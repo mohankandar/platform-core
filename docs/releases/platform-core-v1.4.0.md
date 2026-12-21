@@ -1,10 +1,16 @@
 # platform-core 1.4.0
 
-**Not released yet.** Notes collected while the round is open.
-
-**Requires Spring Boot 4.2 and Java 21.** A minor release on 1.3.0.
+**Requires Spring Boot 4.2 and Java 21.** A minor release on 1.3.0. Every module has the same version. Import `platform-bom`
+1.4.0. Published to GitHub Packages, `https://maven.pkg.github.com/mohankandar/platform-core`.
 
 **No other product's name or behaviour in code.**
+
+## Modules
+
+New in this release (all in the BOM): `platform-database`, `platform-database-spring`, `platform-web`, `platform-web-spring`,
+`platform-syslog`, `platform-syslog-spring`, `platform-syslog-testkit`, `platform-images`, `platform-images-testkit`,
+`platform-integration-sftp`, `platform-integration-sftp-testkit`, `platform-jobs`, `platform-jobs-spring`,
+`platform-jobs-testkit`. Every 1.3.0 module stays, with the changes below.
 
 ## Behaviour change
 
@@ -87,8 +93,26 @@ Known limit: uploaded client certificates stay under the customer's key in 1.4.0
 - `CsvCells` also catches a cell that starts with a tab or a carriage return (after any leading spaces), which some
   spreadsheets drop before reading what follows as a formula. Such a cell now gets a leading `'` as well. An app
   that moves from its own copy, which caught only `= + - @`, sees that change in its exports.
+- `platform-syslog`, `platform-syslog-spring` (`-testkit` for tests): the app's security events out to the
+  installation's SIEM as RFC 5424 syslog, from event types the app declares (fixed text, typed parameters, never free
+  text), over TLS (plain only when allowed), with a buffer, reconnects and a monitoring check. Guide:
+  `docs/install/syslog.md`; design: `docs/design/syslog-and-metrics.md`.
+- `platform-monitoring-spring`: metrics export rules (`platform.monitoring.metrics.*`): tags naming people removed from
+  every meter, a cap on tag values, common tags, and the OTLP push optionally through `platform.outbound.*`
+  (`micrometer-registry-otlp` 1.18.0, Apache-2.0, optional). Design: `docs/design/syslog-and-metrics.md`.
+- `platform-images` (`-testkit` for tests): images to PDF (TIFF, JPEG, PNG) with limits on pages, pixels and sizes,
+  on Apache PDFBox 3.0.8 and the JDK's own image readers. Design: `docs/design/images.md`.
+- `platform-integration-sftp` (`-testkit` for tests): a folder export's folder or a watched folder's root on an SFTP
+  server, password or key by secret reference, the server's host key always pinned (Apache MINA SSHD 2.21.0, Apache-2.0;
+  Bouncy Castle 1.87, MIT). Design: `docs/design/sftp.md`.
+- `platform-jobs`, `platform-jobs-spring` (`-testkit` for tests): shared job helpers: jobs that run on one instance
+  (a lease in the database) or on every instance, a work gate (erase guard, licence, the app's conditions), monitoring.
+  Schema `db/platform/jobs` version 1. Guide: `docs/install/jobs.md`; design: `docs/design/jobs.md`.
 
 ## Also changed
+
+- `platform-integration`: `IntegrationSchema.verify` runs on `SchemaCheck`; codes and exception unchanged, two
+  messages name the missing tables, and `INT_CHECK_FAILED` carries the SQL state only, no driver exception.
 
 - `platform-crypto`: `Unwrapped.isItemError` is also true for `CRYPTO_WRONG_ENTITY`. A call that passes a bare `null` as
   the customer to a method that now also takes a `KeyScope` no longer compiles (two overloads); cast it to `CustomerId`.
@@ -121,3 +145,16 @@ Known limit: uploaded client certificates stay under the customer's key in 1.4.0
   `MON_CHANNEL_OUTBOUND_REFUSED` with the outbound code (before, the check connected directly and could show DOWN behind a
   proxy). New `ChannelCheck.mail(name, settings, host, port, Connector)` and `ChannelCheck.Refused`.
 - Build only: GreenMail 2.1.17, maven-surefire-plugin 3.7.0.
+
+## Design docs implemented
+
+`docs/design/entity-keys.md` (steps 1 to 3), `docs/design/crypto.md` sections 7 and 7a, `docs/design/syslog-and-metrics.md`,
+`docs/design/images.md`, `docs/design/sftp.md`, `docs/design/smtp-proxy.md`, `docs/design/jobs.md`.
+
+## Database schemas
+
+| Module | Version | New |
+|---|---|---|
+| fields | **4** | `V4__fields_wrap_key.sql` (see "Old key versions" above). Stop 1.3.x instances first |
+| jobs | **1** (new) | `V1__jobs.sql` in `db/platform/jobs`, run by the app's schema step; `docs/install/jobs.md` |
+| others | as in 1.3.0 | licensing 2, identity 6, erase log 3, integration 3, model governance 5, notifications 1 |

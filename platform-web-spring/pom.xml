@@ -4,7 +4,7 @@
     <parent>
         <groupId>com.documentplatform.platform</groupId>
         <artifactId>platform-core</artifactId>
-        <version>1.4.0-SNAPSHOT</version>
+        <version>1.4.0</version>
     </parent>
     <artifactId>platform-web-spring</artifactId>
     <description>Spring Boot wiring for platform-web, in a servlet app with Spring MVC: the request size limit
