@@ -23,8 +23,8 @@ The sender is held by the same condition.
 
 **Gated by `erase-log` only, not `licence`.** The licence notices ("grace ending", "grace over", "intake stopped")
 are condition alerts that the tick queues and the sender sends. Gating by `licence` would stop the very messages that
-tell people the licence ended. The jobs design keeps `licensing.notices` ungated by `licence` for the same reason. I
-asked the design chat and built it this way meanwhile; adding `licence` is one constant (`GATE`).
+tell people the licence ended. The jobs design keeps `licensing.notices` ungated by `licence` for the same reason. The
+design chat confirmed: `erase-log` only, and the every-instance timing as built.
 
 **Two deviations from the design table (section 8), so that nothing changes in when things run:**
 
