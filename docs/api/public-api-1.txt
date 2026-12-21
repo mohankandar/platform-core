@@ -2017,6 +2017,7 @@ com.documentplatform.identity.admission.TrustedEntityAdmission method com.docume
 com.documentplatform.identity.admission.TrustedEntityAdmission method com.documentplatform.identity.admission.EntityId requireUnambiguous[java.util.Set<com.documentplatform.identity.admission.EntityId>]
 com.documentplatform.identity.admission.TrustedEntityAdmission new []
 com.documentplatform.identity.admission.TrustedEntityAdmission type class final extends java.lang.Object implements []
+com.documentplatform.identity.inmemory.InMemoryIdentityStore method boolean keyActiveForAnotherCustomer[com.documentplatform.identity.store.LoginConnection]
 com.documentplatform.identity.inmemory.InMemoryIdentityStore method boolean testSignInPassed[java.util.UUID, long]
 com.documentplatform.identity.inmemory.InMemoryIdentityStore method com.documentplatform.identity.admission.MachineEntityBindings machineBindings[java.lang.String, java.util.function.Function<java.lang.String, java.util.Set<java.util.UUID>>]
 com.documentplatform.identity.inmemory.InMemoryIdentityStore method com.documentplatform.identity.admission.MachineEntityBindings machineBindings[java.lang.String]
@@ -2146,6 +2147,7 @@ com.documentplatform.identity.jdbc.PostgresIdentityLookup method java.util.Optio
 com.documentplatform.identity.jdbc.PostgresIdentityLookup method java.util.Set<com.documentplatform.identity.admission.EntityId> find[com.documentplatform.identity.admission.ConnectionKey]
 com.documentplatform.identity.jdbc.PostgresIdentityLookup new [javax.sql.DataSource, java.lang.String]
 com.documentplatform.identity.jdbc.PostgresIdentityLookup type class final extends java.lang.Object implements [com.documentplatform.identity.OidcConnectionBindingResolver, com.documentplatform.identity.admission.ActiveEntityCandidates, com.documentplatform.identity.admission.EntityGroupGrants, com.documentplatform.identity.admission.PlatformGroupGrants]
+com.documentplatform.identity.jdbc.PostgresLoginConnectionStore method boolean keyActiveForAnotherCustomer[com.documentplatform.identity.store.LoginConnection]
 com.documentplatform.identity.jdbc.PostgresLoginConnectionStore method boolean testSignInPassed[java.util.UUID, long]
 com.documentplatform.identity.jdbc.PostgresLoginConnectionStore method com.documentplatform.identity.store.LoginConnection insert[com.documentplatform.identity.store.LoginConnection, com.documentplatform.identity.store.ChangeSource, java.lang.String]
 com.documentplatform.identity.jdbc.PostgresLoginConnectionStore method java.util.List<com.documentplatform.identity.store.ConnectionChange> history[java.util.UUID]
@@ -2634,6 +2636,7 @@ com.documentplatform.identity.store.ConnectionOutcome$Result field static com.do
 com.documentplatform.identity.store.ConnectionOutcome$Result field static com.documentplatform.identity.store.ConnectionOutcome$Result DRAFT_CREATED
 com.documentplatform.identity.store.ConnectionOutcome$Result field static com.documentplatform.identity.store.ConnectionOutcome$Result DRAFT_DISCARDED
 com.documentplatform.identity.store.ConnectionOutcome$Result field static com.documentplatform.identity.store.ConnectionOutcome$Result DRAFT_UPDATED
+com.documentplatform.identity.store.ConnectionOutcome$Result field static com.documentplatform.identity.store.ConnectionOutcome$Result IDN_CONNECTION_KEY_IN_USE
 com.documentplatform.identity.store.ConnectionOutcome$Result field static com.documentplatform.identity.store.ConnectionOutcome$Result IDN_CONNECTION_UNKNOWN
 com.documentplatform.identity.store.ConnectionOutcome$Result field static com.documentplatform.identity.store.ConnectionOutcome$Result IDN_CUSTOMER_UNKNOWN
 com.documentplatform.identity.store.ConnectionOutcome$Result field static com.documentplatform.identity.store.ConnectionOutcome$Result IDN_DRAFT_EXISTS
@@ -2833,6 +2836,7 @@ com.documentplatform.identity.store.LoginConnectionStore method abstract java.ut
 com.documentplatform.identity.store.LoginConnectionStore method abstract java.util.Optional<com.documentplatform.identity.store.LoginConnection> active[java.lang.String, java.lang.String]
 com.documentplatform.identity.store.LoginConnectionStore method abstract java.util.Optional<com.documentplatform.identity.store.LoginConnection> find[java.util.UUID]
 com.documentplatform.identity.store.LoginConnectionStore method abstract java.util.Optional<com.documentplatform.identity.store.LoginConnection> update[com.documentplatform.identity.store.LoginConnection, long, com.documentplatform.identity.store.ChangeSource, java.lang.String]
+com.documentplatform.identity.store.LoginConnectionStore method boolean keyActiveForAnotherCustomer[com.documentplatform.identity.store.LoginConnection]
 com.documentplatform.identity.store.LoginConnectionStore method boolean testSignInPassed[java.util.UUID, long]
 com.documentplatform.identity.store.LoginConnectionStore method java.util.List<com.documentplatform.identity.store.LoginConnection> connections[java.lang.String, java.lang.String]
 com.documentplatform.identity.store.LoginConnectionStore method java.util.Optional<com.documentplatform.identity.store.LoginConnection> activate[java.util.UUID, long, com.documentplatform.identity.store.ChangeSource, java.lang.String]

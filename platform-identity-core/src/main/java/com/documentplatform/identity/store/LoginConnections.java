@@ -217,6 +217,7 @@ public final class LoginConnections {
         if (now.configurationVersion() != expectedVersion) return ConnectionOutcome.of(IDN_VERSION_CONFLICT, now);
         Optional<ConnectionOutcome> issuer = issuerRefusal(now);
         if (issuer.isPresent()) return issuer.get();
+        if (keyInUse(now)) return ConnectionOutcome.of(IDN_CONNECTION_KEY_IN_USE, now);
         if (store.active(now.tenantId(), now.productCode()).isPresent()
                 && !store.testSignInPassed(validatedId, expectedVersion)) {
             return ConnectionOutcome.of(IDN_TEST_SIGN_IN_REQUIRED, now);
@@ -234,6 +235,7 @@ public final class LoginConnections {
         if (previous.isEmpty()) return ConnectionOutcome.of(IDN_NO_PREVIOUS_CONNECTION, null);
         Optional<ConnectionOutcome> issuer = issuerRefusal(previous.get());
         if (issuer.isPresent()) return issuer.get();
+        if (keyInUse(previous.get())) return ConnectionOutcome.of(IDN_CONNECTION_KEY_IN_USE, previous.get());
         return store.rollback(tenantId, productCode, ChangeSource.APP, actor)
                 .map(c -> ConnectionOutcome.of(ROLLED_BACK, c))
                 .orElseGet(() -> ConnectionOutcome.of(IDN_NO_PREVIOUS_CONNECTION, null));
@@ -283,6 +285,15 @@ public final class LoginConnections {
     private Optional<LoginConnection> find(Optional<Owner> owner, UUID id) {
         return store.find(id).filter(c -> owner.isEmpty() || c.tenantId().equals(owner.get().tenantId())
                 && c.productCode().equals(owner.get().productCode()));
+    }
+
+    /** One key, one customer: a store that cannot tell counts as in use. */
+    private boolean keyInUse(LoginConnection c) {
+        try {
+            return store.keyActiveForAnotherCustomer(c);
+        } catch (UnsupportedOperationException e) {
+            return true;
+        }
     }
 
     private Optional<ConnectionOutcome> issuerRefusal(LoginConnection c) {

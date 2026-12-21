@@ -169,6 +169,24 @@ public final class PostgresLoginConnectionStore implements LoginConnectionStore 
     }
 
     @Override
+    public boolean keyActiveForAnotherCustomer(LoginConnection connection) {
+        return db.read("read login connections", c -> {
+            try (PreparedStatement ps = c.prepareStatement("select 1 from idn_login_connection where status = 'ACTIVE' "
+                    + "and product_code = ? and provider_id = ? and issuer_uri = ? and api_audience = ? "
+                    + "and tenant_id <> ? limit 1")) {
+                ps.setString(1, connection.productCode());
+                ps.setString(2, connection.providerId());
+                ps.setString(3, connection.issuer().toString());
+                ps.setString(4, connection.apiAudience());
+                ps.setString(5, connection.tenantId());
+                try (ResultSet rs = ps.executeQuery()) {
+                    return rs.next();
+                }
+            }
+        });
+    }
+
+    @Override
     public Optional<LoginConnection> rollbackCandidate(String tenantId, String productCode) {
         return db.read("read login connection history", c -> candidate(c, tenantId, productCode, false));
     }

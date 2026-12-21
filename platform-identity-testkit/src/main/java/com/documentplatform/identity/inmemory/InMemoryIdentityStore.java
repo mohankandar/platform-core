@@ -319,6 +319,15 @@ public final class InMemoryIdentityStore implements EntityStore, LoginConnection
     }
 
     @Override
+    public synchronized boolean keyActiveForAnotherCustomer(LoginConnection connection) {
+        return connections.values().stream().anyMatch(c -> c.status() == IdentityConnectionStatus.ACTIVE
+                && !c.tenantId().equals(connection.tenantId()) && c.productCode().equals(connection.productCode())
+                && c.providerId().equals(connection.providerId())
+                && c.issuer().toString().equals(connection.issuer().toString())
+                && c.apiAudience().equals(connection.apiAudience()));
+    }
+
+    @Override
     public synchronized Optional<LoginConnection> rollbackCandidate(String tenantId, String productCode) {
         Optional<LoginConnection> current = active(tenantId, productCode);
         for (int i = connectionLog.size() - 1; i >= 0; i--) {
