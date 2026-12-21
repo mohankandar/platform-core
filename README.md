@@ -1,9 +1,10 @@
 # platform-core
 
-Shared platform libraries for document products: identity, licensing, notifications, case fields, encryption and
-keys, the erase log, configurable integrations and the setup command. Each module is a plain Java library (some with
-a Spring Boot wiring module) that an app puts on its classpath. platform-core is not a server and is never deployed on
-its own.
+Shared platform libraries for document products: identity, licensing, the setup command, notifications, case fields,
+encryption and keys, the erase log, safe outbound calls, configurable integrations (SFTP included), monitoring,
+security events to syslog, AI model governance, database schema checks, background jobs, images to PDF and web
+helpers. Each module is a plain Java library (some with a Spring Boot wiring module) that an app puts on its
+classpath. platform-core is not a server and is never deployed on its own.
 
 ## Using it
 
@@ -22,13 +23,16 @@ its own.
     <dependency>
       <groupId>com.documentplatform.platform</groupId>
       <artifactId>platform-bom</artifactId>
-      <version>1.2.0</version>
+      <version>X.Y.Z</version>
       <type>pom</type>
       <scope>import</scope>
     </dependency>
   </dependencies>
 </dependencyManagement>
 ```
+
+Use the newest release in `docs/releases/` that is not marked withdrawn, and read its notes first: **1.4.0 is
+withdrawn**, and every release up to 1.4.0 carries the D-046 defect described there.
 
 Reading packages needs a token with `read:packages` in your own `~/.m2/settings.xml` (server id
 `github-platform-core`), never in a repository. Release notes: `docs/releases/`.
